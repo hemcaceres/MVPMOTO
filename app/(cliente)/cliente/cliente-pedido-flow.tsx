@@ -1,0 +1,902 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { AlertCircle, ArrowLeft, MapPin, Navigation } from 'lucide-react';
+import { CoatiIllustration, CoatiLogo } from '@/components/coati-illustration';
+import { MapaEnvioDynamic } from '@/components/mapa-envio-dynamic';
+import { formatArsFromCents } from '@/lib/format';
+import {
+  buscarDireccionesAction,
+  cotizarEnvioAction,
+  crearEnvioAction,
+  guardarOrigenComercioAction,
+  validarPuntoZonaAction,
+} from '@/modules/envios/actions';
+import { MENSAJE_FUERA_DE_ZONA } from '@/modules/envios/errors';
+import type {
+  CotizacionEnvio,
+  DestinoReciente,
+  EnvioClienteResumen,
+  EstadoEnvio,
+  LatLng,
+  OrigenComercioInfo,
+  RolClienteEnvio,
+  SugerenciaDireccion,
+} from '@/modules/envios/types';
+
+type Paso = 'inicio' | 'nuevo' | 'confirmar';
+
+const CHIPS_PAQUETE = ['Remedio', 'Flores', 'Repuesto', 'Comida', 'Otro'] as const;
+
+const ESTADO_LABEL: Record<EstadoEnvio, string> = {
+  pendiente_pago: 'Pendiente de pago',
+  buscando: 'Buscando',
+  aceptado: 'Aceptado',
+  retirado: 'Retirado',
+  entregado: 'Entregado',
+  cancelado: 'Cancelado',
+  no_entregado: 'No entregado',
+};
+
+type Props = {
+  rol: RolClienteEnvio;
+  perfilNombre: string;
+  perfilTelefono: string;
+  comercio: OrigenComercioInfo | null;
+  destinosRecientes: DestinoReciente[];
+  enviosActivos: EnvioClienteResumen[];
+};
+
+export function ClientePedidoFlow({
+  rol,
+  perfilNombre,
+  perfilTelefono,
+  comercio,
+  destinosRecientes,
+  enviosActivos,
+}: Props) {
+  const router = useRouter();
+  const [paso, setPaso] = useState<Paso>('inicio');
+
+  const comercioTieneCoords = Boolean(
+    comercio && comercio.lat !== null && comercio.lng !== null
+  );
+
+  // Origen
+  const [origenDireccion, setOrigenDireccion] = useState<string>(
+    rol === 'comercio' && comercio ? comercio.direccion : ''
+  );
+  const [origenPunto, setOrigenPunto] = useState<LatLng | null>(
+    rol === 'comercio' && comercio && comercio.lat !== null && comercio.lng !== null
+      ? { lat: comercio.lat, lng: comercio.lng }
+      : null
+  );
+  const [editandoOrigen, setEditandoOrigen] = useState<boolean>(
+    rol === 'particular' || !comercioTieneCoords
+  );
+  const [modoOrigenComercio, setModoOrigenComercio] = useState<'fijo' | 'eventual'>(
+    comercioTieneCoords ? 'eventual' : 'fijo'
+  );
+  const [origenEnZona, setOrigenEnZona] = useState<boolean>(true);
+  const [origenQuery, setOrigenQuery] = useState<string>(
+    rol === 'comercio' && comercio ? comercio.direccion : ''
+  );
+  const [origenSugerencias, setOrigenSugerencias] = useState<SugerenciaDireccion[]>([]);
+  const [origenBusquedaError, setOrigenBusquedaError] = useState<string | null>(null);
+  const [mostrarSugerenciasOrigen, setMostrarSugerenciasOrigen] = useState(false);
+
+  // Destino
+  const [destinoDireccion, setDestinoDireccion] = useState<string>('');
+  const [destinoPunto, setDestinoPunto] = useState<LatLng | null>(null);
+  const [destinoEnZona, setDestinoEnZona] = useState<boolean>(true);
+  const [destinoSugerencias, setDestinoSugerencias] = useState<SugerenciaDireccion[]>([]);
+  const [destinoBusquedaError, setDestinoBusquedaError] = useState<string | null>(null);
+  const [mostrarSugerenciasDestino, setMostrarSugerenciasDestino] = useState(false);
+
+  // Paquete y Destinatario
+  const [chipSeleccionado, setChipSeleccionado] = useState<string>('');
+  const [descripcionPaquete, setDescripcionPaquete] = useState<string>('');
+  const [destinatarioNombre, setDestinatarioNombre] = useState<string>('');
+  const [destinatarioTelefono, setDestinatarioTelefono] = useState<string>('');
+
+  // Cotización y confirmación
+  const [cotizacion, setCotizacion] = useState<CotizacionEnvio | null>(null);
+  const [cargando, setCargando] = useState<boolean>(false);
+  const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
+  const [avisoPrecioCambio, setAvisoPrecioCambio] = useState<string | null>(null);
+
+  const origenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const destinoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (origenTimerRef.current) clearTimeout(origenTimerRef.current);
+      if (destinoTimerRef.current) clearTimeout(destinoTimerRef.current);
+    };
+  }, []);
+
+  async function validarPunto(punto: LatLng, tipo: 'origen' | 'destino') {
+    const res = await validarPuntoZonaAction(punto);
+    if (!res.ok) {
+      if (tipo === 'origen') {
+        setOrigenEnZona(false);
+        setErrorGeneral(res.error.message);
+      } else {
+        setDestinoEnZona(false);
+        setErrorGeneral(res.error.message);
+      }
+      return;
+    }
+
+    if (tipo === 'origen') {
+      setOrigenEnZona(res.data.enZona);
+    } else {
+      setDestinoEnZona(res.data.enZona);
+    }
+    if (res.data.enZona) {
+      setErrorGeneral(null);
+    }
+  }
+
+  function handleOrigenInputChange(val: string) {
+    setOrigenQuery(val);
+    setOrigenDireccion(val);
+    setOrigenBusquedaError(null);
+    setMostrarSugerenciasOrigen(true);
+
+    if (origenTimerRef.current) clearTimeout(origenTimerRef.current);
+
+    if (val.trim().length < 3) {
+      setOrigenSugerencias([]);
+      return;
+    }
+
+    origenTimerRef.current = setTimeout(async () => {
+      const res = await buscarDireccionesAction(val);
+      if (!res.ok) {
+        setOrigenSugerencias([]);
+        setOrigenBusquedaError(res.error.message);
+        return;
+      }
+      setOrigenSugerencias(res.data);
+    }, 250);
+  }
+
+  async function seleccionarOrigen(sug: SugerenciaDireccion) {
+    const punto = { lat: sug.lat, lng: sug.lng };
+    setOrigenDireccion(sug.label);
+    setOrigenQuery(sug.label);
+    setOrigenPunto(punto);
+    setOrigenSugerencias([]);
+    setMostrarSugerenciasOrigen(false);
+    setOrigenBusquedaError(null);
+    await validarPunto(punto, 'origen');
+  }
+
+  async function handleOrigenDragEnd(punto: LatLng) {
+    setOrigenPunto(punto);
+    if (!origenDireccion.trim()) {
+      const fallbackLabel = 'Origen ajustado en el mapa';
+      setOrigenDireccion(fallbackLabel);
+      setOrigenQuery(fallbackLabel);
+    }
+    await validarPunto(punto, 'origen');
+  }
+
+  function handleDestinoInputChange(val: string) {
+    setDestinoDireccion(val);
+    setDestinoBusquedaError(null);
+    setMostrarSugerenciasDestino(true);
+
+    if (destinoTimerRef.current) clearTimeout(destinoTimerRef.current);
+
+    if (val.trim().length < 3) {
+      setDestinoSugerencias([]);
+      return;
+    }
+
+    destinoTimerRef.current = setTimeout(async () => {
+      const res = await buscarDireccionesAction(val);
+      if (!res.ok) {
+        setDestinoSugerencias([]);
+        setDestinoBusquedaError(res.error.message);
+        return;
+      }
+      setDestinoSugerencias(res.data);
+    }, 250);
+  }
+
+  async function seleccionarDestino(item: { label: string; lat: number; lng: number }) {
+    const punto = { lat: item.lat, lng: item.lng };
+    setDestinoDireccion(item.label);
+    setDestinoPunto(punto);
+    setDestinoSugerencias([]);
+    setMostrarSugerenciasDestino(false);
+    setDestinoBusquedaError(null);
+    await validarPunto(punto, 'destino');
+  }
+
+  async function handleDestinoDragEnd(punto: LatLng) {
+    setDestinoPunto(punto);
+    if (!destinoDireccion.trim()) {
+      setDestinoDireccion('Destino ajustado en el mapa');
+    }
+    await validarPunto(punto, 'destino');
+  }
+
+  function handleChipClick(chip: string) {
+    setChipSeleccionado(chip);
+    if (chip === 'Otro') {
+      if (CHIPS_PAQUETE.includes(descripcionPaquete as (typeof CHIPS_PAQUETE)[number])) {
+        setDescripcionPaquete('');
+      }
+      return;
+    }
+    setDescripcionPaquete(chip);
+  }
+
+  function handleSoyYo() {
+    setDestinatarioNombre(perfilNombre);
+    setDestinatarioTelefono(perfilTelefono);
+  }
+
+  const puedeCotizar = Boolean(
+    origenDireccion.trim() &&
+      origenPunto &&
+      origenEnZona &&
+      destinoDireccion.trim() &&
+      destinoPunto &&
+      destinoEnZona &&
+      descripcionPaquete.trim() &&
+      destinatarioNombre.trim() &&
+      destinatarioTelefono.trim() &&
+      !cargando
+  );
+
+  async function handleVerPrecio() {
+    if (!origenPunto || !destinoPunto) return;
+
+    setCargando(true);
+    setErrorGeneral(null);
+    setAvisoPrecioCambio(null);
+
+    try {
+      const debeGuardarOrigenFijo =
+        rol === 'comercio' &&
+        (editandoOrigen || !comercioTieneCoords) &&
+        modoOrigenComercio === 'fijo';
+
+      if (debeGuardarOrigenFijo) {
+        const resGuardar = await guardarOrigenComercioAction({
+          direccion: origenDireccion,
+          lat: origenPunto.lat,
+          lng: origenPunto.lng,
+        });
+        if (!resGuardar.ok) {
+          setErrorGeneral(resGuardar.error.message);
+          return;
+        }
+      }
+
+      const resCot = await cotizarEnvioAction({
+        origenDireccion,
+        origenLat: origenPunto.lat,
+        origenLng: origenPunto.lng,
+        destinoDireccion,
+        destinoLat: destinoPunto.lat,
+        destinoLng: destinoPunto.lng,
+      });
+
+      if (!resCot.ok) {
+        setErrorGeneral(resCot.error.message);
+        return;
+      }
+
+      setCotizacion(resCot.data);
+      setPaso('confirmar');
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  async function handlePedirMoto() {
+    if (!cotizacion || rol !== 'comercio') return;
+
+    setCargando(true);
+    setErrorGeneral(null);
+    setAvisoPrecioCambio(null);
+
+    try {
+      const res = await crearEnvioAction({
+        cotizacionId: cotizacion.cotizacionId,
+        descripcionPaquete,
+        destinatarioNombre,
+        destinatarioTelefono,
+      });
+
+      if (!res.ok) {
+        if (res.error.code === 'PRECIO_CAMBIO' || res.error.code === 'COTIZACION_VENCIDA') {
+          const recot = await cotizarEnvioAction({
+            origenDireccion: cotizacion.origenDireccion,
+            origenLat: cotizacion.origenLat,
+            origenLng: cotizacion.origenLng,
+            destinoDireccion: cotizacion.destinoDireccion,
+            destinoLat: cotizacion.destinoLat,
+            destinoLng: cotizacion.destinoLng,
+          });
+
+          if (recot.ok) {
+            setCotizacion(recot.data);
+            setAvisoPrecioCambio(res.error.message);
+          } else {
+            setErrorGeneral(recot.error.message);
+          }
+          return;
+        }
+
+        setErrorGeneral(res.error.message);
+        return;
+      }
+
+      router.push(`/cliente/envios/${res.data.envioId}`);
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  const mapaAlturaClass = paso === 'inicio' ? 'h-[42dvh] min-h-[260px]' : 'h-[240px]';
+  const rutaVisible = paso === 'confirmar' ? (cotizacion?.rutaGeojson ?? null) : null;
+  const origenVisible =
+    paso === 'confirmar' && cotizacion
+      ? { lat: cotizacion.origenLat, lng: cotizacion.origenLng }
+      : origenPunto;
+  const destinoVisible =
+    paso === 'confirmar' && cotizacion
+      ? { lat: cotizacion.destinoLat, lng: cotizacion.destinoLng }
+      : paso === 'nuevo'
+        ? destinoPunto
+        : null;
+
+  return (
+    <div className="-mx-4 -mt-5 flex min-h-[calc(100dvh-4.5rem)] flex-col">
+      <div className={`relative w-full shrink-0 ${mapaAlturaClass}`}>
+        <MapaEnvioDynamic
+          origen={origenVisible}
+          destino={destinoVisible}
+          rutaGeojson={rutaVisible}
+          origenArrastrable={paso === 'nuevo' && (editandoOrigen || rol === 'particular')}
+          destinoArrastrable={paso === 'nuevo' && Boolean(destinoPunto)}
+          onOrigenDragEnd={handleOrigenDragEnd}
+          onDestinoDragEnd={handleDestinoDragEnd}
+          className="h-full w-full"
+          ariaLabel="Mapa de envíos en Puerto Iguazú"
+        />
+      </div>
+
+      <section
+        aria-label={
+          paso === 'inicio'
+            ? 'Inicio de pedidos'
+            : paso === 'nuevo'
+              ? 'Nuevo envío'
+              : 'Confirmar envío'
+        }
+        className="relative z-10 -mt-5 flex flex-1 flex-col gap-4 rounded-t-[20px] border-t border-border-hairline bg-surface-base px-4 pt-3 pb-6 shadow-[0_-8px_24px_rgba(18,26,20,0.12)]"
+      >
+        <div className="mx-auto h-1.5 w-10 rounded-full bg-border-hairline" aria-hidden="true" />
+
+        {paso === 'inicio' && (
+          <div className="flex flex-1 flex-col justify-between gap-5">
+            <header className="flex items-center gap-3">
+              <CoatiLogo className="h-10 w-10 shrink-0" />
+              <div className="min-w-0">
+                <h1 className="truncate text-[20px] font-bold leading-tight text-ink-primary">
+                  {comercio?.nombreComercio ?? `Hola, ${perfilNombre}`}
+                </h1>
+                <p className="truncate text-xs text-ink-secondary">
+                  {comercio?.direccion ?? 'Puerto Iguazú'}
+                </p>
+              </div>
+            </header>
+
+            {enviosActivos.length === 0 ? (
+              <div className="flex flex-col items-center rounded-[12px] bg-surface-raised px-4 py-6 text-center">
+                <CoatiIllustration
+                  className="mb-3 h-24 w-32"
+                  label="Coatí de motoMandado listo para llevar tu primer envío"
+                />
+                <h2 className="text-[20px] font-bold text-ink-primary">
+                  ¿A dónde lo llevamos?
+                </h2>
+                <p className="mt-1.5 max-w-[280px] text-sm text-ink-secondary">
+                  Pedí tu primer envío en menos de un minuto.
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <div className="flex items-baseline justify-between">
+                  <h2 className="text-[20px] font-bold text-ink-primary">
+                    ¿A dónde lo llevamos?
+                  </h2>
+                  <Link
+                    href="/cliente/envios"
+                    className="text-sm font-semibold text-ink-secondary underline-offset-2 hover:text-ink-primary hover:underline"
+                  >
+                    Ver todos ({enviosActivos.length})
+                  </Link>
+                </div>
+
+                <ul className="flex flex-col gap-2">
+                  {enviosActivos.slice(0, 3).map((envio) => (
+                    <li key={envio.id}>
+                      <Link
+                        href={`/cliente/envios/${envio.id}`}
+                        className="flex min-h-[56px] items-center justify-between gap-3 rounded-[12px] border border-border-hairline bg-surface-raised px-3 py-2.5 transition-colors hover:border-ink-secondary"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-ink-primary">
+                            {envio.destinoDireccion}
+                          </p>
+                          <p className="truncate text-xs text-ink-secondary">
+                            {envio.descripcionPaquete} · Para {envio.destinatarioNombre}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 flex-col items-end gap-1">
+                          <span className="rounded-full bg-surface-base px-2.5 py-0.5 text-xs font-semibold text-ink-primary border border-border-hairline">
+                            {ESTADO_LABEL[envio.estado]}
+                          </span>
+                          {envio.pinVisible && (
+                            <span className="font-mono text-xs font-bold text-ink-secondary">
+                              PIN {envio.pinVisible}
+                            </span>
+                          )}
+                        </div>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setErrorGeneral(null);
+                setPaso('nuevo');
+              }}
+              className="flex h-[56px] w-full items-center justify-center rounded-[12px] bg-action-primary px-4 text-base font-semibold text-on-action-primary transition-opacity hover:opacity-90"
+            >
+              Pedir moto
+            </button>
+          </div>
+        )}
+
+        {paso === 'nuevo' && (
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPaso('inicio')}
+                aria-label="Volver al inicio"
+                className="flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-[12px] bg-surface-raised text-ink-primary"
+              >
+                <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <h1 className="text-[20px] font-bold text-ink-primary">Nuevo envío</h1>
+            </div>
+
+            {/* Origen */}
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="input-origen"
+                  className="text-sm font-semibold text-ink-primary"
+                >
+                  Origen
+                </label>
+                {rol === 'comercio' && comercioTieneCoords && !editandoOrigen && (
+                  <button
+                    type="button"
+                    onClick={() => setEditandoOrigen(true)}
+                    className="min-h-[48px] px-2 text-sm font-semibold text-brand-selva underline-offset-2 hover:underline"
+                  >
+                    Cambiar origen
+                  </button>
+                )}
+              </div>
+
+              {rol === 'comercio' && comercioTieneCoords && !editandoOrigen ? (
+                <div className="flex items-center gap-2.5 rounded-[12px] border border-border-hairline bg-surface-raised px-3 py-3">
+                  <MapPin className="h-5 w-5 shrink-0 text-brand-selva" aria-hidden="true" />
+                  <span className="text-sm font-medium text-ink-primary">
+                    {origenDireccion}
+                  </span>
+                </div>
+              ) : (
+                <div className="relative flex flex-col gap-2">
+                  <input
+                    id="input-origen"
+                    type="text"
+                    value={origenQuery}
+                    onChange={(e) => handleOrigenInputChange(e.target.value)}
+                    onFocus={() => setMostrarSugerenciasOrigen(true)}
+                    placeholder="¿Desde dónde sale?"
+                    className="h-[48px] w-full rounded-[12px] border border-border-hairline bg-surface-raised px-3.5 text-base text-ink-primary placeholder:text-ink-secondary focus:border-ink-primary focus:outline-none"
+                  />
+
+                  {origenBusquedaError && (
+                    <p className="flex items-center gap-1.5 text-sm text-status-error" role="alert">
+                      <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{origenBusquedaError}</span>
+                    </p>
+                  )}
+
+                  {mostrarSugerenciasOrigen && origenSugerencias.length > 0 && (
+                    <ul
+                      role="listbox"
+                      aria-label="Sugerencias de origen"
+                      className="flex flex-col divide-y divide-border-hairline rounded-[12px] border border-border-hairline bg-surface-base"
+                    >
+                      {origenSugerencias.map((sug) => (
+                        <li key={sug.id}>
+                          <button
+                            type="button"
+                            onClick={() => seleccionarOrigen(sug)}
+                            className="flex min-h-[48px] w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-ink-primary hover:bg-surface-raised"
+                          >
+                            <MapPin className="h-4 w-4 shrink-0 text-brand-selva" aria-hidden="true" />
+                            <span>{sug.label}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {!origenEnZona && (
+                    <p className="flex items-center gap-1.5 text-sm font-medium text-status-error" role="alert">
+                      <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{MENSAJE_FUERA_DE_ZONA}</span>
+                    </p>
+                  )}
+
+                  {rol === 'comercio' && (
+                    <div
+                      role="radiogroup"
+                      aria-label="¿Este punto es tu origen fijo o es eventual?"
+                      className="flex flex-col gap-2 rounded-[12px] border border-border-hairline bg-surface-raised p-3"
+                    >
+                      <p className="text-sm font-semibold text-ink-primary">
+                        ¿Este punto es tu origen fijo o es eventual?
+                      </p>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={modoOrigenComercio === 'fijo'}
+                          onClick={() => setModoOrigenComercio('fijo')}
+                          className={`min-h-[48px] rounded-[12px] border px-3 text-sm font-semibold transition-colors ${
+                            modoOrigenComercio === 'fijo'
+                              ? 'border-action-primary bg-action-primary text-on-action-primary'
+                              : 'border-border-hairline bg-surface-base text-ink-primary'
+                          }`}
+                        >
+                          Usar como origen fijo
+                        </button>
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={modoOrigenComercio === 'eventual'}
+                          onClick={() => setModoOrigenComercio('eventual')}
+                          className={`min-h-[48px] rounded-[12px] border px-3 text-sm font-semibold transition-colors ${
+                            modoOrigenComercio === 'eventual'
+                              ? 'border-action-primary bg-action-primary text-on-action-primary'
+                              : 'border-border-hairline bg-surface-base text-ink-primary'
+                          }`}
+                        >
+                          Solo para este envío
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Destino */}
+            <div className="flex flex-col gap-2">
+              <label
+                htmlFor="input-destino"
+                className="text-sm font-semibold text-ink-primary"
+              >
+                ¿A dónde lo llevamos?
+              </label>
+              <input
+                id="input-destino"
+                type="text"
+                value={destinoDireccion}
+                onChange={(e) => handleDestinoInputChange(e.target.value)}
+                onFocus={() => setMostrarSugerenciasDestino(true)}
+                placeholder="Escribí una dirección en Puerto Iguazú"
+                className="h-[48px] w-full rounded-[12px] border border-border-hairline bg-surface-raised px-3.5 text-base text-ink-primary placeholder:text-ink-secondary focus:border-ink-primary focus:outline-none"
+              />
+
+              {destinoBusquedaError && (
+                <p className="flex items-center gap-1.5 text-sm text-status-error" role="alert">
+                  <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{destinoBusquedaError}</span>
+                </p>
+              )}
+
+              {mostrarSugerenciasDestino &&
+                destinoDireccion.trim().length < 3 &&
+                destinosRecientes.length > 0 && (
+                  <div className="flex flex-col gap-1 rounded-[12px] border border-border-hairline bg-surface-base p-1.5">
+                    <p className="px-2 pt-1 text-xs font-semibold text-ink-secondary">
+                      Destinos recientes
+                    </p>
+                    <ul className="flex flex-col divide-y divide-border-hairline">
+                      {destinosRecientes.map((rec, idx) => (
+                        <li key={`${rec.direccion}-${idx}`}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              seleccionarDestino({
+                                label: rec.direccion,
+                                lat: rec.lat,
+                                lng: rec.lng,
+                              })
+                            }
+                            className="flex min-h-[48px] w-full items-center gap-2.5 px-2 py-2 text-left text-sm text-ink-primary hover:bg-surface-raised"
+                          >
+                            <Navigation className="h-4 w-4 shrink-0 text-ink-secondary" aria-hidden="true" />
+                            <span>{rec.direccion}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+              {mostrarSugerenciasDestino && destinoSugerencias.length > 0 && (
+                <ul
+                  role="listbox"
+                  aria-label="Sugerencias de destino"
+                  className="flex flex-col divide-y divide-border-hairline rounded-[12px] border border-border-hairline bg-surface-base"
+                >
+                  {destinoSugerencias.map((sug) => (
+                    <li key={sug.id}>
+                      <button
+                        type="button"
+                        onClick={() => seleccionarDestino(sug)}
+                        className="flex min-h-[48px] w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-ink-primary hover:bg-surface-raised"
+                      >
+                        <MapPin className="h-4 w-4 shrink-0 text-ink-primary" aria-hidden="true" />
+                        <span>{sug.label}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {destinoPunto && (
+                <p className="text-xs text-ink-secondary">
+                  Podés arrastrar el pin oscuro en el mapa para ajustar el punto exacto.
+                </p>
+              )}
+
+              {!destinoEnZona && (
+                <p className="flex items-center gap-1.5 text-sm font-medium text-status-error" role="alert">
+                  <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{MENSAJE_FUERA_DE_ZONA}</span>
+                </p>
+              )}
+            </div>
+
+            {/* ¿Qué es? */}
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-semibold text-ink-primary">¿Qué es?</span>
+              <div className="flex flex-wrap gap-2">
+                {CHIPS_PAQUETE.map((chip) => {
+                  const activo = chipSeleccionado === chip;
+                  return (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => handleChipClick(chip)}
+                      aria-pressed={activo}
+                      className={`min-h-[48px] rounded-full border px-4 text-sm font-semibold transition-colors ${
+                        activo
+                          ? 'border-action-primary bg-action-primary text-on-action-primary'
+                          : 'border-border-hairline bg-surface-raised text-ink-primary'
+                      }`}
+                    >
+                      {chip}
+                    </button>
+                  );
+                })}
+              </div>
+              <input
+                id="input-descripcion"
+                type="text"
+                aria-label="Descripción del paquete"
+                value={descripcionPaquete}
+                onChange={(e) => setDescripcionPaquete(e.target.value)}
+                placeholder="Ej. Caja de remedios"
+                className="h-[48px] w-full rounded-[12px] border border-border-hairline bg-surface-raised px-3.5 text-base text-ink-primary placeholder:text-ink-secondary focus:border-ink-primary focus:outline-none"
+              />
+            </div>
+
+            {/* Destinatario */}
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold text-ink-primary">
+                  ¿Quién recibe?
+                </span>
+                {rol === 'particular' && (
+                  <button
+                    type="button"
+                    onClick={handleSoyYo}
+                    className="min-h-[48px] rounded-[12px] bg-surface-raised px-3 text-sm font-semibold text-ink-primary border border-border-hairline"
+                  >
+                    Soy yo
+                  </button>
+                )}
+              </div>
+              <input
+                id="input-destinatario-nombre"
+                type="text"
+                aria-label="Nombre de quien recibe"
+                value={destinatarioNombre}
+                onChange={(e) => setDestinatarioNombre(e.target.value)}
+                placeholder="Nombre de quien recibe"
+                className="h-[48px] w-full rounded-[12px] border border-border-hairline bg-surface-raised px-3.5 text-base text-ink-primary placeholder:text-ink-secondary focus:border-ink-primary focus:outline-none"
+              />
+              <input
+                id="input-destinatario-telefono"
+                type="tel"
+                aria-label="Teléfono de quien recibe"
+                value={destinatarioTelefono}
+                onChange={(e) => setDestinatarioTelefono(e.target.value)}
+                placeholder="Teléfono (ej. 3757401122)"
+                className="h-[48px] w-full rounded-[12px] border border-border-hairline bg-surface-raised px-3.5 text-base text-ink-primary placeholder:text-ink-secondary focus:border-ink-primary focus:outline-none"
+              />
+            </div>
+
+            {errorGeneral && (
+              <p
+                className="flex items-center gap-2 rounded-[12px] border border-status-error/30 bg-status-error/10 p-3 text-sm font-medium text-status-error"
+                role="alert"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{errorGeneral}</span>
+              </p>
+            )}
+
+            <button
+              type="button"
+              disabled={!puedeCotizar}
+              onClick={handleVerPrecio}
+              className="flex h-[56px] w-full items-center justify-center rounded-[12px] bg-action-primary px-4 text-base font-semibold text-on-action-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              {cargando ? 'Calculando precio…' : 'Ver precio'}
+            </button>
+          </div>
+        )}
+
+        {paso === 'confirmar' && cotizacion && (
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setAvisoPrecioCambio(null);
+                  setErrorGeneral(null);
+                  setPaso('nuevo');
+                }}
+                aria-label="Volver a editar envío"
+                className="flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-[12px] bg-surface-raised text-ink-primary"
+              >
+                <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <h1 className="text-[20px] font-bold text-ink-primary">Confirmar envío</h1>
+            </div>
+
+            <div className="flex flex-col gap-1 rounded-[12px] bg-surface-raised p-3 text-sm">
+              <p className="font-semibold text-ink-primary">{cotizacion.origenDireccion}</p>
+              <p className="text-ink-secondary">→ {cotizacion.destinoDireccion}</p>
+              <p className="mt-1 text-xs text-ink-secondary">
+                {(cotizacion.distanciaM / 1000).toFixed(1)} km · {descripcionPaquete} · Para{' '}
+                {destinatarioNombre}
+              </p>
+            </div>
+
+            {avisoPrecioCambio && (
+              <div
+                role="status"
+                className="flex items-center gap-2 rounded-[12px] border border-brand-ocre bg-brand-ocre/20 p-3 text-sm font-semibold text-ink-primary"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{avisoPrecioCambio}</span>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-2.5 rounded-[12px] border border-border-hairline p-4">
+              {cotizacion.enFranjaCritica && (
+                <div className="flex items-center">
+                  <span className="inline-flex items-center rounded-full bg-brand-ocre px-3 py-1 text-xs font-semibold text-on-status-warning">
+                    Franja nocturna +{formatArsFromCents(cotizacion.recargoCentavos)}
+                  </span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-ink-secondary">Precio base</span>
+                <span className="font-semibold text-ink-primary">
+                  {formatArsFromCents(cotizacion.precioBaseCentavos)}
+                </span>
+              </div>
+
+              {cotizacion.enFranjaCritica && (
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-ink-secondary">Recargo</span>
+                  <span className="font-semibold text-ink-primary">
+                    {formatArsFromCents(cotizacion.recargoCentavos)}
+                  </span>
+                </div>
+              )}
+
+              <div className="mt-1 flex items-baseline justify-between border-t border-border-hairline pt-2.5">
+                <span className="text-base font-semibold text-ink-primary">Total</span>
+                <span className="text-[32px] font-bold leading-[1.1] text-ink-primary">
+                  {formatArsFromCents(cotizacion.precioCentavos)}
+                </span>
+              </div>
+            </div>
+
+            {errorGeneral && (
+              <p
+                className="flex items-center gap-2 rounded-[12px] border border-status-error/30 bg-status-error/10 p-3 text-sm font-medium text-status-error"
+                role="alert"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{errorGeneral}</span>
+              </p>
+            )}
+
+            {rol === 'comercio' ? (
+              <div className="flex flex-col gap-2">
+                <p className="text-center text-xs text-ink-secondary">
+                  Se suma a tu cuenta corriente.
+                </p>
+                <button
+                  type="button"
+                  disabled={cargando}
+                  onClick={handlePedirMoto}
+                  className="flex h-[56px] w-full items-center justify-center rounded-[12px] bg-action-primary px-4 text-base font-semibold text-on-action-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  {cargando ? 'Pidiendo moto…' : 'Pedir moto'}
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <p className="rounded-[12px] bg-surface-raised p-3 text-center text-sm text-ink-secondary">
+                  El pago con Mercado Pago se habilita pronto.
+                </p>
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  className="flex h-[56px] w-full cursor-not-allowed items-center justify-center rounded-[12px] bg-action-primary px-4 text-base font-semibold text-on-action-primary opacity-45"
+                >
+                  Pagar y pedir moto
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

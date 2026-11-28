@@ -225,6 +225,148 @@ async function run() {
     await adminService.auth.admin.deleteUser(tempUid);
   }
 
+  console.log('6. Verificando aislamiento RLS de F-02 (cotizaciones, envios, envio_pines, envio_eventos)...');
+  const { data: cotF02, error: cotF02Err } = await comercio.rpc('cotizar_envio', {
+    p_origen_direccion: 'Av. Victoria Aguirre 100, Puerto Iguazú',
+    p_origen_lat: -25.5991,
+    p_origen_lng: -54.5735,
+    p_destino_direccion: 'Av. Tres Fronteras 550, Puerto Iguazú',
+    p_destino_lat: -25.5935,
+    p_destino_lng: -54.5855,
+    p_distancia_m: 1800,
+    p_duracion_seg: 220,
+    p_ruta_geojson: {
+      type: 'LineString',
+      coordinates: [
+        [-54.5735, -25.5991],
+        [-54.5855, -25.5935],
+      ],
+    },
+  });
+  assert.ifError(cotF02Err);
+  assert.equal(cotF02.ok, true);
+  const cotId = cotF02.data.cotizacion_id as string;
+
+  const { data: envF02, error: envF02Err } = await comercio.rpc('crear_envio', {
+    p_cotizacion_id: cotId,
+    p_descripcion_paquete: 'Paquete RLS',
+    p_destinatario_nombre: 'Destinatario RLS',
+    p_destinatario_telefono: '+5493757000099',
+  });
+  assert.ifError(envF02Err);
+  assert.equal(envF02.ok, true);
+  const envId = envF02.data.envio_id as string;
+
+  try {
+    // Ningún rol puede hacer INSERT/UPDATE/DELETE directo por PostgREST
+    for (const [label, client] of [
+      ['anon', anon],
+      ['comercio', comercio],
+      ['particular', particular],
+      ['moto1', moto1],
+      ['admin', admin],
+    ] as const) {
+      const { error: insCotErr } = await client.from('cotizaciones').insert({
+        cliente_id: SEED_IDS.comercio,
+        origen_direccion: 'X',
+        origen_punto: 'POINT(-54.5735 -25.5991)',
+        destino_direccion: 'Y',
+        destino_punto: 'POINT(-54.5855 -25.5935)',
+        distancia_m: 1000,
+        duracion_seg: 120,
+        ruta_geojson: { type: 'LineString', coordinates: [] },
+        precio_base_centavos: 250000,
+        recargo_centavos: 0,
+        precio_centavos: 250000,
+        comision_centavos: 37500,
+        ganancia_motociclista_centavos: 212500,
+        cargo_cancelacion_centavos: 100000,
+      });
+      assert.ok(insCotErr, `${label} no debe poder insertar directamente en cotizaciones`);
+
+      const { error: insEnvErr } = await client.from('envios').insert({
+        cliente_id: SEED_IDS.comercio,
+        tipo_cliente: 'comercio',
+        estado: 'buscando',
+        origen_direccion: 'X',
+        origen_punto: 'POINT(-54.5735 -25.5991)',
+        destino_direccion: 'Y',
+        destino_punto: 'POINT(-54.5855 -25.5935)',
+        distancia_m: 1000,
+        duracion_seg: 120,
+        ruta_geojson: { type: 'LineString', coordinates: [] },
+        descripcion_paquete: 'X',
+        destinatario_nombre: 'X',
+        destinatario_telefono: '123',
+        precio_base_centavos: 250000,
+        recargo_centavos: 0,
+        precio_centavos: 250000,
+        comision_centavos: 37500,
+        ganancia_motociclista_centavos: 212500,
+        cargo_cancelacion_centavos: 100000,
+      });
+      assert.ok(insEnvErr, `${label} no debe poder insertar directamente en envios`);
+
+      const { error: updPinErr } = await client
+        .from('envio_pines')
+        .update({ intentos_fallidos: 99 })
+        .eq('envio_id', envId);
+      const { error: insPinErr } = await client.from('envio_pines').insert({
+        envio_id: envId,
+        pin_visible: '1234',
+        pin_hash: 'hash',
+      });
+      assert.ok(insPinErr || updPinErr, `${label} no debe poder escribir en envio_pines`);
+
+      const { error: insEvErr } = await client.from('envio_eventos').insert({
+        envio_id: envId,
+        estado_nuevo: 'buscando',
+      });
+      assert.ok(insEvErr, `${label} no debe poder insertar en envio_eventos`);
+    }
+
+    // SELECT en envio_pines: ÚNICAMENTE Cliente dueño del envío
+    const { data: pinDueno, error: pinDuenoErr } = await comercio
+      .from('envio_pines')
+      .select('pin_visible')
+      .eq('envio_id', envId);
+    assert.ifError(pinDuenoErr);
+    assert.equal(pinDueno.length, 1, 'El comercio dueño debe poder leer su envio_pines');
+
+    for (const [label, client] of [
+      ['anon', anon],
+      ['particular', particular],
+      ['moto1', moto1],
+      ['moto2', moto2],
+      ['admin', admin],
+    ] as const) {
+      const { data: pinAjeno } = await client
+        .from('envio_pines')
+        .select('pin_visible')
+        .eq('envio_id', envId);
+      assert.equal(pinAjeno?.length ?? 0, 0, `${label} no debe ver envio_pines`);
+    }
+
+    // SELECT en envios: no visible para moto1 no asignado, particular ni anon
+    for (const [label, client] of [
+      ['anon', anon],
+      ['particular', particular],
+      ['moto1', moto1],
+    ] as const) {
+      const { data: envAjeno } = await client.from('envios').select('id').eq('id', envId);
+      assert.equal(envAjeno?.length ?? 0, 0, `${label} no debe ver envios ajenos o no asignados`);
+    }
+
+    const { data: envDueno } = await comercio.from('envios').select('id').eq('id', envId);
+    assert.equal(envDueno?.length, 1, 'El comercio dueño debe ver su envío');
+
+    const { data: envAdmin } = await admin.from('envios').select('id').eq('id', envId);
+    assert.equal(envAdmin?.length, 1, 'Admin debe ver el envío');
+  } finally {
+    await adminService.from('envios').delete().eq('id', envId);
+    await adminService.from('cotizaciones').delete().eq('id', cotId);
+  }
+
   console.log('OK: Todas las aserciones RLS, Storage y anti-escalada pasaron.');
 }
 

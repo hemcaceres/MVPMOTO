@@ -1,0 +1,148 @@
+import type { Json } from '@/lib/database.types';
+import { createClient } from '@/lib/supabase/server';
+import type {
+  DestinoReciente,
+  EnvioClienteResumen,
+  EstadoEnvio,
+  OrigenComercioInfo,
+  RolClienteEnvio,
+  RutaGeoJson,
+} from './types';
+
+export async function obtenerOrigenComercio(): Promise<OrigenComercioInfo | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('obtener_origen_comercio');
+  if (error || !data || typeof data !== 'object') {
+    return null;
+  }
+
+  const row = data as Record<string, unknown>;
+  if (typeof row.direccion !== 'string') {
+    return null;
+  }
+
+  return {
+    nombreComercio: typeof row.nombre_comercio === 'string' ? row.nombre_comercio : undefined,
+    direccion: row.direccion,
+    lat: typeof row.lat === 'number' ? row.lat : null,
+    lng: typeof row.lng === 'number' ? row.lng : null,
+  };
+}
+
+export async function obtenerDestinosRecientes(limite = 5): Promise<DestinoReciente[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('obtener_destinos_recientes_cliente', {
+    p_limite: limite,
+  });
+
+  if (error || !Array.isArray(data)) {
+    return [];
+  }
+
+  return data
+    .filter(
+      (item): item is { [key: string]: Json | undefined } =>
+        Boolean(item && typeof item === 'object' && !Array.isArray(item))
+    )
+    .map((item) => ({
+      direccion: String(item.direccion ?? ''),
+      lat: Number(item.lat),
+      lng: Number(item.lng),
+      creadoEn: typeof item.creado_en === 'string' ? item.creado_en : undefined,
+    }))
+    .filter((item) => item.direccion.length > 0 && Number.isFinite(item.lat) && Number.isFinite(item.lng));
+}
+
+export async function obtenerEnvioClientePorId(
+  envioId: string
+): Promise<EnvioClienteResumen | null> {
+  if (!envioId) return null;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('obtener_envio_cliente', {
+    p_envio_id: envioId,
+  });
+
+  if (error || !data || typeof data !== 'object') {
+    return null;
+  }
+
+  const row = data as Record<string, unknown>;
+  if (typeof row.id !== 'string') {
+    return null;
+  }
+
+  return {
+    id: row.id,
+    tipoCliente: row.tipo_cliente as RolClienteEnvio,
+    estado: row.estado as EstadoEnvio,
+    origenDireccion: String(row.origen_direccion ?? ''),
+    origenLat: typeof row.origen_lat === 'number' ? row.origen_lat : null,
+    origenLng: typeof row.origen_lng === 'number' ? row.origen_lng : null,
+    destinoDireccion: String(row.destino_direccion ?? ''),
+    destinoLat: typeof row.destino_lat === 'number' ? row.destino_lat : null,
+    destinoLng: typeof row.destino_lng === 'number' ? row.destino_lng : null,
+    distanciaM: Number(row.distancia_m ?? 0),
+    duracionSeg: Number(row.duracion_seg ?? 0),
+    rutaGeojson: (row.ruta_geojson as RutaGeoJson | null) ?? null,
+    descripcionPaquete: String(row.descripcion_paquete ?? ''),
+    destinatarioNombre: String(row.destinatario_nombre ?? ''),
+    destinatarioTelefono: String(row.destinatario_telefono ?? ''),
+    precioBaseCentavos: Number(row.precio_base_centavos ?? 0),
+    recargoCentavos: Number(row.recargo_centavos ?? 0),
+    precioCentavos: Number(row.precio_centavos ?? 0),
+    enFranjaCritica: Boolean(row.en_franja_critica),
+    buscandoDesde: typeof row.buscando_desde === 'string' ? row.buscando_desde : null,
+    creadoEn: String(row.creado_en ?? ''),
+    pinVisible: typeof row.pin_visible === 'string' ? row.pin_visible : null,
+  };
+}
+
+export async function listarEnviosActivosCliente(): Promise<EnvioClienteResumen[]> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return [];
+
+  const { data, error } = await supabase
+    .from('envios')
+    .select(
+      'id, tipo_cliente, estado, origen_direccion, destino_direccion, distancia_m, duracion_seg, descripcion_paquete, destinatario_nombre, destinatario_telefono, precio_base_centavos, recargo_centavos, precio_centavos, en_franja_critica, buscando_desde, creado_en, envio_pines(pin_visible)'
+    )
+    .eq('cliente_id', user.id)
+    .in('estado', ['buscando', 'aceptado', 'retirado'])
+    .order('creado_en', { ascending: false });
+
+  if (error || !data) {
+    return [];
+  }
+
+  return data.map((row) => {
+    const pinRel = row.envio_pines as { pin_visible?: string } | { pin_visible?: string }[] | null;
+    const pinVisible = Array.isArray(pinRel)
+      ? (pinRel[0]?.pin_visible ?? null)
+      : (pinRel?.pin_visible ?? null);
+
+    return {
+      id: row.id,
+      tipoCliente: row.tipo_cliente as RolClienteEnvio,
+      estado: row.estado,
+      origenDireccion: row.origen_direccion,
+      destinoDireccion: row.destino_direccion,
+      distanciaM: row.distancia_m,
+      duracionSeg: row.duracion_seg,
+      descripcionPaquete: row.descripcion_paquete,
+      destinatarioNombre: row.destinatario_nombre,
+      destinatarioTelefono: row.destinatario_telefono,
+      precioBaseCentavos: row.precio_base_centavos,
+      recargoCentavos: row.recargo_centavos,
+      precioCentavos: row.precio_centavos,
+      enFranjaCritica: row.en_franja_critica,
+      buscandoDesde: row.buscando_desde,
+      creadoEn: row.creado_en,
+      pinVisible,
+    };
+  });
+}

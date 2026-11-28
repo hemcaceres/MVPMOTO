@@ -1,0 +1,86 @@
+const TECHNICAL_CODE_PATTERN = /\b[A-Z][A-Z0-9_]{2,}\b/;
+
+export const MENSAJE_FUERA_DE_ZONA = 'Por ahora llegamos solo dentro de Puerto Iguazú.';
+
+const MENSAJES_POR_CODIGO: Record<string, string> = {
+  NO_AUTENTICADO: 'Tenés que ingresar para continuar.',
+  NO_AUTORIZADO: 'Tu cuenta no tiene permiso para realizar esta acción.',
+  DATOS_INCOMPLETOS: 'Completá todos los campos obligatorios para seguir.',
+  COORDENADAS_INVALIDAS: 'No pudimos ubicar ese punto en el mapa. Probá moviendo el pin.',
+  ORIGEN_FUERA_DE_ZONA: MENSAJE_FUERA_DE_ZONA,
+  DESTINO_FUERA_DE_ZONA: MENSAJE_FUERA_DE_ZONA,
+  DISTANCIA_INVALIDA: 'No pudimos validar la distancia del recorrido. Revisá los puntos en el mapa.',
+  PAGO_NO_DISPONIBLE: 'El pago para particulares se habilita en la próxima etapa.',
+  COTIZACION_NO_ENCONTRADA: 'No encontramos la cotización. Volvé a calcular el envío.',
+  COTIZACION_YA_USADA: 'Esta cotización ya fue utilizada. Calculá un nuevo envío.',
+  COTIZACION_VENCIDA: 'La cotización venció. Actualizá el precio antes de pedir.',
+  PRECIO_CAMBIO: 'El precio cambió. Revisalo antes de pedir.',
+  ORS_INDISPONIBLE: 'No pudimos buscar direcciones en este momento. Podés mover el pin en el mapa.',
+  ORS_SIN_RUTA: 'No encontramos un recorrido entre esos puntos. Probá ajustando los pines.',
+};
+
+export function sanitizeEnvioMessage(
+  rawMessage: string | undefined | null,
+  fallback: string
+): string {
+  if (!rawMessage) return fallback;
+  const trimmed = rawMessage.trim();
+  if (!trimmed || TECHNICAL_CODE_PATTERN.test(trimmed)) {
+    return fallback;
+  }
+  return trimmed;
+}
+
+export function mapearCodigoErrorEnvio(code: string, rawMessage?: string | null, fallback?: string): string {
+  if (code && MENSAJES_POR_CODIGO[code]) {
+    return MENSAJES_POR_CODIGO[code];
+  }
+  return sanitizeEnvioMessage(
+    rawMessage,
+    fallback ?? 'Ocurrió un problema con el envío. Intentá otra vez.'
+  );
+}
+
+type RpcPayload = {
+  ok?: boolean;
+  data?: unknown;
+  error?: {
+    code?: string;
+    message?: string;
+  };
+};
+
+export function parsearRespuestaEnvioRpc(
+  payload: unknown,
+  fallbackMessage: string
+):
+  | { ok: true; data: Record<string, unknown> }
+  | { ok: false; code: string; message: string; data?: Record<string, unknown> } {
+  if (!payload || typeof payload !== 'object') {
+    return { ok: false, code: 'RPC_INVALIDA', message: fallbackMessage };
+  }
+
+  const parsed = payload as RpcPayload;
+  if (parsed.ok) {
+    return {
+      ok: true,
+      data: (parsed.data && typeof parsed.data === 'object' ? parsed.data : {}) as Record<
+        string,
+        unknown
+      >,
+    };
+  }
+
+  const code = parsed.error?.code ?? 'RPC_RECHAZO';
+  const message = mapearCodigoErrorEnvio(code, parsed.error?.message, fallbackMessage);
+
+  return {
+    ok: false,
+    code,
+    message,
+    data:
+      parsed.data && typeof parsed.data === 'object'
+        ? (parsed.data as Record<string, unknown>)
+        : undefined,
+  };
+}

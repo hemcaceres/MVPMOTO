@@ -7,7 +7,7 @@ En colaboración, cada entrada identifica responsable y ubicación del trabajo s
 | ID | Resultado esperado | Prioridad | Dependencias | Spec | Estado actual |
 |---|---|---|---|---|---|
 | F-01 | Base PWA, migración núcleo, pruebas locales con Docker (`postgis`, `pg_cron`, `pg_net`, Mailpit), auth email OTP, alta de cuentas (Comercio, Particular, Motociclista), primer Admin por seed y aislamiento RLS/Storage de DNI y CVU/CBU | P0 | Ninguna (`DEC-01`..`DEC-03`, `DEC-07`, `DEC-08`, `DEC-11` aprobadas) | [F-01](F-01/spec.md) | Verificada (aprobada 2026-11-28; dictamen `APROBADA` de `verifier` en [evidence.md](F-01/evidence.md); sin publicación) |
-| F-02 | Cotización en mapa (Leaflet/OSM + OpenRouteService), validación de Zona de servicio (`ST_Covers`) y creación/confirmación de Envío para Comercio en ≤ 60 s con PIN | P0 | F-01 | — | Propuesta |
+| F-02 | Cotización en mapa (Leaflet/OSM + OpenRouteService), validación de Zona de servicio (`ST_Covers`) y creación/confirmación de Envío para Comercio en ≤ 60 s con PIN | P0 | F-01 | [F-02](F-02/spec.md) | Verificada (aprobada 2026-11-28; dictamen `APROBADA` de `verifier` en [evidence.md](F-02/evidence.md); sin publicación) |
 | F-03 | Disponibilidad del Motociclista (`ubicaciones`), Ofertas cercanas con ampliación de radio cada 3 min y aceptación atómica con elegibilidad única | P0 | F-02 | — | Propuesta |
 | F-04 | Seguimiento en tiempo real (Realtime ≤ 15 s), retiro en Origen, entrega con validación de PIN (`envio_pines`), llamada `tel:` y flujo `No entregado` | P0 | F-03 | — | Propuesta |
 | F-05 | Pago del Particular con Mercado Pago Checkout Pro (sandbox + webhook HMAC), expiración automática 10 min, cancelaciones (Cliente/Motociclista) y cola de reembolsos | P1 | F-04 | — | Propuesta |
@@ -20,11 +20,12 @@ Estados: Propuesta (proposed), Discovery, Especificada, Aprobada, En implementac
 
 ## Trabajo activo y siguiente acción
 
-- **Trabajo activo:** Ninguno (`F-01` cerrada como `Verificada`; observaciones menores `VER-001..VER-004` registradas en [evidence.md](F-01/evidence.md) para endurecer en `F-03`/`F-08` e higiene).
-- **Siguiente acción:** Preparar el contrato de `F-02` (Cotización en mapa, validación de Zona de servicio y creación/confirmación de Envío para Comercio en ≤ 60 s con PIN) mediante `P-02`. (Recomendado abrir sesión nueva del `coordinator` tras 2 features consecutivas o al cerrar tramo `P-09`/`P-10`).
+- **Trabajo activo:** Ninguno (`F-02` cerrada como `Verificada` tras dictamen `APROBADA` de `verifier` en [F-02/evidence.md](F-02/evidence.md); observación menor `VER-004` registrada sin bloqueo).
+- **Siguiente acción:** Preparar el contrato de `F-03` (Disponibilidad del Motociclista, Ofertas cercanas y aceptación atómica, incorporando el endurecimiento `VER-001` de `F-01`) mediante `P-02`. *(Se recomienda abrir sesión nueva del `coordinator` tras completar 2 features consecutivas).*
 
 ## Publicación
 
 - **2026-11-28:** Usuario autorizó en conversación realizar commit de `F-01` y abrir PR hacia `main` (`feat/f-01-auth-base` -> `main`). Sin merge ni despliegue autorizados.
+- **2026-11-28:** Usuario autorizó en conversación realizar commit de `F-02` y abrir PR hacia `main` (`feat/f-02-cotizacion-envio-comercio` -> `main`). Sin merge ni despliegue autorizados.
 
 Este catálogo es la única fuente del estado global vigente. Cada tasks.md detalla trabajo y cada evidence.md conserva historia, errores, comprobaciones y revisiones.

@@ -1,0 +1,219 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import type { LatLng, RutaGeoJson } from '@/modules/envios/types';
+
+const PUERTO_IGUAZU_CENTRO: [number, number] = [-25.5991, -54.5735];
+
+function crearPinIcon(color: string, label: string): L.DivIcon {
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="40" viewBox="0 0 32 40" fill="none" aria-hidden="true">
+      <path d="M16 2C8.82 2 3 7.82 3 15c0 9.75 13 23 13 23s13-13.25 13-23c0-7.18-5.82-13-13-13Z" fill="${color}" stroke="#FFFFFF" stroke-width="2.5"/>
+      <circle cx="16" cy="15" r="5" fill="#FFFFFF"/>
+    </svg>
+  `.trim();
+
+  return L.divIcon({
+    html: `<div title="${label}" style="width:32px;height:40px;display:flex;align-items:center;justify-content:center;">${svg}</div>`,
+    className: 'motomandado-map-pin',
+    iconSize: [32, 40],
+    iconAnchor: [16, 40],
+    popupAnchor: [0, -36],
+  });
+}
+
+export type MapaEnvioProps = {
+  origen?: LatLng | null;
+  destino?: LatLng | null;
+  rutaGeojson?: RutaGeoJson | null;
+  origenArrastrable?: boolean;
+  destinoArrastrable?: boolean;
+  onOrigenDragEnd?: (punto: LatLng) => void;
+  onDestinoDragEnd?: (punto: LatLng) => void;
+  className?: string;
+  ariaLabel?: string;
+};
+
+export function MapaEnvio({
+  origen = null,
+  destino = null,
+  rutaGeojson = null,
+  origenArrastrable = false,
+  destinoArrastrable = false,
+  onOrigenDragEnd,
+  onDestinoDragEnd,
+  className = 'h-full w-full',
+  ariaLabel = 'Mapa interactivo de Puerto Iguazú',
+}: MapaEnvioProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const origenMarkerRef = useRef<L.Marker | null>(null);
+  const destinoMarkerRef = useRef<L.Marker | null>(null);
+  const rutaLayerRef = useRef<L.Polyline | null>(null);
+
+  const onOrigenDragEndRef = useRef(onOrigenDragEnd);
+  const onDestinoDragEndRef = useRef(onDestinoDragEnd);
+
+  useEffect(() => {
+    onOrigenDragEndRef.current = onOrigenDragEnd;
+  }, [onOrigenDragEnd]);
+
+  useEffect(() => {
+    onDestinoDragEndRef.current = onDestinoDragEnd;
+  }, [onDestinoDragEnd]);
+
+  // Inicializar mapa imperativo una sola vez
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || mapRef.current) return;
+
+    const map = L.map(el, {
+      center: PUERTO_IGUAZU_CENTRO,
+      zoom: 14,
+      zoomControl: false,
+      attributionControl: false,
+    });
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 19,
+    }).addTo(map);
+
+    L.control.attribution({ position: 'topright', prefix: false }).addTo(map);
+    L.control.zoom({ position: 'topleft' }).addTo(map);
+
+    mapRef.current = map;
+
+    return () => {
+      origenMarkerRef.current = null;
+      destinoMarkerRef.current = null;
+      rutaLayerRef.current = null;
+      map.remove();
+      mapRef.current = null;
+    };
+  }, []);
+
+  // Sincronizar marcador de origen
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (origenMarkerRef.current) {
+      origenMarkerRef.current.remove();
+      origenMarkerRef.current = null;
+    }
+
+    if (origen && Number.isFinite(origen.lat) && Number.isFinite(origen.lng)) {
+      const marker = L.marker([origen.lat, origen.lng], {
+        icon: crearPinIcon('#1E5631', 'Origen'),
+        draggable: origenArrastrable,
+        title: 'Origen',
+        alt: 'Pin de origen',
+      }).addTo(map);
+
+      if (origenArrastrable) {
+        marker.on('dragend', () => {
+          const pos = marker.getLatLng();
+          onOrigenDragEndRef.current?.({ lat: pos.lat, lng: pos.lng });
+        });
+      }
+
+      origenMarkerRef.current = marker;
+    }
+  }, [origen, origenArrastrable]);
+
+  // Sincronizar marcador de destino
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (destinoMarkerRef.current) {
+      destinoMarkerRef.current.remove();
+      destinoMarkerRef.current = null;
+    }
+
+    if (destino && Number.isFinite(destino.lat) && Number.isFinite(destino.lng)) {
+      const marker = L.marker([destino.lat, destino.lng], {
+        icon: crearPinIcon('#121A14', 'Destino'),
+        draggable: destinoArrastrable,
+        title: 'Destino',
+        alt: 'Pin de destino',
+      }).addTo(map);
+
+      if (destinoArrastrable) {
+        marker.on('dragend', () => {
+          const pos = marker.getLatLng();
+          onDestinoDragEndRef.current?.({ lat: pos.lat, lng: pos.lng });
+        });
+      }
+
+      destinoMarkerRef.current = marker;
+    }
+  }, [destino, destinoArrastrable]);
+
+  // Sincronizar ruta y encuadre (fitBounds)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (rutaLayerRef.current) {
+      rutaLayerRef.current.remove();
+      rutaLayerRef.current = null;
+    }
+
+    const latLngsRuta: [number, number][] =
+      rutaGeojson?.type === 'LineString' && Array.isArray(rutaGeojson.coordinates)
+        ? rutaGeojson.coordinates
+            .filter(
+              (coord): coord is [number, number] =>
+                Array.isArray(coord) &&
+                coord.length >= 2 &&
+                Number.isFinite(coord[0]) &&
+                Number.isFinite(coord[1])
+            )
+            .map(([lng, lat]) => [lat, lng])
+        : [];
+
+    if (latLngsRuta.length >= 2) {
+      const polyline = L.polyline(latLngsRuta, {
+        color: '#B3401F',
+        weight: 4,
+        opacity: 0.92,
+      }).addTo(map);
+      rutaLayerRef.current = polyline;
+    }
+
+    const puntos: [number, number][] = [];
+    if (origen && Number.isFinite(origen.lat) && Number.isFinite(origen.lng)) {
+      puntos.push([origen.lat, origen.lng]);
+    }
+    if (destino && Number.isFinite(destino.lat) && Number.isFinite(destino.lng)) {
+      puntos.push([destino.lat, destino.lng]);
+    }
+
+    if (latLngsRuta.length >= 2) {
+      const bounds = L.latLngBounds(latLngsRuta);
+      puntos.forEach((p) => bounds.extend(p));
+      map.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 });
+    } else if (puntos.length >= 2) {
+      map.fitBounds(L.latLngBounds(puntos), { padding: [40, 40], maxZoom: 16 });
+    } else if (puntos.length === 1) {
+      map.setView(puntos[0], 15);
+    } else {
+      map.setView(PUERTO_IGUAZU_CENTRO, 14);
+    }
+  }, [origen, destino, rutaGeojson]);
+
+  return (
+    <div className={`relative isolate z-0 overflow-hidden bg-surface-raised ${className}`}>
+      <div
+        ref={containerRef}
+        role="region"
+        aria-label={ariaLabel}
+        className="h-full w-full"
+      />
+    </div>
+  );
+}
