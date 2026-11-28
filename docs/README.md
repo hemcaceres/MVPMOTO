@@ -8,11 +8,11 @@ Proyecto personal de Eric, para construir con Claude Code. Esta carpeta tiene to
 
 | # | Documento | Qué es |
 |---|---|---|
-| 1 | [Idea forjada](docs/01-idea-forjada/forged-idea.md) · [reporte](docs/01-idea-forjada/forge-report.html) | La idea después de ponerla a prueba: decisiones, lo descartado y los supuestos críticos |
-| 2 | [Brief](docs/02-brief/brief.md) · [addendum](docs/02-brief/addendum.md) | Resumen del producto: problema, solución, a quién sirve, alcance |
-| 3 | [PRD](docs/03-prd/prd.md) · [addendum](docs/03-prd/addendum.md) | Requisitos: glosario, estados del Envío, FR-1 a FR-18, métricas |
-| 4 | [Arquitectura](docs/04-arquitectura/ARCHITECTURE-SPINE.md) | Reglas que el código debe respetar (AD-1 a AD-11), stack y estructura |
-| 5 | [UX: diseño](docs/05-ux/DESIGN.md) · [UX: experiencia](docs/05-ux/EXPERIENCE.md) · [maquetas](docs/05-ux/mockups/index.html) | Cómo se ve y cómo funciona |
+| 1 | [Idea forjada](01-idea-forjada/forged-idea.md) · [reporte](01-idea-forjada/forge-report.html) | La idea después de ponerla a prueba: decisiones, lo descartado y los supuestos críticos |
+| 2 | [Brief](02-brief/brief.md) · [addendum](02-brief/addendum.md) | Resumen del producto: problema, solución, a quién sirve, alcance |
+| 3 | [PRD](03-prd/prd.md) · [addendum](03-prd/addendum.md) | Requisitos: glosario, estados del Envío, FR-1 a FR-18, métricas |
+| 4 | [Arquitectura](04-arquitectura/ARCHITECTURE-SPINE.md) | Reglas que el código debe respetar (AD-1 a AD-11), stack y estructura |
+| 5 | [UX: diseño](05-ux/DESIGN.md) · [UX: experiencia](05-ux/EXPERIENCE.md) · [maquetas](05-ux/mockups/index.html) | Cómo se ve y cómo funciona |
 
 **Si hay conflicto:** el PRD manda en qué hacer, la arquitectura en cómo construirlo, y DESIGN.md y EXPERIENCE.md mandan sobre las maquetas.
 
