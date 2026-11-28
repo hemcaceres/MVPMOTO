@@ -95,6 +95,8 @@ export async function obtenerEnvioClientePorId(
     buscandoDesde: typeof row.buscando_desde === 'string' ? row.buscando_desde : null,
     creadoEn: String(row.creado_en ?? ''),
     pinVisible: typeof row.pin_visible === 'string' ? row.pin_visible : null,
+    motociclistaNombre:
+      typeof row.motociclista_nombre === 'string' ? row.motociclista_nombre : null,
   };
 }
 

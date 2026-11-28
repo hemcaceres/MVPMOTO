@@ -1,15 +1,29 @@
-import { CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { SignOutButton } from '@/components/sign-out-button';
+import { formatearHoraSuspensionBsAs } from '@/modules/asignacion/errors';
 import { obtenerDatosMotociclista, obtenerEstadoCuenta } from '@/modules/cuentas/queries';
 
 export const dynamic = 'force-dynamic';
 
+async function obtenerAhoraMs(): Promise<number> {
+  return Date.now();
+}
+
 export default async function MotociclistaCuentaPage() {
-  const estado = await obtenerEstadoCuenta();
+  const [estado, ahoraMs] = await Promise.all([obtenerEstadoCuenta(), obtenerAhoraMs()]);
   if (!estado.autenticado || !estado.perfil) return null;
 
   const { motociclista, privado } = await obtenerDatosMotociclista(estado.userId);
   const datosCompletos = motociclista?.datos_privados_completos ?? false;
+  const suspendidoAdmin = motociclista?.suspendido_admin ?? false;
+  const suspendidoHasta = motociclista?.suspendido_hasta ?? null;
+  const suspendidoTemporal =
+    !suspendidoAdmin &&
+    Boolean(suspendidoHasta && new Date(suspendidoHasta).getTime() > ahoraMs);
+  const horaReconexion =
+    suspendidoTemporal && suspendidoHasta
+      ? formatearHoraSuspensionBsAs(suspendidoHasta)
+      : '';
 
   return (
     <section className="flex flex-col gap-6">
@@ -29,6 +43,27 @@ export default async function MotociclistaCuentaPage() {
           <span>{datosCompletos ? 'Datos privados completos' : 'Datos incompletos'}</span>
         </span>
       </header>
+
+      {(suspendidoAdmin || suspendidoTemporal) && (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-[12px] border border-status-error/30 bg-status-error/10 p-4 text-sm text-ink-primary"
+        >
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-status-error" aria-hidden="true" />
+          <div className="flex flex-col gap-1">
+            <p className="font-semibold text-status-error">
+              {suspendidoAdmin ? 'Cuenta suspendida por administración' : 'Cuenta suspendida'}
+            </p>
+            <p className="text-ink-primary">
+              {suspendidoAdmin
+                ? 'Tu cuenta está suspendida por administración. Contactate con soporte para más información.'
+                : horaReconexion
+                  ? `Podés volver a conectarte a las ${horaReconexion}.`
+                  : 'Tu cuenta está suspendida temporalmente.'}
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-col gap-3 rounded-[12px] border border-border-hairline bg-surface-raised p-4">
         <div>

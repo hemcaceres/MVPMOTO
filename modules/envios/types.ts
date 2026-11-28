@@ -1,23 +1,16 @@
 import type { Database } from '@/lib/database.types';
+import type { LatLng, RutaGeoJson } from '@/lib/geo';
+
+export type { LatLng, RutaGeoJson };
 
 export type EstadoEnvio = Database['public']['Enums']['estado_envio'];
 export type RolClienteEnvio = 'comercio' | 'particular';
-
-export type LatLng = {
-  lat: number;
-  lng: number;
-};
 
 export type SugerenciaDireccion = {
   id: string;
   label: string;
   lat: number;
   lng: number;
-};
-
-export type RutaGeoJson = {
-  type: 'LineString';
-  coordinates: [number, number][];
 };
 
 export type CotizacionEnvio = {
@@ -74,6 +67,7 @@ export type EnvioClienteResumen = {
   buscandoDesde: string | null;
   creadoEn: string;
   pinVisible: string | null;
+  motociclistaNombre?: string | null;
 };
 
 export type DestinoReciente = {

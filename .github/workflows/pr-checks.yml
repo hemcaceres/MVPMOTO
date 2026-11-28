@@ -81,6 +81,9 @@ jobs:
       - name: Suite RPC F-02
         run: npx tsx tests/f02-rpc.test.ts
 
+      - name: Suite RPC F-03
+        run: npx tsx tests/f03-rpc.test.ts
+
       - name: Suite RLS / Storage
         run: |
           supabase db reset

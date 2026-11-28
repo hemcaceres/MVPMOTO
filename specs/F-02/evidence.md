@@ -97,3 +97,35 @@ Historia de actividades, cambios, errores, ejecuciones y revisiones de `F-02` (C
 
 - **VER-004 (menor, no bloqueante):** En las capturas `fullPage: true` de formularios largos (`AC-002-fuera-de-zona-mobile.png` y `AC-003-nuevo-envio-mapa-mobile.png`), la barra de navegación `position: fixed` aparece a media altura de la imagen completa (artefacto estándar de Playwright `fullPage` sin impacto en el scroll real del dispositivo).
 - **Sin comprobar por diseño (diferido a `F-09` según `DEC-05`):** Llamadas reales a OpenRouteService (`ORS_MODE=live`) y descarga en red de tiles públicos de OpenStreetMap (interceptados de forma determinista offline en E2E).
+
+---
+
+## Error `ERR-001` — Permisos `EXECUTE` por defecto en `_confirmar_envio_interno` y RPCs de `0005_envios_rpcs.sql`
+
+- **Fecha:** 2026-11-28
+- **Origen:** Hallazgo de revisión de seguridad en PR #4 (remediación `P-07` / `T-008`, `dev-be-f03-fix`).
+- **Síntoma / Reproducción:** En PostgreSQL, las funciones creadas sin `REVOKE EXECUTE ... FROM PUBLIC` conservan permiso de ejecución por defecto para `PUBLIC` (y por herencia `anon` / `authenticated`). En `0005_envios_rpcs.sql`, aunque `_confirmar_envio_interno` tenía `REVOKE ALL ... FROM PUBLIC`, las migraciones posteriores (`0007_asignacion_rpcs.sql`) y varias RPCs de `0005` no revocaban explícitamente `EXECUTE` de `anon` / `PUBLIC` ni de `authenticated` en funciones internas.
+- **Esperado / Observado:**
+  - **Esperado:** Ninguna función interna debe ser ejecutable por `anon` o `authenticated`, y ninguna RPC de usuario (`SECURITY DEFINER` o helper RLS) debe ser ejecutable por `anon`.
+  - **Observado previo:** Funciones con `EXECUTE` por defecto heredado de `PUBLIC`.
+- **Cambio correctivo:** Migración [`supabase/migrations/0008_hardening_rpc_grants_y_triggers.sql`](../../supabase/migrations/0008_hardening_rpc_grants_y_triggers.sql) revoca `EXECUTE` de `public, anon, authenticated` sobre `public._confirmar_envio_interno(uuid, uuid, public.rol_usuario, public.estado_envio)` y revoca `EXECUTE` de `public, anon` (con `GRANT EXECUTE ... TO authenticated`) sobre `esta_en_franja_critica`, `calcular_precio`, `punto_en_zona_servicio`, `actualizar_origen_comercio`, `cotizar_envio`, `crear_envio`, `obtener_origen_comercio`, `obtener_destinos_recientes_cliente` y `obtener_envio_cliente`.
+- **Comprobación posterior:**
+  - Auditoría `pg_proc` + `has_function_privilege` tras `npx supabase db reset`: `anon_exec = f` en todas las funciones de `public`, `_confirmar_envio_interno` con `auth_exec = f`, y RPCs de usuario con `auth_exec = t`.
+  - `tests/rls.test.ts` (sección 8) verifica rechazo `42501` / `permission denied` para `anon` y `authenticated` en `_confirmar_envio_interno` y para `anon` en `cotizar_envio` y `crear_envio`; `npx tsx tests/f02-rpc.test.ts` y `npm run test:e2e` pasan con exit code `0`.
+
+---
+
+## Re-verificación independiente de remediación `ERR-001` (`T-009` / `P-06`)
+
+- **Fecha:** 2026-11-28
+- **Rol SDD:** `Verifier` (revisión independiente `P-06`)
+- **Agente responsable:** `verifier-f03-fix` (distinto de `dev-be-f03-fix`; no implementó ningún cambio de `T-008`)
+- **Alcance revisado:** `supabase/migrations/0008_hardening_rpc_grants_y_triggers.sql`, `.github/workflows/pr-checks.yml`, `tests/rls.test.ts` (sección 8), `tests/f03-rpc.test.ts` y registro de `ERR-001` en `specs/F-02/evidence.md` (conservando historia previa intacta).
+- **Comprobaciones ejecutadas personalmente en entorno local Docker:**
+  1. `npx supabase db reset` → **exit code `0`** (`0001..0008` + `supabase/seed.sql`).
+  2. Auditoría SQL en Postgres local (`pg_proc` + `has_function_privilege`, excluyendo funciones de extensiones vía `pg_depend`): **28 funciones propias en `public`**, todas con `anon_exec = f` y `public_exec = f`; las 8 funciones internas/triggers (incluida `_confirmar_envio_interno`) con `auth_exec = f`; las 20 RPCs de usuario y helpers RLS (incluidas las de `F-02`) con `auth_exec = t`; `proteger_motociclista.prosecdef = f`.
+  3. `npm run typecheck && npm run lint && npm run build` → **exit code `0`**.
+  4. `npx tsx tests/smoke-day0.ts && npx tsx tests/f02-rpc.test.ts && npx tsx tests/f03-rpc.test.ts && npm run test:rls` → **exit code `0`**.
+  5. `npm run test:e2e` → **exit code `0`** (`7 passed (36.7s)`), `specs/F-01/artifacts` y `specs/F-02/artifacts` restaurados limpios (`git checkout --`) y puerto `3000` libre (`PORT 3000 FREE`).
+- **Hallazgos bloqueantes:** Ninguno.
+- **Dictamen:** **`APROBADA`** — remediación `ERR-001` verificada sin regresiones sobre `F-02`. Esta revisión técnica no concede autorización de commit, push, PR ni despliegue.
