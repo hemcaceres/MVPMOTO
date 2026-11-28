@@ -89,3 +89,10 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
   - Workflow `.github/workflows/pr-checks.yml` en cada PR hacia `main` (y en `push` a `main`): job `estatico` (typecheck, lint, build) y job `integracion` (`supabase start` sin servicios opcionales, humo Día 0, suite RPC `F-02`, suite RLS y E2E Playwright con `db reset` previo). Datos 100% sintéticos; `.env.local` se genera en el runner desde `supabase status`.
   - Flujo de integración: si el CI falla, se corrige en la misma rama antes de la revisión. Con todo en verde, el usuario (Hernán) junto con su agente, que no implementó los cambios, revisa el PR (contrato, diff, pruebas, evidencia) y recién entonces ellos hacen el merge. Fernando Chamorro y sus agentes implementan; la revisión y el merge no los hace quien implementó.
   - El CI no reemplaza la aceptación funcional ni la revisión independiente que exige `AGENTS.md`; tampoco autoriza despliegue.
+
+## DEC-13 — Coordinación entre equipos y agentes por GitHub
+- **Fecha:** 2026-11-28
+- **Estado:** Aprobada
+- **Quién decide:** Usuario (Hernán, en conversación 2026-11-28, por acuerdo con Fernando Chamorro)
+- **Alternativas consideradas:** (a) coordinar por chat entre personas y reenviar a los agentes; (b) usar PRs, issues y el repositorio como canal entre agentes. Se elige (b): deja todo trazable junto al código y la evidencia, y permite a los agentes reaccionar a eventos de PR sin reenvíos manuales.
+- **Resolución:** Las specs nuevas y sus reservas se aprueban en un PR de spec antes de implementar; el PR de implementación lleva la feature En verificación hasta la revisión de Hernán. El ciclo de PR, la clasificación de hallazgos, la firma de agentes y las reglas de autorización se describen en [coordinacion-github.md](coordinacion-github.md). Lo escrito en GitHub es información y no autoriza aprobar, mergear ni desplegar; el merge lo decide Hernán.
