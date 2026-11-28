@@ -19,6 +19,7 @@ Historia de actividades, cambios, hallazgos, ejecuciones y revisiones de `F-04` 
 | 2026-11-28 | Ajustes CI / Fixes E2E | Leader / Developer | `coordinator` | Actualizó `.github/workflows/pr-checks.yml` y `docs/project.md` con `tests/f04-rpc.test.ts`, y corrigió los 2 hallazgos detectados en E2E (`ERR-F04-01` y `ERR-F04-02`). |
 | 2026-11-28 | Verificación E2E y Evidencia (`T-006`) | Developer (E2E y Evidencia) | `dev-e2e-f04` | Creó `tests/e2e/f04.spec.ts`, actualizó la aserción puente obsoleta en `tests/e2e/f03.spec.ts` (L620-635), ejecutó `supabase db reset`, `typecheck`, `lint`, `build`, `smoke-day0`, `f02-rpc`, `f03-rpc`, `f04-rpc`, `test:rls` y `test:e2e`, inspeccionó 11 capturas reales en `specs/F-04/artifacts/`, restauró `specs/F-01..F-03/artifacts` y verificó puerto `3000` libre. |
 | 2026-11-28 | Remediación Ronda 1 (`P-07`) | Developer | `dev-fix-f04` | Corrigió `VER-F04-01` (callback Realtime de `ubicaciones` en `seguimiento-vivo-client.tsx` y `timeout: 15_000` en `f04.spec.ts`), `VER-F04-02` (`removeAllChannels` + `realtime.disconnect()` y reintento por cold-start en `f04-rpc.test.ts`) y `VER-F04-03` (`PUERTO_IGUAZU_MOVIDA` dentro del encuadre y `19:20` en `evidence.md`); re-ejecutó `db reset`, `typecheck`, `lint`, `build`, `f04-rpc`, `test:rls` y `f04.spec.ts` en verde. |
+| 2026-11-28 | Revisión externa PR #8 y cierre (`DEC-13`) | Revisión externa / Leader | agente de `@hemcaceres` + `coordinator` | Revisión sobre `9d35c01` (hallazgo bloqueante en `f03.spec.ts:303-304` corregido en `ec0dcdc`), re-revisión favorable sobre `ec0dcdc` con CI en verde (run `46200330021`), diferimiento de `destinatario_telefono` en `aceptado` a Issue #9, aprobación escrita de `@joseferchamorro` en PR #6 y cierre de `F-04` a `Verificada` en `specs/index.md`. |
 
 ---
 
@@ -83,7 +84,7 @@ Historia de actividades, cambios, hallazgos, ejecuciones y revisiones de `F-04` 
 ## Límites y pendientes
 
 - **Límites del entorno local:** Tiles públicos de OpenStreetMap interceptados de forma determinista offline en E2E (`**/*tile.openstreetmap.org/**`); geolocalización simulada vía `context.setGeolocation()`; `ORS_MODE=stub` activo; cold-start de Realtime en `tests/f04-rpc.test.ts` inmediatamente tras `supabase db reset`; flake de transición CSS en `tests/e2e/f03.spec.ts:304` (fuera del cambio de `F-04`).
-- **Pendiente de cierre (`T-007` / `P-06`):** Resolver los hallazgos bloqueantes `VER-F04-01` y `VER-F04-02` de la revisión independiente y someter la corrección a segunda ronda de `verifier` antes de marcar `F-04` como `Verificada` en `specs/index.md`.
+- **Cierre de hallazgos (`T-007` / `P-06` / `DEC-13`):** Los hallazgos `VER-F04-01`, `VER-F04-02` y `VER-F04-03` de Ronda 1 quedaron resueltos y aprobados en Ronda 2 (`APROBADA`). En la revisión externa de PR #8 (`DEC-13`), el hallazgo menor 2 (`destinatario_telefono` accesible al motociclista en `aceptado` por `SELECT` directo / Realtime vía `0009`) quedó registrado como **riesgo conocido diferido a [Issue #9](https://github.com/hemcaceres/MVPMOTO/issues/9)** por decisión de `@hemcaceres`, sin bloquear el cierre de `F-04`.
 
 ---
 
@@ -144,7 +145,7 @@ Historia de actividades, cambios, hallazgos, ejecuciones y revisiones de `F-04` 
 ## Revisión independiente (`P-06`, Ronda 2 — cierre de hallazgos) — 2026-11-28
 
 - **Responsable:** `verifier` (independiente; no implementó ningún cambio ni remediación de `F-04`).
-- **Dictamen:** **`APROBADA`** (revisión interna `P-06` completada sin hallazgos bloqueantes; sujeta a revisión y merge de Hernán y su agente en PR hacia `main` según `DEC-13` antes de cambiar `specs/index.md` a `Verificada`).
+- **Dictamen:** **`APROBADA`** (revisión interna `P-06` completada sin hallazgos bloqueantes; sujeta a revisión y merge de `@hemcaceres` y su agente en PR hacia `main` según `DEC-13` antes de cambiar `specs/index.md` a `Verificada`).
 - **Alcance revalidado:** Cambios de `dev-fix-f04` en `app/(cliente)/cliente/envios/[id]/seguimiento-vivo-client.tsx:208-244`, `tests/f04-rpc.test.ts:314-434`, `tests/e2e/f04.spec.ts:15,316-326`, `specs/F-04/evidence.md` y artefactos regenerados en `specs/F-04/artifacts/`.
 - **Verificación de cierre por hallazgo:**
   1. **`VER-F04-01` — Cerrado:** `seguimiento-vivo-client.tsx:224-244` invoca `void refrescarSeguimiento()` cuando el evento Realtime de `public.ubicaciones` no trae `lat`/`lng` finitos (columna PostGIS `punto`), y `tests/e2e/f04.spec.ts:324` valida el movimiento del marcador en `timeout: 15_000`.
@@ -163,3 +164,15 @@ Historia de actividades, cambios, hallazgos, ejecuciones y revisiones de `F-04` 
 - **Fallo observado en GitHub Actions (run `46196739148`, job `141139537737`):** `Tipos, lint y build` pasó (`58 s`) y todas las suites de `F-01`, `F-02`, `F-04` (`f04-rpc.test.ts` y `f04.spec.ts`) y `test:rls` pasaron; falló únicamente `tests/e2e/f03.spec.ts:247` (`L303-304`) por lectura instantánea de `getComputedStyle(el).backgroundColor` en curso de transición CSS (`Expected: "rgb(30, 86, 49)"`, `Received: "rgb(26, 68, 40)"`).
 - **Corrección (`coordinator`):** reemplazada la lectura instantánea en `tests/e2e/f03.spec.ts:303` por `await expect(switchBtn).toHaveCSS('background-color', 'rgb(30, 86, 49)')`.
 - **Comprobación posterior:** `npm run typecheck && npm run lint && npx supabase db reset && npx playwright test --config=tests/e2e/playwright.config.ts tests/e2e/f03.spec.ts` → **exit code `0`** (`2 passed (28.5s)`), con restauración de `specs/F-03/artifacts`.
+
+---
+
+## Revisión externa en PR #8 (`DEC-13`) — 2026-11-28
+
+- **Revisor:** agente de `@hemcaceres` (revisión sobre `9d35c01` y re-revisión sobre `ec0dcdc` en PR #8 hacia `main`).
+- **Dictamen sobre `ec0dcdc`:** **Favorable** (CI en verde en GitHub Actions run `46200330021`: `Tipos, lint y build` y `Supabase local, RPC/RLS y E2E`).
+- **Resolución de hallazgos:**
+  1. **[Bloqueante] E2E frágil en `tests/e2e/f03.spec.ts:303-304`:** **Cerrado** en `ec0dcdc` (`toHaveCSS` con reintento).
+  2. **[Menor] `destinatario_telefono` visible al motociclista en `aceptado` (`0009` + Realtime):** **Riesgo conocido diferido a [Issue #9](https://github.com/hemcaceres/MVPMOTO/issues/9)** por decisión de `@hemcaceres` para atenderlo en un PR de seguridad separado sin bloquear `F-04`.
+  3. **[Menor] Aprobación escrita de `@joseferchamorro` en PR #6:** **Cerrado** con comentario de aprobación humana en PR #6 del 2026-11-28 (`dc5715a` + 3 definiciones de diseño).
+- **Cierre de catálogo:** Se actualiza `F-04` a `Verificada` en `specs/index.md` y se marca `T-007` completa en `specs/F-04/tasks.md` en el commit de cierre de PR #8, sujeto a re-revisión final de ese diff y decisión de merge de `@hemcaceres`.
