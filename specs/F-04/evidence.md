@@ -155,3 +155,11 @@ Historia de actividades, cambios, hallazgos, ejecuciones y revisiones de `F-04` 
   - `npm run test:rls` → **exit code `0`** (secciones 1..9 en verde).
   - Puerto `3000`: libre (`0` listeners); `specs/F-01..F-03/artifacts`: intactos.
 - **Límites declarados:** En Ronda 2 no se re-ejecutaron personalmente `npm run build` ni `tests/e2e/f04.spec.ts` (se leyeron sus salidas reportadas por `dev-fix-f04` y se inspeccionaron directamente las capturas regeneradas y el diff). No se conceden aprobaciones humanas ni autorización de publicación (`commit`/`push`/PR/merge).
+
+---
+
+## Corrección de CI en PR #8 (`DEC-12`) — 2026-11-28
+
+- **Fallo observado en GitHub Actions (run `46196739148`, job `141139537737`):** `Tipos, lint y build` pasó (`58 s`) y todas las suites de `F-01`, `F-02`, `F-04` (`f04-rpc.test.ts` y `f04.spec.ts`) y `test:rls` pasaron; falló únicamente `tests/e2e/f03.spec.ts:247` (`L303-304`) por lectura instantánea de `getComputedStyle(el).backgroundColor` en curso de transición CSS (`Expected: "rgb(30, 86, 49)"`, `Received: "rgb(26, 68, 40)"`).
+- **Corrección (`coordinator`):** reemplazada la lectura instantánea en `tests/e2e/f03.spec.ts:303` por `await expect(switchBtn).toHaveCSS('background-color', 'rgb(30, 86, 49)')`.
+- **Comprobación posterior:** `npm run typecheck && npm run lint && npx supabase db reset && npx playwright test --config=tests/e2e/playwright.config.ts tests/e2e/f03.spec.ts` → **exit code `0`** (`2 passed (28.5s)`), con restauración de `specs/F-03/artifacts`.

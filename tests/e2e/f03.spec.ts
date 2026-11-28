@@ -300,8 +300,7 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
       await expect(switchBtn).toHaveAttribute('aria-checked', 'true');
       await expect(switchBtn).toContainText('Disponible');
 
-      const bgColor = await switchBtn.evaluate((el) => getComputedStyle(el).backgroundColor);
-      expect(bgColor).toBe('rgb(30, 86, 49)'); // #1E5631
+      await expect(switchBtn).toHaveCSS('background-color', 'rgb(30, 86, 49)'); // #1E5631
 
       await expect(
         page
