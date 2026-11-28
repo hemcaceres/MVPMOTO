@@ -32,6 +32,7 @@ Acordado por el usuario el 2026-11-28:
 
 - **Modalidad:** **Colaborativa** (acordada por el usuario el 2026-11-28).
 - **Catálogo compartido y coordinación:** la fuente única vigente es [specs/index.md](../specs/index.md) en este repositorio; reservas, relevos y aprobaciones se consultan y registran allí siguiendo [coordinación y reservas](../.harness/collaboration.md).
+- **Comunicación entre equipos y agentes (`DEC-13`):** por PRs, issues y el repositorio, según [coordinación por GitHub](coordinacion-github.md). Fernando y sus agentes implementan; Hernán y su agente revisan; el merge lo decide Hernán.
 
 ## Arquitectura, datos y restricciones
 
