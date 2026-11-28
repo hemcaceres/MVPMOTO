@@ -75,6 +75,7 @@ jobs:
         run: npm run build
 
       - name: Humo Día 0 (postgis, ST_Covers, pg_cron -> pg_net)
+        timeout-minutes: 5
         run: npx tsx tests/smoke-day0.ts
 
       - name: Suite RPC F-02
