@@ -1,0 +1,109 @@
+# Validación automática de PRs hacia main (DEC-12).
+# Datos 100% sintéticos: Supabase local efímero en el runner, sin secretos reales.
+name: PR checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pr-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  estatico:
+    name: Tipos, lint y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Solo para compilar; el build no se conecta a Supabase.
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+
+  integracion:
+    name: Supabase local, RPC/RLS y E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      DISPATCH_SECRET: ci-dispatch-secret
+      ORS_MODE: stub
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+
+      - name: Iniciar Supabase local (migraciones + seed)
+        run: supabase start -x studio,edge-runtime,imgproxy,vector,logflare,supavisor,postgres-meta
+
+      - name: Generar .env.local desde supabase status
+        run: |
+          eval "$(supabase status -o env)"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=${API_URL}"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${PUBLISHABLE_KEY:-$ANON_KEY}"
+            echo "SUPABASE_SERVICE_ROLE_KEY=${SERVICE_ROLE_KEY}"
+            echo "DISPATCH_SECRET=${DISPATCH_SECRET}"
+            echo "ORS_MODE=${ORS_MODE}"
+          } > .env.local
+          echo "::add-mask::${SERVICE_ROLE_KEY}"
+          cut -d= -f1 .env.local
+
+      - name: Build
+        run: npm run build
+
+      - name: Humo Día 0 (postgis, ST_Covers, pg_cron -> pg_net)
+        timeout-minutes: 5
+        run: npx tsx tests/smoke-day0.ts
+
+      - name: Suite RPC F-02
+        run: npx tsx tests/f02-rpc.test.ts
+
+      - name: Suite RLS / Storage
+        run: |
+          supabase db reset
+          npm run test:rls
+
+      - name: Instalar Chromium para Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E (Playwright + Mailpit)
+        run: |
+          supabase db reset
+          npm run test:e2e
+
+      - name: Subir reportes de Playwright
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 7
+
+      - name: Logs de Supabase ante fallo
+        if: failure()
+        run: docker ps -a && docker logs supabase_db_MVPMOTO --tail 200 || true
