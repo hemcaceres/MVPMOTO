@@ -79,3 +79,13 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
   - **Concurrencia de Motociclista:** índice único parcial `envios(motociclista_id) WHERE estado IN ('aceptado','retirado')` y verificación de frescura en `ubicaciones.actualizado_en`.
   - **Integridad de `movimientos`:** índice único parcial `UNIQUE NULLS NOT DISTINCT (envio_id, tipo, perfil_id) WHERE tipo <> 'ajuste'`, redondeo `ROUND()` en `comision`, `cargo_cancelacion` congelado en fila del Envío y `CHECK (cargo_cancelacion <= precio_minimo)`.
   - **Suspensión `FR-12`:** contar únicamente cancelaciones con `actor_rol = 'motociclista'` posteriores al fin de la última suspensión.
+
+## DEC-12 — Integración continua con GitHub Actions antes de `main`
+- **Fecha:** 2026-11-28
+- **Estado:** Aprobada
+- **Quién decide:** Usuario (pedido en conversación 2026-11-28, transmitiendo el acuerdo con Fernando Chamorro)
+- **Alternativas consideradas:** (a) seguir sólo con comprobaciones locales manuales; (b) CI en GitHub Actions con Supabase local efímero; (c) CI contra un Supabase remoto. Se elige (b): reproduce los comandos documentados en `docs/project.md`, no requiere secretos ni servicios en nube y no adelanta `F-09`.
+- **Resolución:**
+  - Workflow `.github/workflows/pr-checks.yml` en cada PR hacia `main` (y en `push` a `main`): job `estatico` (typecheck, lint, build) y job `integracion` (`supabase start` sin servicios opcionales, humo Día 0, suite RPC `F-02`, suite RLS y E2E Playwright con `db reset` previo). Datos 100% sintéticos; `.env.local` se genera en el runner desde `supabase status`.
+  - Flujo de integración: si el CI falla, se corrige en la misma rama antes de la revisión. Con todo en verde, un agente que no implementó los cambios revisa el PR (contrato, diff, pruebas, evidencia) y recién entonces se hace el merge.
+  - El CI no reemplaza la aceptación funcional ni la revisión independiente que exige `AGENTS.md`; tampoco autoriza despliegue.
