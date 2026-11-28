@@ -39,7 +39,7 @@ Acordado por el usuario el 2026-11-28:
 - **Estilo:** Monolito modular en Next.js 16 (App Router + TypeScript) con núcleo de dominio en Postgres/Supabase (funciones SQL/RPC `security definer` + RLS + outbox transaccional `tareas_salientes` despachada vía `pg_cron` + `pg_net`).
 - **Stack acordado (prototipo):** Next.js 16 (`with-supabase`), Supabase (Postgres + PostGIS, Auth OTP, Realtime Postgres Changes, Storage privado para DNI, `pg_cron`, `pg_net`), Vercel Hobby (solo no comercial), Leaflet + tiles OpenStreetMap, OpenRouteService (`driving-car` y geocode/autocomplete), `mercadopago` 3.6.2 (Checkout Pro sandbox), `web-push` (VAPID) y SMTP transaccional (a definir al preparar despliegue en `F-09`; en local Mailpit vía Docker).
 - **Seguridad y datos sensibles:** tablas separadas `motociclistas_privado` (DNI, CVU/CBU) y `envio_pines` (PIN), bucket privado `dni-documentos` para fotos de DNI, primer Administrador asignado por `seed.sql` controlado (`DEC-11`), cero secretos en cliente, cero datos reales en pruebas/evidencia.
-- **Decisiones registradas:** ver [docs/decisions.md](decisions.md) (`DEC-01` a `DEC-11`).
+- **Decisiones registradas:** ver [docs/decisions.md](decisions.md).
 
 ## Iniciar el producto
 
