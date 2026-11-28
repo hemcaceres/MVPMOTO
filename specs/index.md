@@ -21,7 +21,7 @@ Estados: Propuesta (proposed), Discovery, Especificada, Aprobada, En implementac
 ## Trabajo activo y siguiente acción
 
 - **Trabajo activo:** `F-04` en etapa `Especificada` (responsable: `ferchamorro` / `@joseferchamorro`; spec y tareas listas en [F-04/spec.md](F-04/spec.md) y [F-04/tasks.md](F-04/tasks.md), sin código de producto).
-- **Siguiente acción:** Autorizar commit, push y apertura del PR de spec `spec/f-04-seguimiento-retiro-entrega -> main` (`DEC-13`), y esperar aprobación de Hernán y Fernando antes de implementar en `feat/f-04-seguimiento-retiro-entrega`.
+- **Siguiente acción:** Autorizar commit, push y apertura del PR de spec `spec/f-04-seguimiento-retiro-entrega -> main` (`DEC-13`), y esperar aprobación de `@hemcaceres` y Fernando antes de implementar en `feat/f-04-seguimiento-retiro-entrega`.
 
 ## Publicación
 

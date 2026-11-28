@@ -101,7 +101,7 @@
 
 ## Aprobación del contrato
 
-- **Estado:** Especificada — pendiente de aprobación humana en PR de spec (`DEC-13`: Fernando y Hernán) antes de crear la rama `feat/f-04-seguimiento-retiro-entrega` o modificar código de producto.
+- **Estado:** Especificada — pendiente de aprobación humana en PR de spec (`DEC-13`: Fernando y `@hemcaceres`) antes de crear la rama `feat/f-04-seguimiento-retiro-entrega` o modificar código de producto.
 - **Responsable de implementación previsto:** `ferchamorro` (`@joseferchamorro`).
 - **Ramas previstas (`DEC-13`):**
   - PR de spec: `spec/f-04-seguimiento-retiro-entrega` -> `main`
