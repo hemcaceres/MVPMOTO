@@ -113,6 +113,27 @@ export default async function ClienteEnvioSeguimientoPage({
           </div>
         )}
 
+        {envio.estado === 'aceptado' && (
+          <div className="flex items-center gap-3 rounded-[12px] bg-surface-raised p-3">
+            <CoatiIllustration
+              className="h-16 w-20 shrink-0"
+              label="Motociclista en camino al origen"
+            />
+            <div>
+              <h1 className="text-[20px] font-bold leading-tight text-ink-primary">
+                {envio.motociclistaNombre
+                  ? `${envio.motociclistaNombre} va para el origen`
+                  : 'Motociclista asignado'}
+              </h1>
+              <p className="mt-1 text-sm text-ink-secondary">
+                {envio.motociclistaNombre
+                  ? `${envio.motociclistaNombre} aceptó tu envío y está yendo a retirarlo.`
+                  : 'Un motociclista aceptó tu envío y está yendo a retirarlo.'}
+              </p>
+            </div>
+          </div>
+        )}
+
         {envio.pinVisible && (
           <div className="flex flex-col items-center rounded-[12px] border border-border-hairline bg-surface-raised px-4 py-4 text-center">
             <p className="text-sm font-semibold text-ink-primary">

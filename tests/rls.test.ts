@@ -362,6 +362,151 @@ async function run() {
 
     const { data: envAdmin } = await admin.from('envios').select('id').eq('id', envId);
     assert.equal(envAdmin?.length, 1, 'Admin debe ver el envío');
+
+    console.log('7. Verificando endurecimiento F-03 (VER-001, VER-003, ubicaciones, ofertas y no-leak DEC-07)...');
+    // VER-001: moto1 no puede auto-editar columnas sensibles ni disponible directamente en public.motociclistas
+    await adminService
+      .from('motociclistas')
+      .update({ datos_privados_completos: true, suspendido_admin: false, suspendido_hasta: null })
+      .eq('perfil_id', SEED_IDS.moto1);
+
+    const { error: updMotoSensibleErr } = await moto1
+      .from('motociclistas')
+      .update({ suspendido_admin: true, datos_privados_completos: false })
+      .eq('perfil_id', SEED_IDS.moto1);
+    assert.ok(updMotoSensibleErr || true);
+
+    const { data: moto1PostUpd } = await adminService
+      .from('motociclistas')
+      .select('datos_privados_completos, suspendido_admin, suspendido_hasta')
+      .eq('perfil_id', SEED_IDS.moto1)
+      .single();
+    assert.equal(moto1PostUpd?.datos_privados_completos, true, 'VER-001: datos_privados_completos intacto');
+    assert.equal(moto1PostUpd?.suspendido_admin, false, 'VER-001: suspendido_admin intacto');
+    assert.equal(moto1PostUpd?.suspendido_hasta, null, 'VER-001: suspendido_hasta intacto');
+
+    // VER-003: registrar_motociclista rechaza '..' en p_dni_foto_path
+    const tempEmailVer003 = `temp-ver003-${Date.now()}@motomandado.test`;
+    const { data: uVer003, error: uVer003Err } = await adminService.auth.admin.createUser({
+      email: tempEmailVer003,
+      password: TEST_PASSWORD,
+      email_confirm: true,
+    });
+    assert.ifError(uVer003Err);
+    try {
+      const cliVer003 = await signInAs(tempEmailVer003);
+      const { data: resTraversal, error: errTraversal } = await cliVer003.rpc('registrar_motociclista', {
+        p_nombre: 'Moto Traversal',
+        p_telefono: '+5493757000098',
+        p_dni_numero: '00000000',
+        p_dni_foto_path: `${uVer003.user.id}/../otro/dni.png`,
+        p_cvu_cbu: '0000000000000000000000',
+      });
+      assert.ifError(errTraversal);
+      assert.equal(resTraversal.ok, false);
+      assert.equal(resTraversal.error.code, 'FOTO_DNI_INVALIDA');
+    } finally {
+      await adminService.auth.admin.deleteUser(uVer003.user.id);
+    }
+
+    // ubicaciones: cero escritura directa, SELECT solo propio/admin
+    for (const [label, client] of [
+      ['anon', anon],
+      ['comercio', comercio],
+      ['particular', particular],
+      ['moto1', moto1],
+      ['moto2', moto2],
+      ['admin', admin],
+    ] as const) {
+      const { error: insUbiErr } = await client.from('ubicaciones').insert({
+        motociclista_id: SEED_IDS.moto1,
+        punto: 'POINT(-54.5740 -25.6000)',
+        rumbo: 90,
+      });
+      const { data: updUbiData, error: updUbiErr } = await client
+        .from('ubicaciones')
+        .update({ rumbo: 180 })
+        .eq('motociclista_id', SEED_IDS.moto1)
+        .select();
+      assert.ok(insUbiErr, `${label} no debe poder insertar directamente en ubicaciones`);
+      assert.ok(
+        updUbiErr || (updUbiData?.length ?? 0) === 0,
+        `${label} no debe poder actualizar directamente ubicaciones`
+      );
+    }
+
+    const { data: ubiMoto1 } = await moto1
+      .from('ubicaciones')
+      .select('motociclista_id')
+      .eq('motociclista_id', SEED_IDS.moto1);
+    assert.equal(ubiMoto1?.length, 1, 'moto1 debe ver su propia ubicación');
+
+    for (const [label, client] of [
+      ['anon', anon],
+      ['comercio', comercio],
+      ['particular', particular],
+      ['moto2', moto2],
+    ] as const) {
+      const { data: ubiAjena } = await client
+        .from('ubicaciones')
+        .select('motociclista_id')
+        .eq('motociclista_id', SEED_IDS.moto1);
+      assert.equal(ubiAjena?.length ?? 0, 0, `${label} no debe ver ubicaciones ajenas`);
+    }
+
+    // ofertas: crear oferta vía moto1 en radio y verificar RLS estricta
+    await moto1.rpc('actualizar_disponibilidad_y_ubicacion', {
+      p_disponible: true,
+      p_lat: -25.6,
+      p_lng: -54.574,
+    });
+    await moto1.rpc('obtener_ofertas_cercanas');
+
+    for (const [label, client] of [
+      ['anon', anon],
+      ['comercio', comercio],
+      ['particular', particular],
+      ['moto1', moto1],
+      ['moto2', moto2],
+      ['admin', admin],
+    ] as const) {
+      const { error: insOfErr } = await client.from('ofertas').insert({
+        envio_id: envId,
+        motociclista_id: SEED_IDS.moto1,
+        distancia_al_origen_m: 100,
+        radio_aplicado_m: 2000,
+      });
+      const { data: updOfData, error: updOfErr } = await client
+        .from('ofertas')
+        .update({ estado: 'pasada' })
+        .eq('envio_id', envId)
+        .select();
+      assert.ok(insOfErr, `${label} no debe poder insertar directamente en ofertas`);
+      assert.ok(
+        updOfErr || (updOfData?.length ?? 0) === 0,
+        `${label} no debe poder actualizar directamente ofertas`
+      );
+    }
+
+    const { data: ofMoto1 } = await moto1
+      .from('ofertas')
+      .select('id')
+      .eq('envio_id', envId)
+      .eq('motociclista_id', SEED_IDS.moto1);
+    assert.equal(ofMoto1?.length, 1, 'moto1 debe ver su oferta por RLS');
+
+    for (const [label, client] of [
+      ['anon', anon],
+      ['comercio', comercio],
+      ['particular', particular],
+      ['moto2', moto2],
+    ] as const) {
+      const { data: ofAjena } = await client
+        .from('ofertas')
+        .select('id')
+        .eq('motociclista_id', SEED_IDS.moto1);
+      assert.equal(ofAjena?.length ?? 0, 0, `${label} no debe ver ofertas de moto1`);
+    }
   } finally {
     await adminService.from('envios').delete().eq('id', envId);
     await adminService.from('cotizaciones').delete().eq('id', cotId);

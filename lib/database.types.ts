@@ -45,14 +45,14 @@ isOneToOne: true
                   ]
                 },"config": {
                   Row: {
-                    "actualizado_en": string,"cargo_cancelacion_centavos": number,"expiracion_buscando_minutos": number,"expiracion_pendiente_pago_minutos": number,"franjas_criticas": NonNullable<Json>,"id": number,"max_intentos_pin": number,"porcentaje_comision": number,"precio_minimo_centavos": number,"radio_inicial_m": number,"radio_paso_m": number,"radio_paso_minutos": number,"recargo_franja_centavos": number,"suspension_duracion_horas": number,"suspension_umbral_cancelaciones": number,"suspension_ventana_dias": number,"tarifa_por_km_centavos": number,"zona_servicio": unknown
+                    "actualizado_en": string,"cargo_cancelacion_centavos": number,"expiracion_buscando_minutos": number,"expiracion_pendiente_pago_minutos": number,"franjas_criticas": NonNullable<Json>,"id": number,"max_intentos_pin": number,"porcentaje_comision": number,"precio_minimo_centavos": number,"radio_inicial_m": number,"radio_paso_m": number,"radio_paso_minutos": number,"recargo_franja_centavos": number,"suspension_duracion_horas": number,"suspension_umbral_cancelaciones": number,"suspension_ventana_dias": number,"tarifa_por_km_centavos": number,"ubicacion_frescura_seg": number,"zona_servicio": unknown
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"cargo_cancelacion_centavos": number,"expiracion_buscando_minutos": number,"expiracion_pendiente_pago_minutos": number,"franjas_criticas"?: NonNullable<Json>,"id"?: number,"max_intentos_pin": number,"porcentaje_comision": number,"precio_minimo_centavos": number,"radio_inicial_m": number,"radio_paso_m": number,"radio_paso_minutos": number,"recargo_franja_centavos": number,"suspension_duracion_horas": number,"suspension_umbral_cancelaciones": number,"suspension_ventana_dias": number,"tarifa_por_km_centavos": number,"zona_servicio": unknown
+                    "actualizado_en"?: string,"cargo_cancelacion_centavos": number,"expiracion_buscando_minutos": number,"expiracion_pendiente_pago_minutos": number,"franjas_criticas"?: NonNullable<Json>,"id"?: number,"max_intentos_pin": number,"porcentaje_comision": number,"precio_minimo_centavos": number,"radio_inicial_m": number,"radio_paso_m": number,"radio_paso_minutos": number,"recargo_franja_centavos": number,"suspension_duracion_horas": number,"suspension_umbral_cancelaciones": number,"suspension_ventana_dias": number,"tarifa_por_km_centavos": number,"ubicacion_frescura_seg"?: number,"zona_servicio": unknown
                   }
                   Update: {
-                    "actualizado_en"?: string,"cargo_cancelacion_centavos"?: number,"expiracion_buscando_minutos"?: number,"expiracion_pendiente_pago_minutos"?: number,"franjas_criticas"?: NonNullable<Json>,"id"?: number,"max_intentos_pin"?: number,"porcentaje_comision"?: number,"precio_minimo_centavos"?: number,"radio_inicial_m"?: number,"radio_paso_m"?: number,"radio_paso_minutos"?: number,"recargo_franja_centavos"?: number,"suspension_duracion_horas"?: number,"suspension_umbral_cancelaciones"?: number,"suspension_ventana_dias"?: number,"tarifa_por_km_centavos"?: number,"zona_servicio"?: unknown
+                    "actualizado_en"?: string,"cargo_cancelacion_centavos"?: number,"expiracion_buscando_minutos"?: number,"expiracion_pendiente_pago_minutos"?: number,"franjas_criticas"?: NonNullable<Json>,"id"?: number,"max_intentos_pin"?: number,"porcentaje_comision"?: number,"precio_minimo_centavos"?: number,"radio_inicial_m"?: number,"radio_paso_m"?: number,"radio_paso_minutos"?: number,"recargo_franja_centavos"?: number,"suspension_duracion_horas"?: number,"suspension_umbral_cancelaciones"?: number,"suspension_ventana_dias"?: number,"tarifa_por_km_centavos"?: number,"ubicacion_frescura_seg"?: number,"zona_servicio"?: unknown
                   }
                   Relationships: [
                     
@@ -189,6 +189,32 @@ isOneToOne: true
       referencedColumns: ["perfil_id"]
     }
                   ]
+                },"ofertas": {
+                  Row: {
+                    "actualizado_en": string,"creado_en": string,"distancia_al_origen_m": number,"envio_id": string,"estado": string,"id": string,"motociclista_id": string,"radio_aplicado_m": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"creado_en"?: string,"distancia_al_origen_m": number,"envio_id": string,"estado"?: string,"id"?: string,"motociclista_id": string,"radio_aplicado_m": number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"creado_en"?: string,"distancia_al_origen_m"?: number,"envio_id"?: string,"estado"?: string,"id"?: string,"motociclista_id"?: string,"radio_aplicado_m"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ofertas_envio_id_fkey"
+      columns: ["envio_id"]
+isOneToOne: false
+      referencedRelation: "envios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ofertas_motociclista_id_fkey"
+      columns: ["motociclista_id"]
+isOneToOne: false
+      referencedRelation: "motociclistas"
+      referencedColumns: ["perfil_id"]
+    }
+                  ]
                 },"perfiles": {
                   Row: {
                     "actualizado_en": string,"creado_en": string,"id": string,"nombre": string,"rol": Database["public"]['Enums']["rol_usuario"],"telefono": string | null
@@ -232,6 +258,12 @@ isOneToOne: true
             "_confirmar_envio_interno":
 { Args: { "p_actor_id": string,"p_actor_rol": Database["public"]['Enums']["rol_usuario"],"p_envio_id": string,"p_estado_anterior"?: Database["public"]['Enums']["estado_envio"] }; Returns: string
                            },
+"aceptar_envio":
+{ Args: { "p_envio_id": string }; Returns: Json
+                           },
+"actualizar_disponibilidad_y_ubicacion":
+{ Args: { "p_disponible": boolean,"p_lat"?: number,"p_lng"?: number,"p_rumbo"?: number }; Returns: Json
+                           },
 "actualizar_origen_comercio":
 { Args: { "p_direccion": string,"p_lat": number,"p_lng": number }; Returns: Json
                            },
@@ -250,17 +282,38 @@ isOneToOne: true
 "esta_en_franja_critica":
 { Args: { "p_franjas": Json,"p_momento"?: string }; Returns: boolean
                            },
+"generar_ofertas":
+{ Args: { "p_envio_id"?: string }; Returns: number
+                           },
+"motociclista_elegible":
+{ Args: { "p_motociclista_id": string }; Returns: boolean
+                           },
 "obtener_destinos_recientes_cliente":
 { Args: { "p_limite"?: number }; Returns: Json
+                           },
+"obtener_envio_activo_motociclista":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "obtener_envio_cliente":
 { Args: { "p_envio_id": string }; Returns: Json
                            },
+"obtener_estado_motociclista":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"obtener_ofertas_cercanas":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "obtener_origen_comercio":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"pasar_oferta":
+{ Args: { "p_envio_id": string }; Returns: Json
+                           },
 "punto_en_zona_servicio":
 { Args: { "p_lat": number,"p_lng": number }; Returns: Json
+                           },
+"radio_busqueda_vigente_m":
+{ Args: { "p_buscando_desde": string,"p_momento"?: string }; Returns: number
                            },
 "registrar_comercio":
 { Args: { "p_condicion_iva": string,"p_cuit": string,"p_direccion": string,"p_nombre": string,"p_nombre_comercio": string,"p_telefono": string }; Returns: Json
@@ -270,6 +323,9 @@ isOneToOne: true
                            },
 "registrar_particular":
 { Args: { "p_nombre": string,"p_telefono": string }; Returns: Json
+                           },
+"reportar_ubicacion_motociclista":
+{ Args: { "p_lat": number,"p_lng": number,"p_rumbo"?: number }; Returns: Json
                            }
           }
           Enums: {

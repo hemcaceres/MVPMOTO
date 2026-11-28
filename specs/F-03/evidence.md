@@ -1,0 +1,113 @@
+# F-03 — evidencia
+
+Historia de actividades, cambios, errores, ejecuciones y revisiones de `F-03` (Disponibilidad del Motociclista, Ofertas cercanas y aceptación atómica). El estado vigente y la siguiente acción se consultan en el [catálogo](../index.md); el [contrato](spec.md) y las [tareas](tasks.md) detallan qué se verifica.
+
+## Verificación de reserva colaborativa
+
+- **Fecha:** 2026-11-28
+- **Responsable de comprobación:** `coordinator` (consultando la fuente compartida vigente).
+- **Fuente consultada:** `specs/index.md` (modalidad colaborativa acordada en `docs/project.md` / `DEC-01`).
+- **Resultado de observación:** **Reserva confirmada en la fuente consultada** — `F-03` figura única, sin duplicados, con aprobación humana registrada en `specs/F-03/spec.md` (2026-11-28), responsable `coordinator` / `dev-*-f03`, y preservación intacta de `F-01`, `F-02` (`Verificada`) y `F-04`..`F-09`.
+
+## Registro de actividades por rol (2026-11-28)
+
+| Fecha | Etapa | Rol SDD | Agente responsable | Salida real |
+|---|---|---|---|---|
+| 2026-11-28 | Discovery (`P-02`) | Analyst | `analyst` | Analizó PRD (`UJ-2`, `FR-2`, `FR-6`, `FR-7`, `FR-12`), UX (`DESIGN.md`/`EXPERIENCE.md`), `F-01` (`VER-001`) y `F-02`; propuso alcance, exclusiones, 3 preguntas abiertas y `AC-001`..`AC-007` (mensaje `#4` del swarm). |
+| 2026-11-28 | Diseño (`P-02`) | Architect | `architect` | Definió esquema `0006..0007` (`VER-001`, `VER-003`, `ubicaciones`, `public.ofertas` + Realtime, índice `DEC-09 #4`), RPCs atómicas, `modules/asignacion`, estrategia Realtime + 15 s y `T-001`..`T-007` (mensaje `#5` del swarm). |
+| 2026-11-28 | Consolidación y aprobación (`P-02`) | Leader | `coordinator` | Consolidó `specs/F-03/spec.md` y `specs/F-03/tasks.md`, incorporó las 3 definiciones aprobadas por el usuario y abrió la etapa `P-03` sobre la rama `feat/f-03-disponibilidad-ofertas-aceptacion`. |
+| 2026-11-28 | Implementación BE (`T-001`, `T-002`, `T-003`) | Developer (Backend / DB) | `dev-be-f03` | Creó migraciones `0006_asignacion_y_ofertas.sql` y `0007_asignacion_rpcs.sql` (`VER-001`, `VER-003`, `ubicaciones`, `ofertas` + Realtime, RPCs atómicas y `pg_cron`), `lib/geo.ts`, `modules/asignacion/*`, `tests/f03-rpc.test.ts`, amplió `tests/rls.test.ts`, actualizó `modules/envios/{types,queries}.ts` y regeneró `lib/database.types.ts`. |
+| 2026-11-28 | Implementación FE (`T-004`, `T-005`) | Developer (Frontend / UI) | `dev-fe-f03` | Extendió `components/mapa-envio.tsx` con marcador de moto (`#B3401F`), implementó `app/(motociclista)/motociclista/{page,motociclista-home-client}.tsx` (disponibilidad, geolocalización, heartbeat 12 s, Realtime + 15 s, hoja de oferta con `Plus +$X`, `Aceptar`/`Pasar`, `"Ya la tomó otro"` y vista puente), suspensión en `/motociclista/cuenta` y estado `Aceptado` + nombre de motociclista en `/cliente/envios/[id]`. |
+| 2026-11-28 | Verificación E2E y Evidencia (`T-006`) | Developer (E2E y Evidencia) | `dev-e2e-f03` | Creó `tests/e2e/f03.spec.ts` (tiles OSM interceptados offline, `setGeolocation`, carrera 2 navegadores), ejecutó `supabase db reset`, `typecheck`, `lint`, `build`, `f02-rpc`, `f03-rpc`, `test:rls` y `test:e2e` con exit `0`, inspeccionó 8 capturas en `specs/F-03/artifacts/`, verificó puerto `3000` libre y actualizó `docs/project.md`, `tasks.md` y `evidence.md`. |
+
+---
+
+## Ejecución: 2026-11-28 — Base de datos, compilación, RPCs y RLS (`AC-001`..`AC-007`)
+
+- **Alcance comprobado:** Migraciones `0001..0007`, endurecimiento `VER-001`/`VER-003`, aislamiento RLS de `ubicaciones`, `ofertas` y no-leak `DEC-07`, elegibilidad (`datos_privados_completos`, `suspendido_admin`, `suspendido_hasta`, frescura de `ubicaciones`), radio dinámico (`0 / 3 / 10 min`), exclusión `DEC-09 #4`, `Pasar`, carrera concurrente `Promise.all` (2 motos × 1 envío y 1 moto × 2 envíos) y regresión de `F-02`.
+- **Tipo de comprobación:** Migración en Docker local, compilación estática y pruebas automatizadas RPC/RLS con JWT reales por rol.
+- **Comandos exactos y exit codes:**
+  1. `npx supabase db reset` → **exit code `0`** (`Applying migration 0001..0007`, `Seeding data from supabase/seed.sql`).
+  2. `npm run typecheck && npm run lint && npm run build` → **exit code `0`** (`tsc --noEmit`, `eslint` y `Next.js 16.4.6 (Turbopack)` limpios).
+  3. `npx tsx tests/f02-rpc.test.ts` → **exit code `0`** (`OK: Todas las aserciones RPC de F-02 pasaron.`).
+  4. `npx tsx tests/f03-rpc.test.ts` → **exit code `0`** (`OK: Todas las aserciones RPC de F-03 pasaron.`).
+  5. `npm run test:rls` → **exit code `0`** (`OK: Todas las aserciones RLS, Storage y anti-escalada pasaron.`).
+
+## Ejecución: 2026-11-28 — Aceptación funcional E2E en navegador real (`AC-002`..`AC-007`)
+
+- **Alcance comprobado:**
+  - `AC-002`: Permiso de geolocalización denegado (`"Sin ubicación"`, `disponible = false`), luego permiso concedido en Puerto Iguazú, activación de **Disponible** (`≥ 56 px`, `#1E5631`), fila en `public.ubicaciones`, persistencia tras `page.reload()` y desactivación a **No disponible**.
+  - `AC-003`: Suspensión temporal (`"Podés volver a conectarte a las HH:MM."` en hora Buenos Aires, visible en `/motociclista` y `/motociclista/cuenta` con interruptor deshabilitado) y suspensión administrativa.
+  - `AC-004` y `AC-005`: Motociclista a `~2,5 km` inicialmente sin oferta al min `0`; tras simular `buscando_desde > 3 min` aparece la hoja con `"Plus +$ 800"` (`#E8A317` / `#121A14`), distancias `Al origen` y `Del envío`, **Aceptar** (`≥ 64 px`), **Pasar** (`≥ 56 px`), cero PIN/teléfonos en DOM y **Pasar** manteniendo el envío en `buscando`.
+  - `AC-006`: Carrera real con 2 contextos de navegador simultáneos aceptando el mismo envío: 1 ganador en vista `"Aceptado"` y 1 perdedor viendo `"Ya la tomó otro."` con cierre de la hoja.
+  - `AC-007`: Recarga en `/motociclista` (`390×844` y `1280×800`, columna `≤ 480 px`, `"Dejá la app abierta mientras repartís."`, enlace `"Cuenta / Salir"`, pestañas ocultas y sin botones falsos de `F-04`) y recarga en `/cliente/envios/[id]` mostrando estado `Aceptado`, nombre del motociclista asignado y PIN visible.
+- **Comando exacto:**
+  `npm run test:e2e` → **exit code `0`** (`7 passed (33.9s)` en Chromium headless: 3 tests `F-01` + 2 tests `F-02` + 2 tests `F-03`; tiles OSM interceptados con PNG 1×1 sintético en `**/*tile.openstreetmap.org/**`).
+- **Verificación de cierre de servidor:** `Get-NetTCPConnection -LocalPort 3000 -State Listen` → puerto `3000` libre (`PORT 3000 FREE`).
+- **Artefactos visuales generados e inspeccionados (`read_file`):**
+  - [AC-002-sin-ubicacion-mobile.png](artifacts/AC-002-sin-ubicacion-mobile.png) (`390×844`): mapa OSM con atribución, badge y alerta `"Sin ubicación"` en voseo, interruptor `"No disponible"`.
+  - [AC-002-disponible-mapa-mobile.png](artifacts/AC-002-disponible-mapa-mobile.png) (`390×844`): mapa con marcador de motociclista `#B3401F` y atribución OSM tras recarga, interruptor `"Disponible"` en verde selva `#1E5631`.
+  - [AC-003-suspendido-mobile.png](artifacts/AC-003-suspendido-mobile.png) (`390×844`): estado `"Suspendido"`, alerta `"Podés volver a conectarte a las 17:05."` e interruptor deshabilitado.
+  - [AC-005-oferta-plus-mobile.png](artifacts/AC-005-oferta-plus-mobile.png) (`390×844`): hoja de oferta con mapa, insignia `"Plus +$ 800"` (`#E8A317` / `#121A14`), ganancia `$ 2.925`, `Al origen 2,5 km`, `Del envío 1,7 km` y botones **Aceptar** / **Pasar**.
+  - [AC-006-envio-aceptado-mobile.png](artifacts/AC-006-envio-aceptado-mobile.png) (`390×844`): vista puente del ganador con ruta `#B3401F`, marcador `#B3401F`, estado `"Aceptado"`, enlace `"Cuenta / Salir"` y `"Dejá la app abierta mientras repartís."`.
+  - [AC-006-ya-la-tomo-otro-mobile.png](artifacts/AC-006-ya-la-tomo-otro-mobile.png) (`390×844`): vista del perdedor con hoja cerrada, mapa en `"Disponible"` y aviso `"Ya la tomó otro."`.
+  - [AC-007-envio-aceptado-desktop.png](artifacts/AC-007-envio-aceptado-desktop.png) (`1280×800`): vista puente persistida tras recarga en columna centrada `≤ 480 px` con mapa renderizado y sin pestañas ni controles de `F-04`.
+  - [AC-007-cliente-aceptado-mobile.png](artifacts/AC-007-cliente-aceptado-mobile.png) (`390×844`): `/cliente/envios/[id]` tras recarga con estado `Aceptado`, `"Lucas Pereyra va para el origen"` y PIN visible.
+
+## Límites y pendientes
+
+- **Límites del entorno local:** Tiles públicos de OpenStreetMap interceptados de forma determinista offline en E2E (`**/*tile.openstreetmap.org/**`); geolocalización simulada vía `context.setGeolocation()`; `ORS_MODE=stub` activo por defecto; notificación push real (`F-06`) y retiro/entrega con PIN (`F-04`) diferidos a sus features respectivas.
+- **Cierre de revisión:** Resuelto con `T-007` (`P-06`) — dictamen **`APROBADA`** de `verifier` registrado abajo (observaciones menores `OBS-F03-01`..`03` sin bloqueo).
+
+---
+
+## Revisión independiente (T-007 / P-06)
+
+- **Fecha:** 2026-11-28
+- **Rol SDD:** `Verifier` (revisión independiente `P-06`)
+- **Agente responsable:** `verifier` (identidad separada; no implementó ningún cambio de `F-03` en `T-001`..`T-006`)
+- **Alcance revisado:** Contrato aprobado `specs/F-03/spec.md` (`AC-001`..`AC-007` y las 3 definiciones del usuario), `specs/F-03/tasks.md`, `specs/F-03/evidence.md`, `specs/index.md`, `docs/decisions.md`, `docs/project.md`, `docs/05-ux/{DESIGN,EXPERIENCE}.md`, migraciones `supabase/migrations/0006_asignacion_y_ofertas.sql` y `0007_asignacion_rpcs.sql`, `lib/geo.ts`, `modules/asignacion/*`, `modules/envios/{types,queries}.ts`, `components/mapa-envio.tsx`, `app/(motociclista)/motociclista/{page,motociclista-home-client}.tsx`, `app/(motociclista)/motociclista/cuenta/page.tsx`, `app/(cliente)/cliente/envios/[id]/page.tsx`, suites `tests/rls.test.ts`, `tests/f03-rpc.test.ts`, `tests/e2e/f03.spec.ts` y las 8 capturas en `specs/F-03/artifacts/*.png`.
+
+### Comprobaciones ejecutadas personalmente
+
+1. `npm run typecheck && npm run lint && npm run build` → **exit code `0`** (`tsc --noEmit`, `eslint` y `Next.js 16.4.6 (Turbopack)` sin errores).
+2. `npx supabase db reset` → **exit code `0`** (migraciones `0001..0007` y `supabase/seed.sql` aplicadas limpiamente en Docker local).
+3. `npx tsx tests/f02-rpc.test.ts` → **exit code `0`** (`OK: Todas las aserciones RPC de F-02 pasaron.`).
+4. `npx tsx tests/f03-rpc.test.ts` → **exit code `0`** (`OK: Todas las aserciones RPC de F-03 pasaron.`).
+5. `npm run test:rls` → **exit code `0`** (`OK: Todas las aserciones RLS, Storage y anti-escalada pasaron.`).
+6. `npm run test:e2e` → **exit code `0`** (`7 passed (36.6s)` en Chromium headless: 3 tests `F-01`, 2 tests `F-02`, 2 tests `F-03`).
+7. `Get-NetTCPConnection -LocalPort 3000 -State Listen` → **`PORT 3000 FREE`** (sin procesos huérfanos tras cerrar Playwright).
+
+### Revisión de código y contrato (lectura directa)
+
+- **Seguridad y DB (`0006`..`0007`):** `VER-001` cerrado (`motociclistas_update_solo_admin` + trigger `trg_proteger_motociclista`); `VER-003` cerrado (rechazo de `..` en `registrar_motociclista`); escritura directa eliminada en `public.ubicaciones`; `config.ubicacion_frescura_seg` (`default 180`); `public.ofertas` con RLS `SELECT` propio/`admin` y publicación `supabase_realtime`; índice parcial `idx_envio_eventos_cancelacion_moto` (`DEC-09 #4`); `motociclista_elegible`, `radio_busqueda_vigente_m`, `generar_ofertas` (hook en `_confirmar_envio_interno` + job `pg_cron` `* * * * *`), `aceptar_envio` atómica con locks consistentes (`motociclistas FOR UPDATE` → `envios FOR UPDATE`, sin riesgo de deadlock) + `uq_envios_motociclista_activo`; no-leak `DEC-07` verificado en `obtener_ofertas_cercanas` y `obtener_envio_activo_motociclista` (cero `envio_pines` ni teléfonos); `obtener_envio_cliente` expone `motociclista_nombre` solo al Cliente dueño.
+- **UI y definiciones del usuario:** Sin `Notification.requestPermission()` (diferido a `F-06`), sin ajuste manual de pin ni backdoors GPS en `/motociclista`, Realtime sobre `public.ofertas` + refresco cada 15 s + heartbeat de ubicación cada 12 s, enlace discreto temporal `Cuenta / Salir` en la vista puente (sin barra de pestañas ni botones falsos de `F-04`), español rioplatense con voseo y sanitización de códigos técnicos en `modules/asignacion/errors.ts`.
+- **Solo leído (sin ejecución directa):** Registros históricos de `P-02`/`P-03` en `specs/F-03/evidence.md` y documentación de diseño/decisiones.
+
+### Inspección visual real de capturas (`read_file` sobre los 8 PNG)
+
+- [AC-002-sin-ubicacion-mobile.png](artifacts/AC-002-sin-ubicacion-mobile.png) (`390×844`): OK — mapa con atribución `© OpenStreetMap`, chip y alerta `"Sin ubicación"` en voseo sin códigos técnicos, interruptor `"No disponible"`.
+- [AC-002-disponible-mapa-mobile.png](artifacts/AC-002-disponible-mapa-mobile.png) (`390×844`): OK — marcador de moto `#B3401F`, atribución OSM, interruptor verde selva `#1E5631` en `"Disponible"` tras recarga.
+- [AC-003-suspendido-mobile.png](artifacts/AC-003-suspendido-mobile.png) (`390×844`): OK — chip `"Suspendido"`, alerta `"Podés volver a conectarte a las 17:09."` (hora Buenos Aires) e interruptor deshabilitado.
+- [AC-005-oferta-plus-mobile.png](artifacts/AC-005-oferta-plus-mobile.png) (`390×844`): OK — hoja a pantalla completa, ganancia `$ 2.925` (`price`), insignia ocre `"Plus +$ 800"` (`#E8A317` / `#121A14`), distancias `Al origen 2,5 km` y `Del envío 1,7 km`, botones **Aceptar** / **Pasar** sin PIN ni teléfonos.
+- [AC-006-envio-aceptado-mobile.png](artifacts/AC-006-envio-aceptado-mobile.png) (`390×844`): OK — vista puente del ganador con ruta y marcador `#B3401F`, badge `"Aceptado"`, enlace `"Cuenta / Salir"`, `"Dejá la app abierta mientras repartís."`, pestañas ocultas y sin botones falsos de `F-04`.
+- [AC-006-ya-la-tomo-otro-mobile.png](artifacts/AC-006-ya-la-tomo-otro-mobile.png) (`390×844`): OK — vista del perdedor con hoja cerrada, mapa en `"Disponible"` y aviso `"Ya la tomó otro."`.
+- [AC-007-envio-aceptado-desktop.png](artifacts/AC-007-envio-aceptado-desktop.png) (`1280×800`): OK — vista puente persistida tras recarga centrada en columna `≤ 480 px`, sin pestañas ni controles de `F-04`.
+- [AC-007-cliente-aceptado-mobile.png](artifacts/AC-007-cliente-aceptado-mobile.png) (`390×844`): OK — `/cliente/envios/[id]` tras recarga con estado `Aceptado`, `"Lucas Pereyra va para el origen"` y PIN de entrega visible.
+
+### Hallazgos y observaciones
+
+- **Hallazgos bloqueantes:** Ninguno.
+- **Observaciones menores no bloqueantes:**
+  - `OBS-F03-01` (`supabase/migrations/0007_asignacion_rpcs.sql`, L347-355, `reportar_ubicacion_motociclista`): `if not found` evalúa el `SELECT exists(...)` inmediatamente previo (que siempre retorna 1 fila) en lugar del `SELECT * into v_moto`. No es explotable hoy (el alta atómica garantiza fila en `motociclistas` y existe FK en `ubicaciones`), pero conviene chequear `v_moto.perfil_id is null` en futuras ediciones.
+  - `OBS-F03-02` (`app/(motociclista)/motociclista/motociclista-home-client.tsx`, L404): el enlace temporal `Cuenta / Salir` de la vista puente usa `min-h-[48px]` (`tap-min`) en vez de `min-h-[56px]` (`tap-rider`); los controles operativos del motociclista sí cumplen `≥ 56 px` / `≥ 64 px` y este enlace se retira en `F-04`.
+  - `OBS-F03-03` (`docs/project.md`, L58): la línea de `npx supabase db reset` todavía menciona `0001..0005` en lugar de `0001..0007`.
+
+### Límites de la revisión
+
+- Entorno 100% local Docker con datos sintéticos; tiles OSM interceptados offline en E2E, geolocalización simulada por Playwright `setGeolocation`, `ORS_MODE=stub` y alcances de `F-04`/`F-06` fuera de contrato.
+- Esta revisión técnica no concede autorización de publicación (commit/push/PR/merge/despliegue).
+
+### Dictamen
+
+- **Dictamen:** **`APROBADA`** — `AC-001`..`AC-007` satisfechos y verificados en ejecución local real e inspección visual completa. `F-03` queda habilitada para que `coordinator` cierre su estado a `Verificada` en `specs/index.md` y marque `T-007` como completada en `specs/F-03/tasks.md`.

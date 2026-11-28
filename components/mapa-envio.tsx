@@ -24,9 +24,27 @@ function crearPinIcon(color: string, label: string): L.DivIcon {
   });
 }
 
+function crearMotoIcon(): L.DivIcon {
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <circle cx="18" cy="18" r="15" fill="#B3401F" stroke="#FFFFFF" stroke-width="3"/>
+      <circle cx="18" cy="18" r="6" fill="#FFFFFF"/>
+    </svg>
+  `.trim();
+
+  return L.divIcon({
+    html: `<div title="Tu ubicación" style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;">${svg}</div>`,
+    className: 'motomandado-map-moto',
+    iconSize: [36, 36],
+    iconAnchor: [18, 18],
+    popupAnchor: [0, -18],
+  });
+}
+
 export type MapaEnvioProps = {
   origen?: LatLng | null;
   destino?: LatLng | null;
+  moto?: LatLng | null;
   rutaGeojson?: RutaGeoJson | null;
   origenArrastrable?: boolean;
   destinoArrastrable?: boolean;
@@ -39,6 +57,7 @@ export type MapaEnvioProps = {
 export function MapaEnvio({
   origen = null,
   destino = null,
+  moto = null,
   rutaGeojson = null,
   origenArrastrable = false,
   destinoArrastrable = false,
@@ -51,6 +70,7 @@ export function MapaEnvio({
   const mapRef = useRef<L.Map | null>(null);
   const origenMarkerRef = useRef<L.Marker | null>(null);
   const destinoMarkerRef = useRef<L.Marker | null>(null);
+  const motoMarkerRef = useRef<L.Marker | null>(null);
   const rutaLayerRef = useRef<L.Polyline | null>(null);
 
   const onOrigenDragEndRef = useRef(onOrigenDragEnd);
@@ -89,6 +109,7 @@ export function MapaEnvio({
     return () => {
       origenMarkerRef.current = null;
       destinoMarkerRef.current = null;
+      motoMarkerRef.current = null;
       rutaLayerRef.current = null;
       map.remove();
       mapRef.current = null;
@@ -153,6 +174,28 @@ export function MapaEnvio({
     }
   }, [destino, destinoArrastrable]);
 
+  // Sincronizar marcador del motociclista (#B3401F)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (motoMarkerRef.current) {
+      motoMarkerRef.current.remove();
+      motoMarkerRef.current = null;
+    }
+
+    if (moto && Number.isFinite(moto.lat) && Number.isFinite(moto.lng)) {
+      const marker = L.marker([moto.lat, moto.lng], {
+        icon: crearMotoIcon(),
+        draggable: false,
+        title: 'Tu ubicación',
+        alt: 'Ubicación del motociclista',
+      }).addTo(map);
+
+      motoMarkerRef.current = marker;
+    }
+  }, [moto]);
+
   // Sincronizar ruta y encuadre (fitBounds)
   useEffect(() => {
     const map = mapRef.current;
@@ -192,6 +235,9 @@ export function MapaEnvio({
     if (destino && Number.isFinite(destino.lat) && Number.isFinite(destino.lng)) {
       puntos.push([destino.lat, destino.lng]);
     }
+    if (moto && Number.isFinite(moto.lat) && Number.isFinite(moto.lng)) {
+      puntos.push([moto.lat, moto.lng]);
+    }
 
     if (latLngsRuta.length >= 2) {
       const bounds = L.latLngBounds(latLngsRuta);
@@ -204,7 +250,7 @@ export function MapaEnvio({
     } else {
       map.setView(PUERTO_IGUAZU_CENTRO, 14);
     }
-  }, [origen, destino, rutaGeojson]);
+  }, [origen, destino, moto, rutaGeojson]);
 
   return (
     <div className={`relative isolate z-0 overflow-hidden bg-surface-raised ${className}`}>
