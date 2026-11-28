@@ -78,6 +78,8 @@ Todos los comandos se ejecutan desde la raíz del repositorio con Docker Desktop
   - Primera vez para instalar navegador: `npx playwright install chromium`
   - Ejecución (con DB limpia vía `npx supabase db reset` y compilación previa `npm run build`): `npm run test:e2e`
 
+- **Integración continua (`DEC-12`):** cada PR hacia `main` ejecuta en GitHub Actions ([pr-checks.yml](../.github/workflows/pr-checks.yml)) las mismas comprobaciones de esta sección con Supabase local efímero. Un PR se revisa con el CI en verde y se integra recién después de esa revisión.
+
 ## Operación y límites
 
 - **Límites del entorno gratuito:** Vercel Hobby no admite uso comercial; Supabase Free se pausa tras 7 días sin uso (deteniendo `pg_cron`), no incluye PITR y tiene tope gratuito de Realtime; los tiles públicos de OpenStreetMap no admiten uso comercial/intensivo; `pg_net` está marcado en beta.

@@ -76,7 +76,8 @@ async function run() {
   const server = spawn(
     process.platform === 'win32' ? 'npx.cmd' : 'npx',
     ['next', 'start', '-H', '0.0.0.0', '-p', '3000'],
-    { stdio: 'pipe', shell: process.platform === 'win32' }
+    // detached en POSIX: npx lanza next-server como hijo; matar sólo npx lo deja vivo y el test no termina.
+    { stdio: 'ignore', shell: process.platform === 'win32', detached: process.platform !== 'win32' }
   );
 
   try {
@@ -127,8 +128,8 @@ async function run() {
   } finally {
     if (process.platform === 'win32' && server.pid) {
       execFileSync('taskkill', ['/pid', String(server.pid), '/T', '/F'], { stdio: 'ignore' });
-    } else {
-      server.kill('SIGTERM');
+    } else if (server.pid) {
+      process.kill(-server.pid, 'SIGTERM');
     }
   }
 }
