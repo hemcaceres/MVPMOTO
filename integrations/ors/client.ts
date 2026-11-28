@@ -1,0 +1,129 @@
+import { OrsError, type LatLng, type ResultadoRuta, type SugerenciaDireccion } from './types';
+
+const ORS_BASE_URL = 'https://api.openrouteservice.org';
+const IGUAZU_CENTER: LatLng = { lat: -25.5991, lng: -54.5735 };
+
+type GeocodeFeature = {
+  properties?: {
+    id?: string;
+    label?: string;
+    name?: string;
+  };
+  geometry?: {
+    coordinates?: [number, number];
+  };
+};
+
+type DirectionsFeature = {
+  properties?: {
+    summary?: {
+      distance?: number;
+      duration?: number;
+    };
+  };
+  geometry?: {
+    type?: string;
+    coordinates?: [number, number][];
+  };
+};
+
+export async function autocompleteDireccionLive(
+  query: string,
+  apiKey: string
+): Promise<SugerenciaDireccion[]> {
+  const params = new URLSearchParams({
+    api_key: apiKey,
+    text: query,
+    'boundary.country': 'AR',
+    'focus.point.lat': String(IGUAZU_CENTER.lat),
+    'focus.point.lon': String(IGUAZU_CENTER.lng),
+    'boundary.circle.lat': String(IGUAZU_CENTER.lat),
+    'boundary.circle.lon': String(IGUAZU_CENTER.lng),
+    'boundary.circle.radius': '15',
+    size: '6',
+  });
+
+  const res = await fetch(`${ORS_BASE_URL}/geocode/autocomplete?${params.toString()}`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    cache: 'no-store',
+  });
+
+  if (!res.ok) {
+    throw new OrsError(
+      'ORS_INDISPONIBLE',
+      'No pudimos buscar direcciones en este momento. Podés mover el pin en el mapa.'
+    );
+  }
+
+  const json = (await res.json()) as { features?: GeocodeFeature[] };
+  const features = json.features ?? [];
+
+  return features
+    .filter(
+      (f): f is GeocodeFeature & { geometry: { coordinates: [number, number] } } =>
+        Array.isArray(f.geometry?.coordinates) && f.geometry.coordinates.length >= 2
+    )
+    .map((f, index) => ({
+      id: f.properties?.id ?? `ors-${index}`,
+      label: f.properties?.label ?? f.properties?.name ?? query,
+      lng: f.geometry.coordinates[0],
+      lat: f.geometry.coordinates[1],
+    }));
+}
+
+export async function calcularRutaLive(
+  origen: LatLng,
+  destino: LatLng,
+  apiKey: string
+): Promise<ResultadoRuta> {
+  const res = await fetch(`${ORS_BASE_URL}/v2/directions/driving-car/geojson`, {
+    method: 'POST',
+    headers: {
+      Authorization: apiKey,
+      'Content-Type': 'application/json',
+      Accept: 'application/json, application/geo+json',
+    },
+    body: JSON.stringify({
+      coordinates: [
+        [origen.lng, origen.lat],
+        [destino.lng, destino.lat],
+      ],
+    }),
+    cache: 'no-store',
+  });
+
+  if (!res.ok) {
+    throw new OrsError(
+      'ORS_INDISPONIBLE',
+      'No pudimos calcular la ruta en este momento. Intentá otra vez.'
+    );
+  }
+
+  const json = (await res.json()) as { features?: DirectionsFeature[] };
+  const feature = json.features?.[0];
+  const distance = feature?.properties?.summary?.distance;
+  const duration = feature?.properties?.summary?.duration;
+  const coords = feature?.geometry?.coordinates;
+
+  if (
+    typeof distance !== 'number' ||
+    typeof duration !== 'number' ||
+    !Array.isArray(coords) ||
+    coords.length < 2
+  ) {
+    throw new OrsError(
+      'ORS_SIN_RUTA',
+      'No encontramos un recorrido entre esos puntos. Probá ajustando los pines.'
+    );
+  }
+
+  return {
+    distanciaM: Math.max(1, Math.round(distance)),
+    duracionSeg: Math.max(0, Math.round(duration)),
+    rutaGeojson: {
+      type: 'LineString',
+      coordinates: coords.map((c) => [c[0], c[1]]),
+    },
+  };
+}

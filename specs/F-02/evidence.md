@@ -1,0 +1,99 @@
+# F-02 — evidencia
+
+Historia de actividades, cambios, errores, ejecuciones y revisiones de `F-02` (Cotización en mapa, validación de Zona de servicio y creación de Envío para Comercio con PIN). El estado vigente y la siguiente acción se consultan en el [catálogo](../index.md); el [contrato](spec.md) y las [tareas](tasks.md) detallan qué se verifica.
+
+## Verificación de reserva colaborativa
+
+- **Fecha:** 2026-11-28
+- **Responsable de comprobación:** `coordinator` (consultando la fuente compartida vigente).
+- **Fuente consultada:** `specs/index.md` (modalidad colaborativa acordada en `docs/project.md` / `DEC-01`).
+- **Resultado de observación:** **Reserva confirmada en la fuente consultada** — `F-02` figura única, sin duplicados, con estado `En implementación`, responsable `coordinator` / `dev-*-f02`, aprobación humana explícita registrada en `specs/F-02/spec.md` (2026-11-28) y preservación intacta de `F-01` (`Verificada`) y `F-03`..`F-09`.
+
+## Registro de actividades por rol (2026-11-28)
+
+| Fecha | Etapa | Rol SDD | Agente responsable | Salida real |
+|---|---|---|---|---|
+| 2026-11-28 | Discovery (`P-02`) | Analyst | `analyst` | Analizó PRD, UX (`DESIGN.md`/`EXPERIENCE.md`) y `F-01`; propuso alcance, exclusiones, errores en español rioplatense, 3 preguntas abiertas y `AC-001`..`AC-007` (mensaje `#4` del swarm). |
+| 2026-11-28 | Diseño (`P-02`) | Architect | `architect` | Definió diseño DB (`0004..0005`), tabla `cotizaciones` TTL 10 min, `integrations/ors` con stub determinista, `calcular_precio`, RPCs atómicas, Leaflet imperativo (`ssr: false`) y verificación de `VER-001`/`VER-003` (mensaje `#5` del swarm). |
+| 2026-11-28 | Consolidación y aprobación (`P-02`) | Leader | `coordinator` | Consolidó `specs/F-02/spec.md` y `specs/F-02/tasks.md`, incorporó definiciones del usuario y registró aprobación explícita antes de lanzar `P-03`. |
+| 2026-11-28 | Implementación BE (`T-001`, `T-002`, `T-003`, `T-006`) | Developer (Backend / DB) | `dev-be-f02` | Creó migraciones `0004_envios_y_cotizaciones.sql` y `0005_envios_rpcs.sql`, regeneró `lib/database.types.ts`, implementó `integrations/ors/*` y `modules/envios/*`, amplió `tests/rls.test.ts` y creó `tests/f02-rpc.test.ts`. |
+| 2026-11-28 | Implementación FE (`T-004`, `T-005`) | Developer (Frontend / UI) | `dev-fe-f02` | Instaló `leaflet` + `@types/leaflet`, creó `components/mapa-envio.tsx` y `components/mapa-envio-dynamic.tsx`, e implementó `/cliente` (`cliente-pedido-flow.tsx`), `/cliente/envios` y `/cliente/envios/[id]`. |
+| 2026-11-28 | Verificación E2E y Evidencia (`T-006`) | Developer (E2E y Evidencia) | `dev-e2e-f02` | Creó `tests/e2e/f02.spec.ts` (interceptando `**/*tile.openstreetmap.org/**`), ejecutó build, `db reset`, `f02-rpc.test.ts`, `test:rls` y `test:e2e` con exit `0`, inspeccionó 7 capturas en `specs/F-02/artifacts/` y actualizó `tasks.md` y `evidence.md`. |
+
+---
+
+## Ejecución: 2026-11-28 — Compilación, tipos, linter y chequeo de secretos en cliente (`AC-007`)
+
+- **Alcance comprobado:** Proyecto completo Next.js 16 (App Router, TypeScript, ESLint) y verificación estática de no exposición de `ORS_API_KEY` en `.next/static`, `app/` y `components/`.
+- **Tipo de comprobación:** Compilación / análisis estático (no certifica aceptación funcional por sí solo).
+- **Comandos exactos y exit codes:**
+  1. `npm run typecheck && npm run lint && npm run build` → **exit code `0`** (`tsc --noEmit` limpio, `eslint` limpio, `Next.js 16.4.6 (Turbopack)` compiló todas las rutas incluyendo `/cliente/envios/[id]` y `Proxy (Middleware)`).
+  2. `rg -n "ORS_API_KEY" app components .next/static` → **sin coincidencias** (`OK: ORS_API_KEY not found in client/static`).
+
+## Ejecución: 2026-11-28 — Migraciones, RPCs y RLS de F-02 (`AC-001`, `AC-002`, `AC-004`, `AC-005`, `AC-006`, `AC-007`)
+
+- **Alcance comprobado:** Migraciones `0001..0005`, `calcular_precio` (4 escenarios + franja crítica con cruce de medianoche), `ST_Covers`, cota geométrica, stub ORS, creación de envío Comercio con PIN y 2 envíos activos, `PRECIO_CAMBIO`, vencimiento de cotización, rechazo de `crear_envio` para Particular y aislamiento RLS de `cotizaciones`, `envios`, `envio_pines` y `envio_eventos`.
+- **Comandos exactos y exit codes:**
+  1. `npx supabase db reset` → **exit code `0`** (`Applying migration 0001..0005`, `Seeding data from supabase/seed.sql`).
+  2. `npx tsx tests/f02-rpc.test.ts` → **exit code `0`** (`OK: Todas las aserciones RPC de F-02 pasaron.`).
+  3. `npm run test:rls` → **exit code `0`** (`OK: Todas las aserciones RLS, Storage y anti-escalada pasaron.`).
+
+## Ejecución: 2026-11-28 — Aceptación funcional E2E en navegador real (`AC-002`..`AC-006`)
+
+- **Alcance comprobado:**
+  - `AC-002`: Comercio nuevo (`e2e-f02-comercio@motomandado.test`) prueba `__SIMULAR_ERROR_ORS__` (mensaje en español rioplatense sin códigos técnicos) y destino fuera de zona (`Posadas, Misiones` → `"Por ahora llegamos solo dentro de Puerto Iguazú."` con `"Ver precio"` deshabilitado).
+  - `AC-003`: Origen fijo (`"Usar como origen fijo"` persistido en `comercios.origen_punto` y `comercios.direccion`) vs eventual (`"Solo para este envío"` sin sobrescribir `comercios`), búsqueda de destino (`Av. Brasil`), arrastre de pin de destino en Leaflet (verificado en coordenadas finales de `envios.ruta_geojson`), chip `"Remedio"`, atribución OpenStreetMap, ruta `#B3401F` y desglose (`Precio base`, recargo ocre cuando aplica franja crítica, `Total`).
+  - `AC-004`: Flujo completo desde `/cliente` hasta `"Pedir moto"` en `≤ 60 s`, redirección a `/cliente/envios/[id]`, `"Buscando moto cerca…"`, `"Dale este PIN a quien recibe:"` + 4 dígitos, persistencia tras `page.reload()`, verificación en DB (`1` fila `envios` en `buscando`, `1` `envio_eventos`, `1` `envio_pines`, `0` imputaciones en `movimientos` — tabla aún inexistente hasta `F-07`) y 2.º envío simultáneo.
+  - `AC-005`: Modificación temporal de `config.tarifa_por_km_centavos` entre cotización y confirmación (restaurada en `finally`), aviso `"El precio cambió. Revisalo antes de pedir."` con nuevo total sin crear envío previo, y confirmación en el segundo toque.
+  - `AC-006`: Particular sintético (`e2e-f02-particular@motomandado.test`) usa mapa, atajo `"Soy yo"`, visualiza desglose y botón `"Pagar y pedir moto"` deshabilitado con aviso `"El pago con Mercado Pago se habilita pronto."`, y `0` filas en `envios`.
+- **Comando exacto:**
+  `npm run test:e2e` → **exit code `0`** (`5 passed (15.0s)` en Chromium headless: 3 tests de `f01.spec.ts` + 2 tests de `f02.spec.ts`; tiles OSM interceptados con PNG 1×1 sintético en `**/*tile.openstreetmap.org/**`).
+- **Verificación de cierre de servidor:** `Get-NetTCPConnection -LocalPort 3000 -State Listen` → puerto `3000` libre (`PORT 3000 FREE`).
+- **Artefactos visuales generados e inspeccionados (`read_file`):**
+  - [AC-002-fuera-de-zona-mobile.png](artifacts/AC-002-fuera-de-zona-mobile.png) (`390×844`): mapa con destino fuera de zona y alerta `"Por ahora llegamos solo dentro de Puerto Iguazú."` con `"Ver precio"` deshabilitado.
+  - [AC-003-nuevo-envio-mapa-mobile.png](artifacts/AC-003-nuevo-envio-mapa-mobile.png) (`390×844`): pantalla `Nuevo envío` con mapa, pines, selector fijo/eventual, chip `Remedio` activo y botón `"Ver precio"` habilitado.
+  - [AC-003-confirmar-cotizacion-mobile.png](artifacts/AC-003-confirmar-cotizacion-mobile.png) (`390×844`): pantalla `Confirmar envío` con tiles OSM sintéticos, atribución `© OpenStreetMap`, pines verde/oscuro, ruta `#B3401F`, insignia ocre `Franja nocturna +$ 800`, `Precio base $ 2.500`, `Recargo $ 800`, `Total $ 3.300` y `"Pedir moto"`.
+  - [AC-004-seguimiento-pin-mobile.png](artifacts/AC-004-seguimiento-pin-mobile.png) (`390×844`): `/cliente/envios/[id]` con mapa, ruta, coatí `"Buscando moto cerca…"` y PIN de 4 dígitos.
+  - [AC-004-seguimiento-pin-desktop.png](artifacts/AC-004-seguimiento-pin-desktop.png) (`1280×800`): vista centrada `≤ 480 px` en escritorio con mapa Leaflet renderizado tras recarga y PIN persistido.
+  - [AC-005-precio-cambio-mobile.png](artifacts/AC-005-precio-cambio-mobile.png) (`390×844`): banner `"El precio cambió. Revisalo antes de pedir."` con el total recalculado antes de confirmar.
+  - [AC-006-particular-cotizacion-mobile.png](artifacts/AC-006-particular-cotizacion-mobile.png) (`390×844`): cotización de Particular con desglose completo, aviso `"El pago con Mercado Pago se habilita pronto."`, botón `"Pagar y pedir moto"` deshabilitado y 3 pestañas (`Inicio · Mis envíos · Cuenta`).
+
+---
+
+## Revisión independiente (T-007 / P-06)
+
+- **Fecha:** 2026-11-28
+- **Rol SDD:** Verifier (revisor independiente)
+- **Agente responsable:** `verifier` (distinto de los implementadores `dev-be-f02`, `dev-fe-f02` y `dev-e2e-f02`)
+- **Dictamen:** **APROBADA** (sin hallazgos bloqueantes)
+
+### Alcance verificado personalmente
+
+1. **Contraste de contrato vs. código (lectura directa):**
+   - `specs/F-02/spec.md` (`AC-001`..`AC-007` y las 3 definiciones del usuario: Particular cotiza sin pago hasta `F-05`, múltiples Envíos simultáneos para Comercio y consulta explícita de origen fijo vs. eventual) contrastado contra `supabase/migrations/0004_envios_y_cotizaciones.sql`, `supabase/migrations/0005_envios_rpcs.sql`, `integrations/ors/*`, `modules/envios/*`, `components/mapa-envio*.tsx`, `app/(cliente)/cliente/*`, `tests/f02-rpc.test.ts`, `tests/rls.test.ts` y `tests/e2e/f02.spec.ts`.
+   - **Seguridad y reglas de negocio confirmadas en SQL y código:**
+     - `envio_pines`: RLS con política única de `SELECT` para el Cliente dueño del envío (`0` filas para motociclista, terceros, admin y anon); `obtener_envio_cliente` filtra por `e.cliente_id = auth.uid()`.
+     - `cotizaciones`, `envios`, `envio_pines`, `envio_eventos`: cero políticas `INSERT`/`UPDATE`/`DELETE` directas por PostgREST; `_confirmar_envio_interno` revocada de `public` y sin `grant` a `authenticated`; PIN de 4 dígitos generado con `gen_random_bytes` (rejection sampling) + hash `crypt`/`bf`.
+     - `cotizar_envio`: valida `ST_Covers` en origen y destino y cota geométrica anti-manipulación (`>= floor(ST_Distance * 0.85)`, `<= 100000 m`).
+     - `crear_envio`: rechaza `particular` con `PAGO_NO_DISPONIBLE` sin crear filas `pendiente_pago`; valida vencimiento (`COTIZACION_VENCIDA`), `PRECIO_CAMBIO` contra `calcular_precio` vigente y `consumida_en` con `FOR UPDATE`; `0` filas en `movimientos`; permite múltiples envíos activos simultáneos para Comercio.
+     - `ORS_API_KEY`: únicamente consumida en servidor (`integrations/ors/index.ts`), ausente en `app/`, `components/` y `.next/static`.
+2. **Comprobaciones ejecutadas personalmente en entorno local Docker:**
+   - `npm run typecheck && npm run lint && npm run build` → **exit code `0`** (`Next.js 16.4.6 (Turbopack)` limpio).
+   - Búsqueda estática de `ORS_API_KEY` en `app/`, `components/` y `.next/static` → **0 coincidencias** (`OK: ORS_API_KEY absent in app/components/.next/static`).
+   - `npx supabase db reset` → **exit code `0`** (`0001`..`0005` + `seed.sql`).
+   - `npx tsx tests/f02-rpc.test.ts` → **exit code `0`** (`OK: Todas las aserciones RPC de F-02 pasaron.`).
+   - `npm run test:rls` → **exit code `0`** (`OK: Todas las aserciones RLS, Storage y anti-escalada pasaron.`).
+   - `npm run test:e2e` → **exit code `0`** (`5 passed (15.2s)`, 3 tests `F-01` + 2 tests `F-02`, flujo completo Comercio en `5.9s ≤ 60s`).
+   - Verificación de puerto `3000` (`Get-NetTCPConnection -LocalPort 3000 -State Listen`) → **`OK: PORT 3000 FREE`**.
+3. **Inspección visual directa (`read_file`) de las 7 capturas en `specs/F-02/artifacts/`:**
+   - [AC-002-fuera-de-zona-mobile.png](artifacts/AC-002-fuera-de-zona-mobile.png): alerta en carmín `#A1122B` con ícono (`"Por ahora llegamos solo dentro de Puerto Iguazú."`), botón `"Ver precio"` deshabilitado, sin códigos técnicos.
+   - [AC-003-nuevo-envio-mapa-mobile.png](artifacts/AC-003-nuevo-envio-mapa-mobile.png): mapa Leaflet con pines verde/oscuro, atribución `© OpenStreetMap`, selector fijo/eventual, chip `Remedio` activo y `"Ver precio"` habilitado.
+   - [AC-003-confirmar-cotizacion-mobile.png](artifacts/AC-003-confirmar-cotizacion-mobile.png): ruta `#B3401F`, insignia ocre `#E8A317` con tinta `#121A14` (`Franja nocturna +$ 800`), desglose claro y `Total` en tipografía `price`.
+   - [AC-004-seguimiento-pin-mobile.png](artifacts/AC-004-seguimiento-pin-mobile.png) y [AC-004-seguimiento-pin-desktop.png](artifacts/AC-004-seguimiento-pin-desktop.png): `"Buscando moto cerca…"`, coatí, PIN de 4 dígitos legible en tipografía `pin` persistido tras recarga y columna centrada `≤ 480 px` en escritorio (`1280×800`).
+   - [AC-005-precio-cambio-mobile.png](artifacts/AC-005-precio-cambio-mobile.png): banner `"El precio cambió. Revisalo antes de pedir."` con total actualizado antes del segundo toque.
+   - [AC-006-particular-cotizacion-mobile.png](artifacts/AC-006-particular-cotizacion-mobile.png): desglose completo con `"Soy yo"`, aviso `"El pago con Mercado Pago se habilita pronto."`, botón `"Pagar y pedir moto"` deshabilitado y 3 pestañas (`Inicio · Mis envíos · Cuenta`).
+
+### Observaciones menores (no bloqueantes) y límites
+
+- **VER-004 (menor, no bloqueante):** En las capturas `fullPage: true` de formularios largos (`AC-002-fuera-de-zona-mobile.png` y `AC-003-nuevo-envio-mapa-mobile.png`), la barra de navegación `position: fixed` aparece a media altura de la imagen completa (artefacto estándar de Playwright `fullPage` sin impacto en el scroll real del dispositivo).
+- **Sin comprobar por diseño (diferido a `F-09` según `DEC-05`):** Llamadas reales a OpenRouteService (`ORS_MODE=live`) y descarga en red de tiles públicos de OpenStreetMap (interceptados de forma determinista offline en E2E).

@@ -57,6 +57,98 @@ isOneToOne: true
                   Relationships: [
                     
                   ]
+                },"cotizaciones": {
+                  Row: {
+                    "cargo_cancelacion_centavos": number,"cliente_id": string,"comision_centavos": number,"consumida_en": string | null,"creado_en": string,"destino_direccion": string,"destino_punto": unknown,"distancia_m": number,"duracion_seg": number,"en_franja_critica": boolean,"expira_en": string,"ganancia_motociclista_centavos": number,"id": string,"origen_direccion": string,"origen_punto": unknown,"precio_base_centavos": number,"precio_centavos": number,"recargo_centavos": number,"ruta_geojson": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cargo_cancelacion_centavos": number,"cliente_id": string,"comision_centavos": number,"consumida_en"?: string | null,"creado_en"?: string,"destino_direccion": string,"destino_punto": unknown,"distancia_m": number,"duracion_seg": number,"en_franja_critica"?: boolean,"expira_en"?: string,"ganancia_motociclista_centavos": number,"id"?: string,"origen_direccion": string,"origen_punto": unknown,"precio_base_centavos": number,"precio_centavos": number,"recargo_centavos": number,"ruta_geojson": NonNullable<Json>
+                  }
+                  Update: {
+                    "cargo_cancelacion_centavos"?: number,"cliente_id"?: string,"comision_centavos"?: number,"consumida_en"?: string | null,"creado_en"?: string,"destino_direccion"?: string,"destino_punto"?: unknown,"distancia_m"?: number,"duracion_seg"?: number,"en_franja_critica"?: boolean,"expira_en"?: string,"ganancia_motociclista_centavos"?: number,"id"?: string,"origen_direccion"?: string,"origen_punto"?: unknown,"precio_base_centavos"?: number,"precio_centavos"?: number,"recargo_centavos"?: number,"ruta_geojson"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cotizaciones_cliente_id_fkey"
+      columns: ["cliente_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"envio_eventos": {
+                  Row: {
+                    "actor_id": string | null,"actor_rol": Database["public"]['Enums']["rol_usuario"] | null,"creado_en": string,"envio_id": string,"estado_anterior": Database["public"]['Enums']["estado_envio"] | null,"estado_nuevo": Database["public"]['Enums']["estado_envio"],"id": string,"motivo": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_id"?: string | null,"actor_rol"?: Database["public"]['Enums']["rol_usuario"] | null,"creado_en"?: string,"envio_id": string,"estado_anterior"?: Database["public"]['Enums']["estado_envio"] | null,"estado_nuevo": Database["public"]['Enums']["estado_envio"],"id"?: string,"motivo"?: string | null
+                  }
+                  Update: {
+                    "actor_id"?: string | null,"actor_rol"?: Database["public"]['Enums']["rol_usuario"] | null,"creado_en"?: string,"envio_id"?: string,"estado_anterior"?: Database["public"]['Enums']["estado_envio"] | null,"estado_nuevo"?: Database["public"]['Enums']["estado_envio"],"id"?: string,"motivo"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "envio_eventos_actor_id_fkey"
+      columns: ["actor_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "envio_eventos_envio_id_fkey"
+      columns: ["envio_id"]
+isOneToOne: false
+      referencedRelation: "envios"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"envio_pines": {
+                  Row: {
+                    "actualizado_en": string,"creado_en": string,"envio_id": string,"intentos_fallidos": number,"pin_hash": string,"pin_visible": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"creado_en"?: string,"envio_id": string,"intentos_fallidos"?: number,"pin_hash": string,"pin_visible": string
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"creado_en"?: string,"envio_id"?: string,"intentos_fallidos"?: number,"pin_hash"?: string,"pin_visible"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "envio_pines_envio_id_fkey"
+      columns: ["envio_id"]
+isOneToOne: true
+      referencedRelation: "envios"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"envios": {
+                  Row: {
+                    "aceptado_en": string | null,"actualizado_en": string,"buscando_desde": string | null,"cargo_cancelacion_centavos": number,"cliente_id": string,"comision_centavos": number,"creado_en": string,"descripcion_paquete": string,"destinatario_nombre": string,"destinatario_telefono": string,"destino_direccion": string,"destino_punto": unknown,"distancia_m": number,"duracion_seg": number,"en_franja_critica": boolean,"estado": Database["public"]['Enums']["estado_envio"],"finalizado_en": string | null,"ganancia_motociclista_centavos": number,"id": string,"motociclista_id": string | null,"origen_direccion": string,"origen_punto": unknown,"precio_base_centavos": number,"precio_centavos": number,"recargo_centavos": number,"retirado_en": string | null,"ruta_geojson": NonNullable<Json>,"tipo_cliente": Database["public"]['Enums']["rol_usuario"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "aceptado_en"?: string | null,"actualizado_en"?: string,"buscando_desde"?: string | null,"cargo_cancelacion_centavos": number,"cliente_id": string,"comision_centavos": number,"creado_en"?: string,"descripcion_paquete": string,"destinatario_nombre": string,"destinatario_telefono": string,"destino_direccion": string,"destino_punto": unknown,"distancia_m": number,"duracion_seg": number,"en_franja_critica"?: boolean,"estado": Database["public"]['Enums']["estado_envio"],"finalizado_en"?: string | null,"ganancia_motociclista_centavos": number,"id"?: string,"motociclista_id"?: string | null,"origen_direccion": string,"origen_punto": unknown,"precio_base_centavos": number,"precio_centavos": number,"recargo_centavos": number,"retirado_en"?: string | null,"ruta_geojson": NonNullable<Json>,"tipo_cliente": Database["public"]['Enums']["rol_usuario"]
+                  }
+                  Update: {
+                    "aceptado_en"?: string | null,"actualizado_en"?: string,"buscando_desde"?: string | null,"cargo_cancelacion_centavos"?: number,"cliente_id"?: string,"comision_centavos"?: number,"creado_en"?: string,"descripcion_paquete"?: string,"destinatario_nombre"?: string,"destinatario_telefono"?: string,"destino_direccion"?: string,"destino_punto"?: unknown,"distancia_m"?: number,"duracion_seg"?: number,"en_franja_critica"?: boolean,"estado"?: Database["public"]['Enums']["estado_envio"],"finalizado_en"?: string | null,"ganancia_motociclista_centavos"?: number,"id"?: string,"motociclista_id"?: string | null,"origen_direccion"?: string,"origen_punto"?: unknown,"precio_base_centavos"?: number,"precio_centavos"?: number,"recargo_centavos"?: number,"retirado_en"?: string | null,"ruta_geojson"?: NonNullable<Json>,"tipo_cliente"?: Database["public"]['Enums']["rol_usuario"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "envios_cliente_id_fkey"
+      columns: ["cliente_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "envios_motociclista_id_fkey"
+      columns: ["motociclista_id"]
+isOneToOne: false
+      referencedRelation: "motociclistas"
+      referencedColumns: ["perfil_id"]
+    }
+                  ]
                 },"motociclistas": {
                   Row: {
                     "actualizado_en": string,"creado_en": string,"datos_privados_completos": boolean,"disponible": boolean,"perfil_id": string,"suspendido_admin": boolean,"suspendido_hasta": string | null
@@ -137,8 +229,38 @@ isOneToOne: true
             [_ in never]: never
           }
           Functions: {
-            "es_admin":
+            "_confirmar_envio_interno":
+{ Args: { "p_actor_id": string,"p_actor_rol": Database["public"]['Enums']["rol_usuario"],"p_envio_id": string,"p_estado_anterior"?: Database["public"]['Enums']["estado_envio"] }; Returns: string
+                           },
+"actualizar_origen_comercio":
+{ Args: { "p_direccion": string,"p_lat": number,"p_lng": number }; Returns: Json
+                           },
+"calcular_precio":
+{ Args: { "p_distancia_m": number,"p_momento"?: string }; Returns: Json
+                           },
+"cotizar_envio":
+{ Args: { "p_destino_direccion": string,"p_destino_lat": number,"p_destino_lng": number,"p_distancia_m": number,"p_duracion_seg": number,"p_origen_direccion": string,"p_origen_lat": number,"p_origen_lng": number,"p_ruta_geojson": Json }; Returns: Json
+                           },
+"crear_envio":
+{ Args: { "p_cotizacion_id": string,"p_descripcion_paquete": string,"p_destinatario_nombre": string,"p_destinatario_telefono": string }; Returns: Json
+                           },
+"es_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"esta_en_franja_critica":
+{ Args: { "p_franjas": Json,"p_momento"?: string }; Returns: boolean
+                           },
+"obtener_destinos_recientes_cliente":
+{ Args: { "p_limite"?: number }; Returns: Json
+                           },
+"obtener_envio_cliente":
+{ Args: { "p_envio_id": string }; Returns: Json
+                           },
+"obtener_origen_comercio":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"punto_en_zona_servicio":
+{ Args: { "p_lat": number,"p_lng": number }; Returns: Json
                            },
 "registrar_comercio":
 { Args: { "p_condicion_iva": string,"p_cuit": string,"p_direccion": string,"p_nombre": string,"p_nombre_comercio": string,"p_telefono": string }; Returns: Json
