@@ -1,31 +1,79 @@
-# Contexto del producto
-
-Plantilla sin producto configurado. Completar mediante discovery y acuerdos reales; todavía no hay MVP, stack ni comandos de producto definidos. El estado de trabajo se registra en el [catálogo](../specs/index.md).
+# Contexto del producto — motoMandado
 
 ## Antecedentes y problema
 
-Enlazar el PRD o documento recibido con su procedencia. Describir problema, actores y resultado buscado; distinguir necesidades de sugerencias o hipótesis. Si se copia el documento a docs/prd.md, enlazarlo aquí.
+- **Orden documental consultado ([docs/README.md](README.md)):**
+  1. [Idea forjada](01-idea-forjada/forged-idea.md)
+  2. [Brief](02-brief/brief.md) y [addendum](02-brief/addendum.md)
+  3. [PRD](03-prd/prd.md), [addendum](03-prd/addendum.md), [reconcile-inputs](03-prd/reconcile-inputs.md) y [review-rubric](03-prd/review-rubric.md)
+  4. [Arquitectura](04-arquitectura/ARCHITECTURE-SPINE.md) y revisiones en `docs/04-arquitectura/reviews/`
+  5. [UX: diseño](05-ux/DESIGN.md), [UX: experiencia](05-ux/EXPERIENCE.md) y [maquetas](05-ux/mockups/index.html)
+- **Regla de precedencia documental:** el PRD manda en qué hacer, la arquitectura en cómo construirlo, y `DESIGN.md` / `EXPERIENCE.md` mandan sobre las maquetas.
+- **Problema y actores (PRD §1–3):** En Puerto Iguazú, Misiones, no operan grandes plataformas de delivery (PedidosYa, Uber). Los **Comercios** resuelven envíos con cadete propio o cadeterías por WhatsApp, sin rastreo en tiempo real, con baja disponibilidad en noches/fines de semana y sin facturación ordenada. Los **Particulares** tienen el mismo problema para envíos puntuales A→B. Los **Motociclistas** independientes buscan ingresos flexibles con plus en **Franjas críticas**. El **Administrador** configura parámetros, monitorea incidencias y gestiona liquidaciones/cuentas corrientes.
+- **Hipótesis de negocio sin validar (PRD §8 — regla de validación):** Antes de construir más allá del prototipo funcional, se deben entrevistar 10 Comercios y 5 Motociclistas reales de Puerto Iguazú para validar:
+  1. **Volumen cedido:** ~10 Comercios cediendo ~5 Envíos/día c/u (`SM-4`).
+  2. **Oferta:** suficientes Motociclistas Disponibles, también en Franjas críticas (`SM-3`).
+  3. **Economía:** viabilidad de la Comisión (~15% referencial) con volumen y estacionalidad local.
+  4. **Marco legal:** requisitos de seguro, monotributo y responsabilidad de la plataforma antes de operar con Envíos reales (`SM-2b`).
 
 ## Alcance y exclusiones acordados
 
-Registrar MVP, necesidades incluidas, exclusiones/diferimientos y restricciones con referencia del acuerdo. No mantener aquí una fase, checkpoint, tarea pendiente o siguiente acción de implementación.
+Acordado por el usuario el 2026-11-28:
+- **MVP (prototipo PWA móvil-first, PRD §4–6):** cubrir `FR-1` a `FR-18` en español rioplatense con vistas Cliente (Comercio + Particular), Motociclista y Panel Administrador:
+  - Registro/acceso por email OTP (teléfono/SMS diferido según [DEC-03](decisions.md)).
+  - Cotización y creación de Envío A→B dentro de Puerto Iguazú (`ST_Covers`, ruta en calle, Precio congelado y Recargo/Plus por Franja crítica).
+  - Cuenta corriente mensual para Comercios y Mercado Pago Checkout Pro en modo sandbox para Particulares ([DEC-06](decisions.md)).
+  - Disponibilidad de Motociclista, Ofertas cercanas con ampliación de radio, aceptación atómica, seguimiento en vivo (app abierta ≤ 15 s), retiro, entrega con PIN de 4 dígitos y `No entregado`.
+  - Expiración a los 10 min, cancelaciones (Cliente y Motociclista con suspensión 3 en 7 días), Web Push/sonido, libro `movimientos`, historial/comprobante no fiscal/gasto mensual y configuración dinámica (`config`).
+- **Exclusiones del prototipo (PRD §5–6):** facturación fiscal electrónica (ARCA/AFIP) in-app, split automático de pagos (Mercado Pago marketplace OAuth), pagos reales en producción, KYC automático, compras por encargo, trámites, catálogos/menús, manejo de dinero del producto, cadetes con turno/sueldo, seguimiento GPS en segundo plano, apps nativas, calificaciones, pedidos por WhatsApp y operación fuera de Puerto Iguazú.
+- **Desarrollo local primero + feature de despliegue:** las pruebas iniciales corren **100% en local con Docker** (`npx supabase start` + Mailpit + Next.js); la vinculación de servicios en nube (Supabase Free remoto, SMTP Resend/Brevo, Vercel Hobby, credenciales reales de pruebas externas) queda agrupada en la feature `F-09` ([catálogo](../specs/index.md)).
 
 ## Modalidad de trabajo
 
-Sin definir. Acordar explícitamente individual o colaborativa con fecha y procedencia de la respuesta. En colaboración registrar la ubicación del catálogo compartido vigente y cómo se aceptan sus cambios. Ver [coordinación y reservas](../.harness/collaboration.md). Cambiar la modalidad conserva IDs, contratos e historia.
+- **Modalidad:** **Colaborativa** (acordada por el usuario el 2026-11-28).
+- **Catálogo compartido y coordinación:** la fuente única vigente es [specs/index.md](../specs/index.md) en este repositorio; reservas, relevos y aprobaciones se consultan y registran allí siguiendo [coordinación y reservas](../.harness/collaboration.md).
 
 ## Arquitectura, datos y restricciones
 
-Resumir stack y decisiones vigentes con enlaces a [decisions.md](decisions.md). Incluir persistencia, integraciones, riesgos de datos/seguridad y restricciones operativas relevantes. No seleccionar silenciosamente proveedores o decisiones importantes.
+- **Estilo:** Monolito modular en Next.js 16 (App Router + TypeScript) con núcleo de dominio en Postgres/Supabase (funciones SQL/RPC `security definer` + RLS + outbox transaccional `tareas_salientes` despachada vía `pg_cron` + `pg_net`).
+- **Stack acordado (prototipo):** Next.js 16 (`with-supabase`), Supabase (Postgres + PostGIS, Auth OTP, Realtime Postgres Changes, Storage privado para DNI, `pg_cron`, `pg_net`), Vercel Hobby (solo no comercial), Leaflet + tiles OpenStreetMap, OpenRouteService (`driving-car` y geocode/autocomplete), `mercadopago` 3.6.2 (Checkout Pro sandbox), `web-push` (VAPID) y SMTP transaccional (a definir al preparar despliegue en `F-09`; en local Mailpit vía Docker).
+- **Seguridad y datos sensibles:** tablas separadas `motociclistas_privado` (DNI, CVU/CBU) y `envio_pines` (PIN), bucket privado `dni-documentos` para fotos de DNI, primer Administrador asignado por `seed.sql` controlado (`DEC-11`), cero secretos en cliente, cero datos reales en pruebas/evidencia.
+- **Decisiones registradas:** ver [docs/decisions.md](decisions.md) (`DEC-01` a `DEC-11`).
 
 ## Iniciar el producto
 
-Todavía no hay un producto ejecutable. Al crearlo, reemplazar esta nota con prerrequisitos, instalación, variables necesarias sin secretos, comandos exactos desde la raíz y forma de acceder. Probar esos comandos. No dejar ejemplos inventados como si se hubieran ejecutado.
+- **Prerrequisitos:**
+  - Node.js 22+ y npm.
+  - Docker Desktop en ejecución (para PostgreSQL + PostGIS, `pg_cron`, `pg_net`, Auth, Storage y Mailpit local vía Supabase CLI).
+- **Variables de entorno locales (`.env.local`, no versionado):**
+  Copiar `.env.example` a `.env.local` y completar con los valores impresos por `npx supabase status` (sin credenciales reales ni secretos de producción):
+  - `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321`
+  - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable_key_local>`
+  - `SUPABASE_SERVICE_ROLE_KEY=<service_role_key_local>`
+  - `DISPATCH_SECRET=<secreto_local_compartido>`
+- **Comandos de arranque desde la raíz:**
+  1. `npm install`
+  2. `npx supabase start` (inicia los contenedores Docker locales; Mailpit queda en `http://127.0.0.1:54324`).
+  3. `npx supabase db reset` (aplica migraciones `supabase/migrations/0001..0003` y `supabase/seed.sql` con datos 100% sintéticos).
+  4. `npm run build && npm run start` (o `npm run dev` en desarrollo; la app queda en `http://127.0.0.1:3000`).
 
 ## Ejecutar comprobaciones
 
-Todavía no hay pruebas de producto. Al implementarlo, documentar prerrequisitos y comandos reales para comportamiento, errores y otras verificaciones relevantes. Las pruebas deben estar en el repositorio o indicar cómo obtenerlas; evitar rutas personales absolutas. Enlazar evidencia por feature desde el catálogo. Explicar cómo preparar datos de prueba sin afectar datos reales.
+Todos los comandos se ejecutan desde la raíz del repositorio con Docker Desktop y `npx supabase start` activos (datos 100% sintéticos `00000000` / `*.motomandado.test`, sin datos reales):
+
+- **Verificación de tipos, linter y compilación:**
+  - `npm run typecheck`
+  - `npm run lint`
+  - `npm run build`
+- **Humo de infraestructura Día 0 (`postgis`, `ST_Covers`, `pg_cron` → `pg_net` → `/api/health/dispatch`):**
+  - `npx tsx tests/smoke-day0.ts`
+- **Suite de aislamiento RLS, Storage privado y anti-escalada de rol:**
+  - `npm run test:rls`
+- **Suite E2E en navegador real (Playwright + Chromium + Mailpit local):**
+  - Primera vez para instalar navegador: `npx playwright install chromium`
+  - Ejecución (con DB limpia vía `npx supabase db reset` y compilación previa `npm run build`): `npm run test:e2e`
 
 ## Operación y límites
 
-Documentar limitaciones, persistencia/respaldo, migración y despliegue cuando apliquen. Diferenciar un entorno local de prueba de una entrega para producción. Las autorizaciones de publicación se registran con su procedencia en el catálogo, no se infieren de una prueba exitosa.
+- **Límites del entorno gratuito:** Vercel Hobby no admite uso comercial; Supabase Free se pausa tras 7 días sin uso (deteniendo `pg_cron`), no incluye PITR y tiene tope gratuito de Realtime; los tiles públicos de OpenStreetMap no admiten uso comercial/intensivo; `pg_net` está marcado en beta.
+- **Paso a piloto real (`SM-2b`):** requiere completar `F-09`, validar los 4 supuestos de PRD §8, resolver cobro real/split y facturación, realizar consulta legal (seguro/monotributo) y migrar a hosting/planes comerciales.

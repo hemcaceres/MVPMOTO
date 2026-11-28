@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+:root {
+  /* DESIGN.md — Modo claro */
+  --surface-base: #FFFFFF;
+  --surface-raised: #F4F6F2;
+  --ink-primary: #121A14;
+  --ink-secondary: #5B665D;
+  --ink-disabled: #A8B0A9;
+  --border-hairline: #E2E6E0;
+  --action-primary: #121A14;
+  --on-action-primary: #FFFFFF;
+  --brand-tierra: #B3401F;
+  --brand-selva: #1E5631;
+  --brand-ocre: #E8A317;
+  --status-success: #1E5631;
+  --status-warning: #E8A317;
+  --on-status-warning: #121A14;
+  --status-error: #A1122B;
+  --map-route: #B3401F;
+
+  /* Tokens -dark explícitos para referencia directa */
+  --surface-base-dark: #0E1410;
+  --surface-raised-dark: #18211B;
+  --ink-primary-dark: #EEF2EC;
+  --ink-secondary-dark: #A3AFA5;
+  --ink-disabled-dark: #56615A;
+  --border-hairline-dark: #2A352D;
+  --action-primary-dark: #EEF2EC;
+  --on-action-primary-dark: #0E1410;
+  --brand-tierra-dark: #E0734F;
+  --brand-selva-dark: #5FAF7A;
+  --status-error-dark: #F2788A;
+
+  /* Mapeo shadcn/ui */
+  --background: var(--surface-base);
+  --foreground: var(--ink-primary);
+  --card: var(--surface-base);
+  --card-foreground: var(--ink-primary);
+  --popover: var(--surface-base);
+  --popover-foreground: var(--ink-primary);
+  --primary: var(--action-primary);
+  --primary-foreground: var(--on-action-primary);
+  --secondary: var(--surface-raised);
+  --secondary-foreground: var(--ink-primary);
+  --muted: var(--surface-raised);
+  --muted-foreground: var(--ink-secondary);
+  --accent: var(--surface-raised);
+  --accent-foreground: var(--ink-primary);
+  --destructive: var(--status-error);
+  --destructive-foreground: #FFFFFF;
+  --border: var(--border-hairline);
+  --input: var(--border-hairline);
+  --ring: var(--ink-primary);
+  --radius: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-base: var(--surface-base-dark);
+    --surface-raised: var(--surface-raised-dark);
+    --ink-primary: var(--ink-primary-dark);
+    --ink-secondary: var(--ink-secondary-dark);
+    --ink-disabled: var(--ink-disabled-dark);
+    --border-hairline: var(--border-hairline-dark);
+    --action-primary: var(--action-primary-dark);
+    --on-action-primary: var(--on-action-primary-dark);
+    --brand-tierra: var(--brand-tierra-dark);
+    --brand-selva: var(--brand-selva-dark);
+    --status-success: var(--brand-selva-dark);
+    --status-error: var(--status-error-dark);
+    --map-route: var(--brand-tierra-dark);
+    --destructive-foreground: #0E1410;
+  }
+}
+
+@theme inline {
+  --font-sans: Roboto, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface-base: var(--surface-base);
+  --color-surface-raised: var(--surface-raised);
+  --color-ink-primary: var(--ink-primary);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-disabled: var(--ink-disabled);
+  --color-border-hairline: var(--border-hairline);
+  --color-action-primary: var(--action-primary);
+  --color-on-action-primary: var(--on-action-primary);
+  --color-brand-tierra: var(--brand-tierra);
+  --color-brand-selva: var(--brand-selva);
+  --color-brand-ocre: var(--brand-ocre);
+  --color-status-success: var(--status-success);
+  --color-status-warning: var(--status-warning);
+  --color-on-status-warning: var(--on-status-warning);
+  --color-status-error: var(--status-error);
+  --color-map-route: var(--map-route);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+}
+
+body {
+  background-color: var(--surface-base);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
