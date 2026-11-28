@@ -111,3 +111,48 @@ Historia de actividades, cambios, errores, ejecuciones y revisiones de `F-03` (D
 ### Dictamen
 
 - **Dictamen:** **`APROBADA`** — `AC-001`..`AC-007` satisfechos y verificados en ejecución local real e inspección visual completa. `F-03` queda habilitada para que `coordinator` cierre su estado a `Verificada` en `specs/index.md` y marque `T-007` como completada en `specs/F-03/tasks.md`.
+
+---
+
+## Error `ERR-001` y remediación (`T-008` / `P-07`) — 3 hallazgos de revisión en PR #4
+
+- **Fecha:** 2026-11-28
+- **Rol SDD:** Developer (Backend / Seguridad / CI) — `dev-be-f03-fix`
+- **Origen:** Revisión de PR #4 (`F-03`).
+- **Síntoma / Hallazgos:**
+  1. **CI incompleto:** `.github/workflows/pr-checks.yml` ejecutaba `tests/f02-rpc.test.ts`, pero omitía `tests/f03-rpc.test.ts`.
+  2. **`proteger_motociclista()` con `SECURITY DEFINER`:** Al ejecutarse como `postgres`, `current_user = 'authenticated'` nunca se cumplía desde PostgREST en el trigger `trg_proteger_motociclista`.
+  3. **Permisos `EXECUTE` por defecto (`PUBLIC` / `anon` / `authenticated`):** Funciones internas y triggers (`_confirmar_envio_interno`, `generar_ofertas`, `motociclista_elegible`, `radio_busqueda_vigente_m`, `proteger_motociclista`, `proteger_rol_perfil`, `actualizar_timestamp_envios`, `actualizar_timestamp_ofertas`) y RPCs de usuario/helpers RLS heredaban `EXECUTE` por defecto de `PUBLIC`.
+- **Cambio correctivo:**
+  1. [`.github/workflows/pr-checks.yml`](../../.github/workflows/pr-checks.yml): agregado paso `Suite RPC F-03` (`npx tsx tests/f03-rpc.test.ts`) inmediatamente después de `Suite RPC F-02`.
+  2. [`supabase/migrations/0008_hardening_rpc_grants_y_triggers.sql`](../../supabase/migrations/0008_hardening_rpc_grants_y_triggers.sql):
+     - Reemplazado `public.proteger_motociclista()` con `security invoker` (`prosecdef = false`) manteniendo `set search_path = public` y la guarda `if current_user = 'authenticated' and not public.es_admin() then ...`.
+     - Revocado `EXECUTE` de `public, anon, authenticated` sobre las 8 funciones internas y triggers en `public`.
+     - Revocado `EXECUTE` de `public, anon` y otorgado `EXECUTE` a `authenticated` sobre las 20 RPCs de usuario y helpers RLS en `public`.
+  3. [`tests/f03-rpc.test.ts`](../../tests/f03-rpc.test.ts): llamadas directas a `motociclista_elegible` y `radio_busqueda_vigente_m` actualizadas a `adminService` (`service_role`).
+  4. [`tests/rls.test.ts`](../../tests/rls.test.ts): agregada sección 8 verificando rechazo de permisos (`42501` / `permission denied`, o `PGRST202` en triggers no expuestos) para `anon` y `authenticated` en funciones internas/triggers y para `anon` en RPCs de usuario/helpers RLS.
+- **Comprobación posterior:**
+  - Auditoría `pg_proc` + `has_function_privilege` tras `npx supabase db reset`: 28 funciones en `public` (excluyendo extensiones) con `anon_exec = f` en todas, `auth_exec = f` en las 8 internas/triggers, `prosecdef = f` en `proteger_motociclista`, y `auth_exec = t` en las 20 de sesión autenticada/RLS.
+  - Ejecución completa tras la última edición: `npx supabase db reset`, `npm run typecheck`, `npm run lint`, `npm run build`, `npx tsx tests/smoke-day0.ts`, `npx tsx tests/f02-rpc.test.ts`, `npx tsx tests/f03-rpc.test.ts`, `npm run test:rls` y `npm run test:e2e` (`7 passed`) con exit code `0`, `specs/F-01/artifacts` y `specs/F-02/artifacts` restaurados y puerto `3000` libre.
+
+---
+
+## Re-verificación independiente de remediación `ERR-001` (`T-009` / `P-06`)
+
+- **Fecha:** 2026-11-28
+- **Rol SDD:** `Verifier` (revisión independiente `P-06`)
+- **Agente responsable:** `verifier-f03-fix` (distinto de `dev-be-f03-fix`; no implementó ningún cambio de `T-008`)
+- **Alcance revisado:** Diff de `T-008` en `.github/workflows/pr-checks.yml`, `supabase/migrations/0008_hardening_rpc_grants_y_triggers.sql`, `tests/rls.test.ts` (sección 8), `tests/f03-rpc.test.ts`, y documentación de `ERR-001` en `specs/F-02/evidence.md` y `specs/F-03/evidence.md` (conservando historia previa).
+- **Contraste de remediación (lectura directa):**
+  1. `.github/workflows/pr-checks.yml` ejecuta `npx tsx tests/f03-rpc.test.ts` en el paso `Suite RPC F-03`.
+  2. `supabase/migrations/0008_hardening_rpc_grants_y_triggers.sql` cambia `public.proteger_motociclista()` a `SECURITY INVOKER` (`prosecdef = false`), revoca `EXECUTE` a `public, anon, authenticated` en las 8 funciones internas/triggers y revoca `EXECUTE` a `public, anon` (otorgando `authenticated`) en las 20 RPCs de usuario y helpers RLS.
+  3. `tests/rls.test.ts` y `tests/f03-rpc.test.ts` ejercen `42501` / `permission denied` (y `PGRST202` para triggers no expuestos) en funciones internas para `anon` y `authenticated`, `anon` en RPCs de usuario/helpers RLS, y llamadas internas vía `adminService` (`service_role`).
+- **Comprobaciones ejecutadas personalmente en entorno local Docker:**
+  1. `npx supabase db reset` → **exit code `0`** (`0001..0008` + `supabase/seed.sql`).
+  2. Auditoría SQL en Postgres local (`pg_proc` + `has_function_privilege`, excluyendo extensiones vía `pg_depend`): **28 funciones propias en `public`** — `anon_exec = f` y `public_exec = f` en las 28; `auth_exec = f` en las 8 internas/triggers (`_confirmar_envio_interno`, `actualizar_timestamp_envios`, `actualizar_timestamp_ofertas`, `generar_ofertas`, `motociclista_elegible`, `proteger_motociclista`, `proteger_rol_perfil`, `radio_busqueda_vigente_m`); `auth_exec = t` en las 20 RPCs/helpers RLS; `proteger_motociclista.prosecdef = f`.
+  3. `npm run typecheck && npm run lint && npm run build` → **exit code `0`** (`Next.js 16.4.6 (Turbopack)` limpio).
+  4. `npx tsx tests/smoke-day0.ts && npx tsx tests/f02-rpc.test.ts && npx tsx tests/f03-rpc.test.ts && npm run test:rls` → **exit code `0`**.
+  5. `npm run test:e2e` → **exit code `0`** (`7 passed (36.7s)` en Chromium headless), `specs/F-01/artifacts` y `specs/F-02/artifacts` restaurados limpios (`git checkout --`) y puerto `3000` libre (`PORT 3000 FREE`).
+- **Hallazgos bloqueantes:** Ninguno.
+- **Límites:** Entorno 100% local Docker con datos sintéticos; esta revisión técnica no concede autorización de commit, push, PR ni despliegue.
+- **Dictamen:** **`APROBADA`** — cierre de `ERR-001` (`T-008`/`T-009`) verificado favorablemente; `F-03` y `F-02` quedan habilitadas para recuperar estado `Verificada` en `specs/index.md` y cerrar `T-009` en `specs/F-03/tasks.md` por `coordinator`.

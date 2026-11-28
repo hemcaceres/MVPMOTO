@@ -148,9 +148,10 @@ async function run() {
       .update({ datos_privados_completos: false })
       .eq('perfil_id', motoIncompleta.uid);
 
-    const { data: elegIncomp } = await motoIncompleta.client.rpc('motociclista_elegible', {
+    const { data: elegIncomp, error: elegIncompErr } = await adminService.rpc('motociclista_elegible', {
       p_motociclista_id: motoIncompleta.uid,
     });
+    assert.ifError(elegIncompErr);
     assert.equal(elegIncomp, false);
 
     const { data: dispIncomp } = await motoIncompleta.client.rpc('actualizar_disponibilidad_y_ubicacion', {
@@ -212,9 +213,10 @@ async function run() {
       .update({ actualizado_en: vencida })
       .eq('motociclista_id', motoIncompleta.uid);
 
-    const { data: elegVenc } = await motoIncompleta.client.rpc('motociclista_elegible', {
+    const { data: elegVenc, error: elegVencErr } = await adminService.rpc('motociclista_elegible', {
       p_motociclista_id: motoIncompleta.uid,
     });
+    assert.ifError(elegVencErr);
     assert.equal(elegVenc, false);
 
     const { data: ofVenc } = await motoIncompleta.client.rpc('obtener_ofertas_cercanas');
@@ -226,22 +228,25 @@ async function run() {
 
     console.log('2. Verificando radio dinámico (0 / 3 / 10 min) y exclusión DEC-09 #4...');
     const baseTime = new Date('2026-11-28T15:00:00Z');
-    const { data: r0 } = await moto1.rpc('radio_busqueda_vigente_m', {
+    const { data: r0, error: r0Err } = await adminService.rpc('radio_busqueda_vigente_m', {
       p_buscando_desde: baseTime.toISOString(),
       p_momento: baseTime.toISOString(),
     });
+    assert.ifError(r0Err);
     assert.equal(r0, 2000);
 
-    const { data: r3 } = await moto1.rpc('radio_busqueda_vigente_m', {
+    const { data: r3, error: r3Err } = await adminService.rpc('radio_busqueda_vigente_m', {
       p_buscando_desde: baseTime.toISOString(),
       p_momento: new Date(baseTime.getTime() + 185_000).toISOString(),
     });
+    assert.ifError(r3Err);
     assert.equal(r3, 3000);
 
-    const { data: r6 } = await moto1.rpc('radio_busqueda_vigente_m', {
+    const { data: r6, error: r6Err } = await adminService.rpc('radio_busqueda_vigente_m', {
       p_buscando_desde: baseTime.toISOString(),
       p_momento: new Date(baseTime.getTime() + 365_000).toISOString(),
     });
+    assert.ifError(r6Err);
     assert.equal(r6, 4000);
 
     // Conectar moto1 cerca (~1 km) y moto2 a ~2.6 km

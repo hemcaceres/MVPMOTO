@@ -512,6 +512,96 @@ async function run() {
     await adminService.from('cotizaciones').delete().eq('id', cotId);
   }
 
+  console.log('8. Verificando hardening de EXECUTE en funciones internas/triggers y RPCs para anon/authenticated...');
+  const assertPermissionDenied = (
+    err: { code?: string; message?: string } | null,
+    context: string,
+    allowNotExposedTrigger = false
+  ) => {
+    assert.ok(err, `${context}: debe fallar por falta de permisos`);
+    const isPermDenied = err.code === '42501' || /permission denied/i.test(err.message ?? '');
+    const isNotExposed = allowNotExposedTrigger && err.code === 'PGRST202';
+    assert.ok(
+      isPermDenied || isNotExposed,
+      `${context}: se esperaba 42501 / permission denied${allowNotExposedTrigger ? ' (o PGRST202 para trigger)' : ''}, recibido ${err.code}: ${err.message}`
+    );
+  };
+
+  for (const [label, client] of [
+    ['anon', anon],
+    ['moto1', moto1],
+    ['comercio', comercio],
+  ] as const) {
+    const { error: errConf } = await client.rpc('_confirmar_envio_interno', {
+      p_envio_id: SEED_IDS.comercio,
+      p_actor_id: SEED_IDS.comercio,
+      p_actor_rol: 'comercio',
+      p_estado_anterior: null,
+    });
+    assertPermissionDenied(errConf, `${label}._confirmar_envio_interno`);
+
+    const { error: errGen } = await client.rpc('generar_ofertas', {
+      p_envio_id: SEED_IDS.comercio,
+    });
+    assertPermissionDenied(errGen, `${label}.generar_ofertas`);
+
+    const { error: errEleg } = await client.rpc('motociclista_elegible', {
+      p_motociclista_id: SEED_IDS.moto1,
+    });
+    assertPermissionDenied(errEleg, `${label}.motociclista_elegible`);
+
+    const { error: errRadio } = await client.rpc('radio_busqueda_vigente_m', {
+      p_buscando_desde: new Date().toISOString(),
+      p_momento: new Date().toISOString(),
+    });
+    assertPermissionDenied(errRadio, `${label}.radio_busqueda_vigente_m`);
+
+    const { error: errProtMoto } = await client.rpc('proteger_motociclista');
+    assertPermissionDenied(errProtMoto, `${label}.proteger_motociclista`, true);
+
+    const { error: errProtRol } = await client.rpc('proteger_rol_perfil');
+    assertPermissionDenied(errProtRol, `${label}.proteger_rol_perfil`, true);
+  }
+
+  // anon no debe poder invocar RPCs de usuario ni helpers RLS
+  const { error: anonRegErr } = await anon.rpc('registrar_particular', {
+    p_nombre: 'Anon',
+    p_telefono: '123',
+  });
+  assertPermissionDenied(anonRegErr, 'anon.registrar_particular');
+
+  const { error: anonCotErr } = await anon.rpc('cotizar_envio', {
+    p_origen_direccion: 'X',
+    p_origen_lat: -25.5991,
+    p_origen_lng: -54.5735,
+    p_destino_direccion: 'Y',
+    p_destino_lat: -25.5935,
+    p_destino_lng: -54.5855,
+    p_distancia_m: 1000,
+    p_duracion_seg: 120,
+    p_ruta_geojson: { type: 'LineString', coordinates: [] },
+  });
+  assertPermissionDenied(anonCotErr, 'anon.cotizar_envio');
+
+  const { error: anonCrearErr } = await anon.rpc('crear_envio', {
+    p_cotizacion_id: SEED_IDS.comercio,
+    p_descripcion_paquete: 'X',
+    p_destinatario_nombre: 'Y',
+    p_destinatario_telefono: '123',
+  });
+  assertPermissionDenied(anonCrearErr, 'anon.crear_envio');
+
+  const { error: anonAcpErr } = await anon.rpc('aceptar_envio', {
+    p_envio_id: SEED_IDS.comercio,
+  });
+  assertPermissionDenied(anonAcpErr, 'anon.aceptar_envio');
+
+  const { error: anonOfErr } = await anon.rpc('obtener_ofertas_cercanas');
+  assertPermissionDenied(anonOfErr, 'anon.obtener_ofertas_cercanas');
+
+  const { error: anonAdmErr } = await anon.rpc('es_admin');
+  assertPermissionDenied(anonAdmErr, 'anon.es_admin');
+
   console.log('OK: Todas las aserciones RLS, Storage y anti-escalada pasaron.');
 }
 
