@@ -1,7 +1,81 @@
-# Decisiones del producto
+# Decisiones del producto — motoMandado
 
-Todavía no hay decisiones de producto registradas. Anotar sólo decisiones que afecten alcance, reglas, arquitectura, proveedores, seguridad o datos. Las decisiones menores de implementación se explican en spec/evidencia cuando sea útil.
+Registro de decisiones importantes de alcance, arquitectura, proveedores, seguridad y datos.
 
-Por decisión: ID estable, fecha, contexto/pregunta, alternativas relevantes, resolución o pendiente, fundamento, quién decide y referencia del acuerdo cuando requiera autoridad humana. Identificar límites de una delegación expresa. No convertir una propuesta del PRD en decisión aprobada.
+---
 
-Las dependencias abiertas se referencian desde la spec y el catálogo. No duplicar aquí la aprobación o fase de cada feature. Al resolver una decisión, actualizar su entrada y conservar antecedentes fechados si aportan contexto.
+## DEC-01 — Modalidad de trabajo del harness
+- **Fecha:** 2026-11-28
+- **Estado:** Aprobada
+- **Quién decide:** Usuario (respuesta en conversación 2026-11-28)
+- **Resolución:** Modalidad **Colaborativa**, usando `specs/index.md` del repositorio como catálogo compartido vigente bajo [coordinación y reservas](../.harness/collaboration.md).
+
+## DEC-02 — Stack base, arquitectura núcleo y pruebas locales con Docker
+- **Fecha:** 2026-11-28
+- **Estado:** Aprobada (con alcance local-first + `F-09`)
+- **Quién decide:** Usuario (respuesta en conversación 2026-11-28)
+- **Contexto:** `ARCHITECTURE-SPINE.md` propone monolito modular Next.js 16 (`with-supabase`), núcleo de dominio en Postgres/Supabase (RPC + RLS + PostGIS + `pg_cron` + `pg_net` + outbox `tareas_salientes`) sobre Supabase Free y Vercel Hobby (no comercial).
+- **Resolución:** Se aprueba todo el stack propuesto. Las pruebas del desarrollo inicial deben poder ejecutarse **en local con Docker** (`npx supabase start` + Mailpit + Next.js), y se agrega una feature específica de preparación de despliegue (`F-09`) para validar e integrar los servicios en nube (Supabase Free remoto, Vercel Hobby, credenciales externas). Se adopta además disparo inmediato best-effort de la outbox manteniendo `pg_cron` como respaldo.
+
+## DEC-03 — Autenticación en prototipo: solo OTP por email
+- **Fecha:** 2026-11-28
+- **Estado:** Aprobada
+- **Quién decide:** Usuario (respuesta en conversación 2026-11-28)
+- **Resolución:** En el prototipo el registro/acceso usa **solo OTP por email** (Mailpit en local con Docker; SMTP transaccional en nube en `F-09`), difiriendo el registro por teléfono/SMS de `FR-1` para evitar costos de proveedor SMS.
+
+## DEC-04 — Proveedor SMTP transaccional para despliegue
+- **Fecha:** 2026-11-28
+- **Estado:** Diferida a `F-09` (local cubierto con Mailpit/Docker)
+- **Quién decide:** Usuario
+- **Contexto:** El desarrollo y pruebas locales usan Mailpit incluido en Supabase CLI (Docker). La elección entre Resend Free (requiere dominio propio) y Brevo Free (sin dominio propio) se resuelve al ejecutar la feature de preparación de despliegue (`F-09`).
+
+## DEC-05 — Geodatos, mapas y ruteo (OpenRouteService + Leaflet/OSM)
+- **Fecha:** 2026-11-28
+- **Estado:** Aprobada
+- **Quién decide:** Usuario (respuesta en conversación 2026-11-28)
+- **Resolución:** Se aprueba Leaflet + tiles OpenStreetMap (con atribución) + OpenRouteService detrás de `integrations/ors` y ajuste manual de pin en mapa. En tests locales automatizados se usará stub/adaptador determinista sin requerir red externa, y en `F-09` se validará la cuota/API real de ORS sobre direcciones de Puerto Iguazú.
+
+## DEC-06 — Cobro con Mercado Pago Checkout Pro sandbox (Particulares) y Cuenta corriente (Comercios)
+- **Fecha:** 2026-11-28
+- **Estado:** Aprobada
+- **Quién decide:** Usuario (respuesta en conversación 2026-11-28)
+- **Resolución:** Se aprueba incluir Mercado Pago Checkout Pro en modo sandbox (`mercadopago` SDK + webhook HMAC + reembolsos vía outbox) para Particulares (`FR-5`) y Cuenta corriente mensual para Comercios (`FR-16`), manteniendo diferido el split automático OAuth y la facturación ARCA/AFIP. En pruebas locales se verifica con generador local de webhook HMAC; la validación con sandbox público y túnel/deploy queda en `F-05`/`F-09`.
+
+## DEC-07 — Política de datos sensibles (DNI, CVU/CBU, teléfonos, PIN)
+- **Fecha:** 2026-11-28
+- **Estado:** Aprobada
+- **Quién decide:** Usuario (respuesta en conversación 2026-11-28)
+- **Resolución:** Aislamiento estricto desde `F-01`: tablas separadas `motociclistas_privado` y `envio_pines`, bucket privado `dni-documentos` (subida en prefijo `<uid>/`, lectura solo Admin vía signed URL corta), teléfonos visibles únicamente entre Cliente y Motociclista asignado mientras el Envío está `aceptado`/`retirado`, aviso de consentimiento en registro y prohibición absoluta de datos reales en seeds, tests o evidencia.
+
+## DEC-08 — Valores iniciales de `config`
+- **Fecha:** 2026-11-28
+- **Estado:** Aprobada
+- **Quién decide:** Usuario (respuesta en conversación 2026-11-28)
+- **Resolución:** Cargar en la migración inicial de `F-01` valores provisorios de prueba editables por el Administrador en `config` (tarifa/km, precio mínimo, comisión 15%, franjas críticas semanales iniciales, recargo fijo, cargo de cancelación `<= precio_minimo`, radio inicial 2000 m + paso 1000 m / 3 min, expiración `buscando` 10 min, `pendiente_pago` 30 min, suspensión 3 cancelaciones en 7 días por 24 h, máx. 5 intentos PIN y polígono inicial de Puerto Iguazú).
+
+## DEC-09 — Reglas de borde PRD vs `ARCHITECTURE-SPINE.md`
+- **Fecha:** 2026-11-28
+- **Estado:** Aprobada
+- **Quién decide:** Usuario (respuesta en conversación 2026-11-28)
+- **Resolución:**
+  1. `pendiente_pago`: el Envío de Particular nace en `pendiente_pago` (oculto en historial) y pasa a `buscando` solo con webhook verificado (`AD-3`/`AD-5`).
+  2. Imputación de `cargo_cuenta_corriente`: al llegar a estado final (`AD-4`), evitando contra-asientos en cancelaciones tempranas.
+  3. `forzar_estado_admin`: permite forzar hacia estados finales y también destrabar `aceptado → buscando`, exigiendo `motivo` obligatorio y flags explícitos de liquidación/reembolso.
+  4. Cancelación de Motociclista (`FR-12`): reinicia la ventana de 10 min de `buscando_desde` (`AD-7`) y no re-ofrece el mismo Envío al Motociclista que lo canceló (`AD-11`).
+
+## DEC-10 — Editor de Zona de servicio (FR-15) y comprobante no fiscal (FR-14)
+- **Fecha:** 2026-11-28
+- **Estado:** Propuesta técnica vigente (detalle en F-07/F-08)
+- **Quién decide:** Técnico (comprobante) / Usuario al especificar F-08 (editor mapa)
+- **Resolución:** Comprobante no fiscal como vista HTML imprimible/exportable vía navegador (`window.print()`). Zona de servicio con polígono GeoJSON pre-cargado en `config` y editor en panel Admin a detallar en `F-08`.
+
+## DEC-11 — Invariantes técnicos de integridad y bootstrap del primer Administrador
+- **Fecha:** 2026-11-28
+- **Estado:** Aprobada (primer Admin por seed) / Adoptada como lineamiento técnico
+- **Quién decide:** Usuario (bootstrap Admin, 2026-11-28) / Técnico (invariantes DB)
+- **Resolución:**
+  - **Primer Administrador:** se crea mediante `supabase/seed.sql` (y sin permitir auto-registro ni escalación a `admin` desde la UI o RLS).
+  - **Cotización sin estado:** tabla `cotizaciones` con TTL (10 min) o token HMAC firmado en servidor para no repetir llamadas ORS ni confiar en `distancia_m` del cliente en `crear_envio`.
+  - **Concurrencia de Motociclista:** índice único parcial `envios(motociclista_id) WHERE estado IN ('aceptado','retirado')` y verificación de frescura en `ubicaciones.actualizado_en`.
+  - **Integridad de `movimientos`:** índice único parcial `UNIQUE NULLS NOT DISTINCT (envio_id, tipo, perfil_id) WHERE tipo <> 'ajuste'`, redondeo `ROUND()` en `comision`, `cargo_cancelacion` congelado en fila del Envío y `CHECK (cargo_cancelacion <= precio_minimo)`.
+  - **Suspensión `FR-12`:** contar únicamente cancelaciones con `actor_rol = 'motociclista'` posteriores al fin de la última suspensión.
