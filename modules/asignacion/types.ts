@@ -65,5 +65,12 @@ export type EnvioActivoMotociclista = {
   aceptadoEn: string | null;
   retiradoEn: string | null;
   clienteNombre: string;
+  comercioNombre: string | null;
+  clienteTelefono: string | null;
   destinatarioNombre: string;
+  destinatarioTelefono: string | null;
+  pinIntentosFallidos: number;
+  pinMaxIntentos: number;
+  pinIntentosRestantes: number;
+  pinBloqueado: boolean;
 };

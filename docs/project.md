@@ -73,6 +73,8 @@ Todos los comandos se ejecutan desde la raíz del repositorio con Docker Desktop
   - `npx tsx tests/f02-rpc.test.ts`
 - **Suite de RPCs de disponibilidad, radio dinámico, ofertas y aceptación atómica (`F-03`):**
   - `npx tsx tests/f03-rpc.test.ts`
+- **Suite de RPCs de seguimiento en vivo, retiro, entrega con PIN y `No entregado` (`F-04`):**
+  - `npx tsx tests/f04-rpc.test.ts`
 - **Suite de aislamiento RLS, Storage privado y anti-escalada de rol:**
   - `npm run test:rls`
 - **Suite E2E en navegador real (Playwright + Chromium + Mailpit local):**

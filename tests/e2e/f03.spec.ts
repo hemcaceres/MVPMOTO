@@ -617,11 +617,11 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
       await expect(
         winnerPage.getByText('Dejá la app abierta mientras repartís.')
       ).toBeVisible();
-      await expect(winnerPage.getByRole('link', { name: 'Cuenta / Salir' })).toBeVisible();
+      await expect(winnerPage.getByRole('link', { name: 'Cuenta / Salir' })).toHaveCount(0);
       await expect(
         winnerPage.getByRole('navigation', { name: 'Navegación principal' })
       ).toBeHidden();
-      await expect(winnerPage.getByRole('button', { name: /Retiré el paquete/i })).toHaveCount(0);
+      await expect(winnerPage.getByRole('button', { name: /Retiré el paquete/i })).toBeVisible();
 
       await winnerPage.setViewportSize({ width: 1280, height: 800 });
       await winnerPage.reload();
@@ -630,7 +630,7 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
       ).toBeVisible();
       await expect(
         winnerPage
-          .getByRole('region', { name: 'Mapa del envío aceptado' })
+          .getByRole('region', { name: 'Mapa del envío activo' })
           .locator('.leaflet-control-attribution')
       ).toBeVisible();
       const shellWidth = await winnerPage.evaluate(() => {

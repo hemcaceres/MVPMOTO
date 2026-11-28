@@ -602,6 +602,127 @@ async function run() {
   const { error: anonAdmErr } = await anon.rpc('es_admin');
   assertPermissionDenied(anonAdmErr, 'anon.es_admin');
 
+  console.log('9. Verificando privacidad DEC-07 y RLS de F-04 (ubicaciones, envios tras cierre y nuevas RPCs)...');
+  const { data: cotF04, error: cotF04Err } = await comercio.rpc('cotizar_envio', {
+    p_origen_direccion: 'Av. Victoria Aguirre 100, Puerto Iguazú',
+    p_origen_lat: -25.5991,
+    p_origen_lng: -54.5735,
+    p_destino_direccion: 'Av. Tres Fronteras 550, Puerto Iguazú',
+    p_destino_lat: -25.5935,
+    p_destino_lng: -54.5855,
+    p_distancia_m: 1800,
+    p_duracion_seg: 220,
+    p_ruta_geojson: {
+      type: 'LineString',
+      coordinates: [
+        [-54.5735, -25.5991],
+        [-54.5855, -25.5935],
+      ],
+    },
+  });
+  assert.ifError(cotF04Err);
+  assert.equal(cotF04.ok, true);
+  const cotF04Id = cotF04.data.cotizacion_id as string;
+
+  const { data: envF04, error: envF04Err } = await comercio.rpc('crear_envio', {
+    p_cotizacion_id: cotF04Id,
+    p_descripcion_paquete: 'Paquete RLS F04',
+    p_destinatario_nombre: 'Destinatario F04',
+    p_destinatario_telefono: '+5493757000099',
+  });
+  assert.ifError(envF04Err);
+  assert.equal(envF04.ok, true);
+  const envF04Id = envF04.data.envio_id as string;
+  const pinF04 = envF04.data.pin_visible as string;
+
+  try {
+    // En buscando, comercio no ve ubicaciones de moto1 ni teléfono
+    const { data: ubiBuscando } = await comercio
+      .from('ubicaciones')
+      .select('motociclista_id')
+      .eq('motociclista_id', SEED_IDS.moto1);
+    assert.equal(ubiBuscando?.length ?? 0, 0, 'Cliente no debe ver ubicación antes de aceptar');
+
+    await moto1.rpc('actualizar_disponibilidad_y_ubicacion', {
+      p_disponible: true,
+      p_lat: -25.6,
+      p_lng: -54.574,
+    });
+    const { data: acpF04 } = await moto1.rpc('aceptar_envio', { p_envio_id: envF04Id });
+    assert.equal(acpF04.ok, true);
+
+    // En aceptado, comercio ve ubicación de moto1 pero no de moto2
+    const { data: ubiAceptado } = await comercio
+      .from('ubicaciones')
+      .select('motociclista_id')
+      .eq('motociclista_id', SEED_IDS.moto1);
+    assert.equal(ubiAceptado?.length, 1, 'Cliente debe ver ubicación del moto asignado en aceptado');
+
+    const { data: ubiMoto2Aceptado } = await comercio
+      .from('ubicaciones')
+      .select('motociclista_id')
+      .eq('motociclista_id', SEED_IDS.moto2);
+    assert.equal(ubiMoto2Aceptado?.length ?? 0, 0, 'Cliente no debe ver ubicación de moto2');
+
+    // moto1 ve envío en aceptado pero nunca envio_pines
+    const { data: envMotoAceptado } = await moto1.from('envios').select('id').eq('id', envF04Id);
+    assert.equal(envMotoAceptado?.length, 1, 'moto1 debe ver su envío en aceptado');
+    const { data: pinMotoAceptado } = await moto1
+      .from('envio_pines')
+      .select('pin_visible')
+      .eq('envio_id', envF04Id);
+    assert.equal(pinMotoAceptado?.length ?? 0, 0, 'moto1 nunca debe ver envio_pines');
+
+    // Retirar y entregar
+    const { data: retF04 } = await moto1.rpc('retirar_envio', { p_envio_id: envF04Id });
+    assert.equal(retF04.ok, true);
+    const { data: entF04 } = await moto1.rpc('entregar_envio', {
+      p_envio_id: envF04Id,
+      p_pin: pinF04,
+    });
+    assert.equal(entF04.ok, true);
+
+    // Tras estado final: comercio pierde acceso a ubicaciones y teléfono, moto1 pierde acceso a envios
+    const { data: ubiFinal } = await comercio
+      .from('ubicaciones')
+      .select('motociclista_id')
+      .eq('motociclista_id', SEED_IDS.moto1);
+    assert.equal(ubiFinal?.length ?? 0, 0, 'Cliente no debe ver ubicación tras cierre');
+
+    const { data: segFinal } = await comercio.rpc('obtener_seguimiento_vivo_cliente', {
+      p_envio_id: envF04Id,
+    });
+    assert.equal(segFinal?.motociclista_telefono, null);
+    assert.equal(segFinal?.motociclista_lat, null);
+
+    const { data: envMotoFinal } = await moto1.from('envios').select('id').eq('id', envF04Id);
+    assert.equal(envMotoFinal?.length ?? 0, 0, 'moto1 no debe leer envios tras estado final (DEC-07)');
+  } finally {
+    await adminService.from('envios').delete().eq('id', envF04Id);
+    await adminService.from('cotizaciones').delete().eq('id', cotF04Id);
+  }
+
+  // anon recibe permission denied en nuevas RPCs F-04
+  const { error: anonRetErr } = await anon.rpc('retirar_envio', { p_envio_id: SEED_IDS.comercio });
+  assertPermissionDenied(anonRetErr, 'anon.retirar_envio');
+
+  const { error: anonEntErr } = await anon.rpc('entregar_envio', {
+    p_envio_id: SEED_IDS.comercio,
+    p_pin: '1234',
+  });
+  assertPermissionDenied(anonEntErr, 'anon.entregar_envio');
+
+  const { error: anonNoEntErr } = await anon.rpc('no_entregar_envio', {
+    p_envio_id: SEED_IDS.comercio,
+    p_motivo: null,
+  });
+  assertPermissionDenied(anonNoEntErr, 'anon.no_entregar_envio');
+
+  const { error: anonSegErr } = await anon.rpc('obtener_seguimiento_vivo_cliente', {
+    p_envio_id: SEED_IDS.comercio,
+  });
+  assertPermissionDenied(anonSegErr, 'anon.obtener_seguimiento_vivo_cliente');
+
   console.log('OK: Todas las aserciones RLS, Storage y anti-escalada pasaron.');
 }
 

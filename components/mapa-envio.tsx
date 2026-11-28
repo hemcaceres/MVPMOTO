@@ -72,6 +72,22 @@ export function MapaEnvio({
   const destinoMarkerRef = useRef<L.Marker | null>(null);
   const motoMarkerRef = useRef<L.Marker | null>(null);
   const rutaLayerRef = useRef<L.Polyline | null>(null);
+  const hasFittedRef = useRef(false);
+
+  const origenLat = origen && Number.isFinite(origen.lat) ? origen.lat : null;
+  const origenLng = origen && Number.isFinite(origen.lng) ? origen.lng : null;
+  const destinoLat = destino && Number.isFinite(destino.lat) ? destino.lat : null;
+  const destinoLng = destino && Number.isFinite(destino.lng) ? destino.lng : null;
+  const motoLat = moto && Number.isFinite(moto.lat) ? moto.lat : null;
+  const motoLng = moto && Number.isFinite(moto.lng) ? moto.lng : null;
+
+  const motoRef = useRef<LatLng | null>(
+    motoLat !== null && motoLng !== null ? { lat: motoLat, lng: motoLng } : null
+  );
+  useEffect(() => {
+    motoRef.current =
+      motoLat !== null && motoLng !== null ? { lat: motoLat, lng: motoLng } : null;
+  }, [motoLat, motoLng]);
 
   const onOrigenDragEndRef = useRef(onOrigenDragEnd);
   const onDestinoDragEndRef = useRef(onDestinoDragEnd);
@@ -111,6 +127,7 @@ export function MapaEnvio({
       destinoMarkerRef.current = null;
       motoMarkerRef.current = null;
       rutaLayerRef.current = null;
+      hasFittedRef.current = false;
       map.remove();
       mapRef.current = null;
     };
@@ -126,8 +143,8 @@ export function MapaEnvio({
       origenMarkerRef.current = null;
     }
 
-    if (origen && Number.isFinite(origen.lat) && Number.isFinite(origen.lng)) {
-      const marker = L.marker([origen.lat, origen.lng], {
+    if (origenLat !== null && origenLng !== null) {
+      const marker = L.marker([origenLat, origenLng], {
         icon: crearPinIcon('#1E5631', 'Origen'),
         draggable: origenArrastrable,
         title: 'Origen',
@@ -143,7 +160,7 @@ export function MapaEnvio({
 
       origenMarkerRef.current = marker;
     }
-  }, [origen, origenArrastrable]);
+  }, [origenLat, origenLng, origenArrastrable]);
 
   // Sincronizar marcador de destino
   useEffect(() => {
@@ -155,8 +172,8 @@ export function MapaEnvio({
       destinoMarkerRef.current = null;
     }
 
-    if (destino && Number.isFinite(destino.lat) && Number.isFinite(destino.lng)) {
-      const marker = L.marker([destino.lat, destino.lng], {
+    if (destinoLat !== null && destinoLng !== null) {
+      const marker = L.marker([destinoLat, destinoLng], {
         icon: crearPinIcon('#121A14', 'Destino'),
         draggable: destinoArrastrable,
         title: 'Destino',
@@ -172,31 +189,45 @@ export function MapaEnvio({
 
       destinoMarkerRef.current = marker;
     }
-  }, [destino, destinoArrastrable]);
+  }, [destinoLat, destinoLng, destinoArrastrable]);
 
-  // Sincronizar marcador del motociclista (#B3401F)
+  // Sincronizar marcador del motociclista (#B3401F) mediante setLatLng sin re-encuadrar
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
-    if (motoMarkerRef.current) {
+    if (motoLat !== null && motoLng !== null) {
+      if (motoMarkerRef.current) {
+        motoMarkerRef.current.setLatLng([motoLat, motoLng]);
+      } else {
+        const marker = L.marker([motoLat, motoLng], {
+          icon: crearMotoIcon(),
+          draggable: false,
+          title: 'Tu ubicación',
+          alt: 'Ubicación del motociclista',
+        }).addTo(map);
+
+        motoMarkerRef.current = marker;
+      }
+
+      if (
+        !hasFittedRef.current &&
+        origenLat === null &&
+        origenLng === null &&
+        destinoLat === null &&
+        destinoLng === null &&
+        !rutaGeojson
+      ) {
+        map.setView([motoLat, motoLng], 15);
+        hasFittedRef.current = true;
+      }
+    } else if (motoMarkerRef.current) {
       motoMarkerRef.current.remove();
       motoMarkerRef.current = null;
     }
+  }, [motoLat, motoLng, origenLat, origenLng, destinoLat, destinoLng, rutaGeojson]);
 
-    if (moto && Number.isFinite(moto.lat) && Number.isFinite(moto.lng)) {
-      const marker = L.marker([moto.lat, moto.lng], {
-        icon: crearMotoIcon(),
-        draggable: false,
-        title: 'Tu ubicación',
-        alt: 'Ubicación del motociclista',
-      }).addTo(map);
-
-      motoMarkerRef.current = marker;
-    }
-  }, [moto]);
-
-  // Sincronizar ruta y encuadre (fitBounds)
+  // Sincronizar ruta y encuadre (fitBounds) solo cuando cambia origen, destino o ruta
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -229,28 +260,31 @@ export function MapaEnvio({
     }
 
     const puntos: [number, number][] = [];
-    if (origen && Number.isFinite(origen.lat) && Number.isFinite(origen.lng)) {
-      puntos.push([origen.lat, origen.lng]);
+    if (origenLat !== null && origenLng !== null) {
+      puntos.push([origenLat, origenLng]);
     }
-    if (destino && Number.isFinite(destino.lat) && Number.isFinite(destino.lng)) {
-      puntos.push([destino.lat, destino.lng]);
+    if (destinoLat !== null && destinoLng !== null) {
+      puntos.push([destinoLat, destinoLng]);
     }
-    if (moto && Number.isFinite(moto.lat) && Number.isFinite(moto.lng)) {
-      puntos.push([moto.lat, moto.lng]);
+    if (!hasFittedRef.current && motoRef.current) {
+      puntos.push([motoRef.current.lat, motoRef.current.lng]);
     }
 
     if (latLngsRuta.length >= 2) {
       const bounds = L.latLngBounds(latLngsRuta);
       puntos.forEach((p) => bounds.extend(p));
       map.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 });
+      hasFittedRef.current = true;
     } else if (puntos.length >= 2) {
       map.fitBounds(L.latLngBounds(puntos), { padding: [40, 40], maxZoom: 16 });
+      hasFittedRef.current = true;
     } else if (puntos.length === 1) {
       map.setView(puntos[0], 15);
+      hasFittedRef.current = true;
     } else {
       map.setView(PUERTO_IGUAZU_CENTRO, 14);
     }
-  }, [origen, destino, moto, rutaGeojson]);
+  }, [origenLat, origenLng, destinoLat, destinoLng, rutaGeojson]);
 
   return (
     <div className={`relative isolate z-0 overflow-hidden bg-surface-raised ${className}`}>

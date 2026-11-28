@@ -65,9 +65,75 @@ export type EnvioClienteResumen = {
   precioCentavos: number;
   enFranjaCritica: boolean;
   buscandoDesde: string | null;
+  aceptadoEn?: string | null;
+  retiradoEn?: string | null;
+  finalizadoEn?: string | null;
   creadoEn: string;
   pinVisible: string | null;
+  pinBloqueado?: boolean;
   motociclistaNombre?: string | null;
+  motociclistaId?: string | null;
+  motociclistaTelefono?: string | null;
+  motociclistaLat?: number | null;
+  motociclistaLng?: number | null;
+  motociclistaRumbo?: number | null;
+  motociclistaActualizadoEn?: string | null;
+};
+
+export type SeguimientoVivoCliente = {
+  envioId: string;
+  estado: EstadoEnvio;
+  motociclistaNombre: string | null;
+  aceptadoEn: string | null;
+  retiradoEn: string | null;
+  finalizadoEn: string | null;
+  pinBloqueado: boolean;
+  motociclistaId: string | null;
+  motociclistaTelefono: string | null;
+  motociclistaLat: number | null;
+  motociclistaLng: number | null;
+  motociclistaRumbo: number | null;
+  motociclistaActualizadoEn: string | null;
+};
+
+export type RetiroEnvioResultado = {
+  envioId: string;
+  estado: EstadoEnvio;
+  retiradoEn: string;
+  destinatarioTelefono: string | null;
+};
+
+export type EntregaEnvioResultado = {
+  envioId: string;
+  estado: EstadoEnvio;
+  finalizadoEn: string;
+  gananciaMotociclistaCentavos: number;
+  recargoCentavos: number;
+  precioCentavos: number;
+  enFranjaCritica: boolean;
+  origenDireccion: string;
+  destinoDireccion: string;
+  descripcionPaquete: string;
+};
+
+export type PinErrorEstado = {
+  intentosFallidos: number;
+  intentosRestantes: number;
+  maxIntentos: number;
+  pinBloqueado: boolean;
+};
+
+export type NoEntregadoResultado = {
+  envioId: string;
+  estado: EstadoEnvio;
+  finalizadoEn: string;
+  origenDireccion: string;
+  origenLat: number;
+  origenLng: number;
+  destinoDireccion: string;
+  gananciaMotociclistaCentavos: number;
+  recargoCentavos: number;
+  enFranjaCritica: boolean;
 };
 
 export type DestinoReciente = {
