@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>motoMandado Forge</title>
+<style>
+:root{--bg:#f6f1e7;--paper:#fffdf8;--ink:#2a2420;--muted:#6f655c;--line:#e2d8c7;--seal:#9e2a2b;--ok:#2f6b4f;--warn:#a8641b;--kill:#6b6b6b}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1916;--paper:#25221e;--ink:#efe8dc;--muted:#a99f92;--line:#3a352f;--seal:#d0574f;--ok:#6fbf95;--warn:#e0a35a;--kill:#9a9a9a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Georgia,"Times New Roman",serif}
+main{max-width:860px;margin:0 auto;padding:32px 16px 64px}
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:32px 28px;position:relative}
+header{display:flex;gap:24px;align-items:center;flex-wrap:wrap;border-bottom:2px solid var(--line);padding-bottom:20px;margin-bottom:24px}
+header .t{flex:1;min-width:240px}
+h1{margin:0;font-size:2rem;letter-spacing:.5px}
+.sub{color:var(--muted);font-family:system-ui,sans-serif;font-size:.9rem}
+h2{font-size:1.15rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--seal);margin:28px 0 10px}
+ul{padding-left:20px;margin:0}
+li{margin:6px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:6px;padding:12px 14px;font-family:system-ui,sans-serif;font-size:.92rem}
+.card b{display:block;margin-bottom:2px}
+.lock li::marker{content:"🔒 "}
+.kill li::marker{content:"✕ ";color:var(--kill)}
+.warn li::marker{content:"⚠ ";color:var(--warn)}
+.kill li{color:var(--muted)}
+.seal{width:150px;height:150px;flex:none}
+.seal text{font-family:Georgia,serif}
+footer{margin-top:28px;color:var(--muted);font-family:system-ui,sans-serif;font-size:.8rem;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<div class="sheet">
+<header>
+  <div class="t">
+    <div class="sub">BMad Forge · sesión de presión de idea · 27 nov 2026</div>
+    <h1>motoMandado</h1>
+    <div class="sub">Envíos en moto A→B en Puerto Iguazú, Misiones · por Eric</div>
+  </div>
+  <svg class="seal" viewBox="0 0 200 200" role="img" aria-label="Sello: HARDENED">
+    <defs><path id="c" d="M100,100 m-70,0 a70,70 0 1,1 140,0 a70,70 0 1,1 -140,0"/></defs>
+    <path fill="var(--seal)" d="M100 8l12 10 15-5 8 13 16 1 2 16 14 7-4 15 10 12-10 12 4 15-14 7-2 16-16 1-8 13-15-5-12 10-12-10-15 5-8-13-16-1-2-16-14-7 4-15-10-12 10-12-4-15 14-7 2-16 16-1 8-13 15 5z"/>
+    <circle cx="100" cy="100" r="62" fill="none" stroke="var(--paper)" stroke-width="2" opacity=".7"/>
+    <text font-size="13" fill="var(--paper)" letter-spacing="3"><textPath href="#c" startOffset="3%">· FORJADA · PRESIONADA · SOSTENIDA ·</textPath></text>
+    <text x="100" y="98" text-anchor="middle" font-size="22" font-weight="bold" fill="var(--paper)" letter-spacing="1">HARDENED</text>
+    <text x="100" y="120" text-anchor="middle" font-size="22" fill="var(--paper)">🏍</text>
+  </svg>
+</header>
+
+<h2>Resultado</h2>
+<p>La idea sobrevivió a la presión, aunque con un pivote importante. Empezó como "app de mandados para quien no puede salir de la oficina" y terminó como un <b>marketplace híbrido de motos independientes</b> para Puerto Iguazú. Los <b>comercios locales</b> aportan el volumen base, los <b>particulares</b> la demanda extra, y la disponibilidad en horarios críticos se sostiene con incentivos por franja que paga el cliente.</p>
+
+<h2>Decisiones fijadas</h2>
+<ul class="lock">
+  <li>Envíos de paquetes pequeños A→B en moto dentro de la ciudad, incluidas comidas y bebidas ya vendidas.</li>
+  <li>Lanzamiento en Puerto Iguazú, Misiones. Competencia real: cadeterías por WhatsApp y cadetes propios.</li>
+  <li>Marketplace híbrido de motos independientes, con comisión por servicio.</li>
+  <li>Comercios como base de volumen; particulares como demanda extra.</li>
+  <li>Solo el modelo "el comercio envía lo que ya vendió y cobró": el motociclista nunca maneja dinero del producto.</li>
+  <li>Incentivos por franja horaria (plus o bono) financiados con un recargo al cliente.</li>
+  <li>Diferenciador: más probabilidad de moto disponible, rastreo y factura. Defensa: llegar primero y armar la red local.</li>
+</ul>
+
+<h2>Descartado y por qué</h2>
+<ul class="kill">
+  <li><b>Trámites:</b> otro negocio (confianza, filas, efectivo).</li>
+  <li><b>Compra por encargo:</b> adelanto de dinero, fraude, seguridad del motociclista. Posible segunda etapa.</li>
+  <li><b>B2C puro tipo Uber:</b> sin liquidez en una ciudad chica y con comisión insuficiente.</li>
+  <li><b>Cadetes con turno y pago mínimo:</b> costo fijo sin volumen y riesgo de relación de dependencia.</li>
+  <li><b>Rastreo como único diferenciador:</b> no alcanza por sí solo.</li>
+</ul>
+
+<h2>Puntos débiles que siguen en pie</h2>
+<ul class="warn">
+  <li>Que ~10 comercios cedan ~5 envíos por día cada uno en vez de usar su cadete o cadetería.</li>
+  <li>Que haya suficientes motociclistas independientes dispuestos a conectarse en Iguazú.</li>
+  <li>Que la comisión alcance con el volumen de una ciudad chica y la estacionalidad (flores, helados).</li>
+  <li>Requisitos para los motociclistas (seguro, monotributo) y riesgo legal residual de la plataforma.</li>
+  <li>La ausencia de los grandes es una oportunidad, pero también una señal de mercado chico, y pueden entrar si el mercado se valida.</li>
+</ul>
+
+<h2>Quiénes presionaron la idea</h2>
+<div class="grid">
+  <div class="card"><b>📋 John · Product Manager</b>Obligó a definir quién es el cliente y detectó el cambio de receptor a emisor.</div>
+  <div class="card"><b>📊 Mary · Business Analyst</b>Separó trámites de paquetes y vio que la defensa es la red local, no la app.</div>
+  <div class="card"><b>🏗️ Winston · Architect</b>Disponibilidad: compromiso frente a probabilidad. Incentivar, no garantizar.</div>
+  <div class="card"><b>🪵 Splinter · Consensus Challenger</b>Mostró que el pivote a Uber reabría decisiones fijadas y mataba el diferenciador.</div>
+  <div class="card"><b>📏 Level · Claim Checker</b>Exigió números: viajes por turno, volumen cedido y la señal de que no estén los grandes.</div>
+  <div class="card"><b>😤 Grumbal · Adversary</b>El sábado a las 22 h, "buscando cadete…" y el cliente que no vuelve.</div>
+  <div class="card"><b>🚢 Dana · Pragmatist</b>"¿Cuántos viajes necesitas para cubrir el turno?"</div>
+  <div class="card"><b>🔒 Vex · Security</b>La compra por encargo es un crédito sin garantía y pone en riesgo al cadete.</div>
+  <div class="card"><b>🧺 Rosario · almacenera</b>"Le mando un WhatsApp a Beto. ¿Para qué una app?"</div>
+  <div class="card"><b>🚚 Iván · PM de app grande</b>"El rastreo ya lo tenemos todos."</div>
+  <div class="card"><b>💼 Lucía · asistente administrativa</b>Ahorro, confiabilidad o factura: si no, no se cambia.</div>
+  <div class="card"><b>📦 Don Ernesto · mensajería local</b>"¿Qué traés que yo no tenga?"</div>
+  <div class="card"><b>💊 Graciela · farmacia</b>El dolor real: sin cadete un sábado a la noche y demoras.</div>
+  <div class="card"><b>🏍️ Tito · cadete</b>Se conecta si le conviene; el turno obligatorio es un empleo.</div>
+  <div class="card"><b>🧾 Marta · contadora</b>Riesgo de relación de dependencia y la idea del abono.</div>
+  <div class="card"><b>💐 Hernán · florería</b>Volumen estacional, nada parejo.</div>
+  <div class="card"><b>🍔 Sofía · ex app de delivery</b>Comida = menús y reclamos; alcohol regulado.</div>
+  <div class="card"><b>📉 Carla · fundadora de app cerrada</b>Liquidez en una ciudad chica y comisiones que no alcanzan.</div>
+</div>
+
+<h2>Próximo paso sugerido</h2>
+<p>Antes de escribir código, validar el supuesto 1 hablando con 10 comercios reales de Iguazú. Después, usar <code>forged-idea.md</code> como base para un brief, PRD o spec.</p>
+
+<footer>Generado por BMad Forge Idea · _bmad-output/forge/motomandado/</footer>
+</div>
+</main>
+</body>
+</html>

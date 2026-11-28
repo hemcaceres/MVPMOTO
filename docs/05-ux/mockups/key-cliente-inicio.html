@@ -1,0 +1,106 @@
+<!doctype html><html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cliente · Inicio y Nuevo envío</title>
+<style>
+/*
+  motoMandado key-screen mock. Illustrative only: DESIGN.md + EXPERIENCE.md are the contract.
+  Governing spine sections:
+   - EXPERIENCE.md > Information Architecture > Cliente: Inicio, Nuevo Envío; pestañas inferiores
+   - Component Patterns: Hoja inferior, Autocompletado de dirección (destinos recientes), Chips ¿Qué es?, Destinatario
+   - Key Flows: Flow 1 pasos 1-3
+   - DESIGN.md: Layout & Spacing, Components (Hoja inferior, Botón principal), typography.display
+  Tokens: DESIGN.md frontmatter (colors, typography, rounded, spacing, components). Light tokens in
+  .phone, night tokens (-dark) in .phone.dark.
+*/
+*{box-sizing:border-box}
+body{margin:0;padding:32px 16px;background:#F4F6F2;color:#121A14;font-family:Roboto,system-ui,sans-serif}
+.head{max-width:780px;margin:0 auto 24px}
+.head h1{font-size:20px;font-weight:700;line-height:1.3;margin:0 0 4px}
+.head p{font-size:13px;line-height:1.4;color:#5B665D;margin:0}
+.head a{color:#121A14}
+.cols{display:flex;flex-wrap:wrap;gap:32px;justify-content:center}
+.col>h2{font-size:13px;font-weight:600;line-height:1.4;color:#5B665D;margin:0 0 8px;text-align:center}
+.phone{--base:#FFFFFF;--raised:#F4F6F2;--ink:#121A14;--ink2:#5B665D;--dis:#A8B0A9;--hair:#E2E6E0;--act:#121A14;--onact:#FFFFFF;--tierra:#B3401F;--selva:#1E5631;--onselva:#FFFFFF;--ocre:#E8A317;--onwarn:#121A14;--err:#A1122B;
+  box-sizing:content-box;width:360px;height:760px;border:10px solid #121A14;border-radius:40px;overflow:hidden;position:relative;background:var(--base);color:var(--ink)}
+.phone.dark{--base:#0E1410;--raised:#18211B;--ink:#EEF2EC;--ink2:#A3AFA5;--dis:#56615A;--hair:#2A352D;--act:#EEF2EC;--onact:#0E1410;--tierra:#E0734F;--selva:#5FAF7A;--onselva:#0E1410;--err:#F2788A;border-color:#2A352D}
+.sb{position:absolute;top:0;left:0;right:0;height:28px;display:flex;justify-content:space-between;align-items:center;padding:0 20px;font-size:13px;line-height:1.4;font-weight:600;z-index:6;color:var(--ink)}
+.map{position:absolute;inset:0}
+.map svg{width:100%;height:100%;display:block}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--base);border-radius:20px 20px 0 0;padding:16px;box-shadow:0 -6px 20px rgba(18,26,20,.16);z-index:3}
+.sheet.tabbed{bottom:56px;border-radius:20px 20px 0 0}
+.sheet.full{top:0;border-radius:0;box-shadow:none;padding-top:44px;display:flex;flex-direction:column}
+.handle{width:40px;height:4px;border-radius:9999px;background:var(--hair);margin:-4px auto 12px}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:56px;background:var(--base);border-top:1px solid var(--hair);display:flex;z-index:4}
+.tabs span{flex:1;display:flex;align-items:center;justify-content:center;font-size:13px;line-height:1.4;color:var(--ink2)}
+.tabs span.on{color:var(--ink);font-weight:600}
+.display{font-size:28px;font-weight:700;line-height:1.2;margin:0}
+.title{font-size:20px;font-weight:700;line-height:1.3;margin:0}
+.body{font-size:16px;font-weight:400;line-height:1.5;margin:0}
+.label{font-size:16px;font-weight:600;line-height:1.2}
+.meta{font-size:13px;font-weight:400;line-height:1.4;color:var(--ink2);margin:0}
+.price{font-size:32px;font-weight:700;line-height:1.1}
+.pin{font-family:'Roboto Mono',ui-monospace,monospace;font-size:40px;font-weight:700;letter-spacing:.3em}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;border:0;border-radius:12px;font-family:inherit;font-size:16px;font-weight:600;line-height:1.2}
+.btn.primary{height:56px;background:var(--act);color:var(--onact)}
+.btn.secondary{height:48px;background:var(--raised);color:var(--ink)}
+.btn.rider{height:64px;background:var(--act);color:var(--onact);font-size:20px;font-weight:700;line-height:1.3}
+.btn.rider-sec{height:56px;background:var(--raised);color:var(--ink)}
+.btn.text{height:48px;background:transparent;color:var(--ink)}
+.btn.text.rider-h{height:56px}
+.field{background:var(--raised);border-radius:12px;min-height:56px;padding:8px 12px;display:flex;flex-direction:column;justify-content:center}
+.field .v{font-size:16px;line-height:1.5;color:var(--ink)}
+.field .v.ph{color:var(--ink2)}
+.chip{display:inline-flex;align-items:center;height:48px;padding:0 16px;border-radius:9999px;background:var(--raised);font-size:16px;font-weight:600;line-height:1.2;color:var(--ink)}
+.chip.on{background:var(--act);color:var(--onact)}
+.status{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:9999px;font-size:13px;line-height:1.4;text-transform:uppercase;letter-spacing:.04em}
+.st-ink{background:var(--act);color:var(--onact)}
+.st-grey{background:var(--raised);color:var(--ink2)}
+.st-ok{background:var(--selva);color:var(--onselva)}
+.recargo{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:9999px;background:var(--ocre);color:var(--onwarn);font-size:13px;line-height:1.4}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.stack>*+*{margin-top:12px}
+.gap4>*+*{margin-top:4px}
+.gap8>*+*{margin-top:8px}
+.gap16>*+*{margin-top:16px}
+.gap24>*+*{margin-top:24px}
+.hr{height:1px;background:var(--hair);border:0;margin:0}
+.card{background:var(--raised);border-radius:12px;padding:12px}
+.list .it{display:flex;align-items:center;gap:12px;min-height:56px;border-bottom:1px solid var(--hair)}
+.list .it:last-child{border-bottom:0}
+.dot{width:32px;height:32px;border-radius:9999px;background:var(--raised);display:flex;align-items:center;justify-content:center;flex:none}
+.k{color:var(--ink2);font-size:16px;line-height:1.5}
+.sel{width:6px;height:6px}
+</style>
+</head><body>
+<div class="head"><h1>Cliente · Inicio y Nuevo envío</h1><p>Comercio Farmacia Graciela como Origen. Mapa a pantalla completa con hoja inferior. · <a href="index.html">Índice</a></p></div><div class="cols">
+<div class="col"><h2>Inicio · hoja a media altura</h2><div class="phone"><div class="sb"><span>21:58</span><span>4G ▮▮▮ 78%</span></div>
+<div class="map"><svg viewBox="0 0 360 760" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="360" height="760" fill="#F4F6F2"/><path d="M230 -10 L380 -10 L380 110 Q300 120 250 60 Z" fill="#1E5631" opacity="0.14"/><path d="M-10 600 Q60 560 120 640 L120 780 L-10 780 Z" fill="#1E5631" opacity="0.14"/><rect x="232" y="370" width="50" height="70" rx="6" fill="#1E5631" opacity="0.14"/><path d="M-20 40 L380 70" stroke="#E2E6E0" stroke-width="9" fill="none"/><path d="M-20 120 L380 150" stroke="#E2E6E0" stroke-width="9" fill="none"/><path d="M-20 300 L380 330" stroke="#E2E6E0" stroke-width="9" fill="none"/><path d="M-20 460 L380 490" stroke="#E2E6E0" stroke-width="9" fill="none"/><path d="M-20 560 L380 590" stroke="#E2E6E0" stroke-width="9" fill="none"/><path d="M-20 660 L380 690" stroke="#E2E6E0" stroke-width="9" fill="none"/><path d="M30 -20 L30 780" stroke="#E2E6E0" stroke-width="9" fill="none"/><path d="M150 -20 L150 780" stroke="#E2E6E0" stroke-width="9" fill="none"/><path d="M210 -20 L210 780" stroke="#E2E6E0" stroke-width="9" fill="none"/><path d="M290 -20 L300 780" stroke="#E2E6E0" stroke-width="9" fill="none"/><path d="M340 -20 L345 780" stroke="#E2E6E0" stroke-width="9" fill="none"/><path d="M-20 40 L380 70" stroke="#FFFFFF" stroke-width="7" fill="none"/><path d="M-20 120 L380 150" stroke="#FFFFFF" stroke-width="7" fill="none"/><path d="M-20 300 L380 330" stroke="#FFFFFF" stroke-width="7" fill="none"/><path d="M-20 460 L380 490" stroke="#FFFFFF" stroke-width="7" fill="none"/><path d="M-20 560 L380 590" stroke="#FFFFFF" stroke-width="7" fill="none"/><path d="M-20 660 L380 690" stroke="#FFFFFF" stroke-width="7" fill="none"/><path d="M30 -20 L30 780" stroke="#FFFFFF" stroke-width="7" fill="none"/><path d="M150 -20 L150 780" stroke="#FFFFFF" stroke-width="7" fill="none"/><path d="M210 -20 L210 780" stroke="#FFFFFF" stroke-width="7" fill="none"/><path d="M290 -20 L300 780" stroke="#FFFFFF" stroke-width="7" fill="none"/><path d="M340 -20 L345 780" stroke="#FFFFFF" stroke-width="7" fill="none"/><path d="M-20 380 L380 140" stroke="#E2E6E0" stroke-width="16" fill="none"/><path d="M60 -20 L140 780" stroke="#E2E6E0" stroke-width="16" fill="none"/><path d="M-20 200 L380 260" stroke="#E2E6E0" stroke-width="16" fill="none"/><path d="M-20 380 L380 140" stroke="#FFFFFF" stroke-width="13" fill="none"/><path d="M60 -20 L140 780" stroke="#FFFFFF" stroke-width="13" fill="none"/><path d="M-20 200 L380 260" stroke="#FFFFFF" stroke-width="13" fill="none"/><text x="300" y="166" font-size="11" fill="#5B665D" transform="rotate(-31 300 166)" font-family="Roboto,system-ui,sans-serif">Av. Victoria Aguirre</text><text x="96" y="300" font-size="11" fill="#5B665D" transform="rotate(84 96 300)" font-family="Roboto,system-ui,sans-serif">Av. Córdoba</text><text x="240" y="252" font-size="11" fill="#5B665D" transform="rotate(8.5 240 252)" font-family="Roboto,system-ui,sans-serif">Av. Misiones</text><g><rect x="75" y="207" width="18" height="18" rx="3" fill="#121A14" stroke="#FFFFFF" stroke-width="3"/><rect x="81" y="213" width="6" height="6" fill="#FFFFFF"/><rect x="80" y="176" width="135" height="24" rx="12" fill="#FFFFFF" stroke="#E2E6E0"/><text x="88" y="192" font-size="12" font-weight="600" fill="#121A14" font-family="Roboto,system-ui,sans-serif">Farmacia Graciela</text></g></svg></div>
+<div class="sheet tabbed"><div class="handle"></div>
+<div class="gap16">
+  <div class="gap4"><p class="meta">Desde Farmacia Graciela</p><h1 class="display">¿A dónde lo llevamos?</h1></div>
+  <div class="field"><span class="v ph">Calle y número</span></div>
+  <div><p class="meta">Destinos recientes</p>
+   <div class="list">
+    <div class="it"><span class="dot">◷</span><div><div class="body">Av. Victoria Aguirre 1240</div><p class="meta">Marta Benítez</p></div></div>
+    <div class="it"><span class="dot">◷</span><div><div class="body">Av. Córdoba 385</div><p class="meta">Don Ramón</p></div></div>
+    <div class="it"><span class="dot">◷</span><div><div class="body">Av. Misiones 720</div><p class="meta">Hotel Saint George</p></div></div>
+   </div></div>
+</div></div>
+<div class="tabs"><span class="on">Inicio</span><span>Mis envíos</span><span>Gasto</span><span>Cuenta</span></div>
+</div></div>
+<div class="col"><h2>Nuevo envío · hoja expandida</h2><div class="phone"><div class="sb"><span>21:59</span><span>4G ▮▮▮ 78%</span></div>
+<div class="map"><svg viewBox="0 0 360 760" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="360" height="760" fill="#F4F6F2"/><path d="M230 -10 L380 -10 L380 110 Q300 120 250 60 Z" fill="#1E5631" opacity="0.14"/><path d="M-10 600 Q60 560 120 640 L120 780 L-10 780 Z" fill="#1E5631" opacity="0.14"/><rect x="232" y="370" width="50" height="70" rx="6" fill="#1E5631" opacity="0.14"/><path d="M-20 40 L380 70" stroke="#E2E6E0" stroke-width="9" fill="none"/><path d="M-20 120 L380 150" stroke="#E2E6E0" stroke-width="9" fill="none"/><path d="M-20 300 L380 330" stroke="#E2E6E0" stroke-width="9" fill="none"/><path d="M-20 460 L380 490" stroke="#E2E6E0" stroke-width="9" fill="none"/><path d="M-20 560 L380 590" stroke="#E2E6E0" stroke-width="9" fill="none"/><path d="M-20 660 L380 690" stroke="#E2E6E0" stroke-width="9" fill="none"/><path d="M30 -20 L30 780" stroke="#E2E6E0" stroke-width="9" fill="none"/><path d="M150 -20 L150 780" stroke="#E2E6E0" stroke-width="9" fill="none"/><path d="M210 -20 L210 780" stroke="#E2E6E0" stroke-width="9" fill="none"/><path d="M290 -20 L300 780" stroke="#E2E6E0" stroke-width="9" fill="none"/><path d="M340 -20 L345 780" stroke="#E2E6E0" stroke-width="9" fill="none"/><path d="M-20 40 L380 70" stroke="#FFFFFF" stroke-width="7" fill="none"/><path d="M-20 120 L380 150" stroke="#FFFFFF" stroke-width="7" fill="none"/><path d="M-20 300 L380 330" stroke="#FFFFFF" stroke-width="7" fill="none"/><path d="M-20 460 L380 490" stroke="#FFFFFF" stroke-width="7" fill="none"/><path d="M-20 560 L380 590" stroke="#FFFFFF" stroke-width="7" fill="none"/><path d="M-20 660 L380 690" stroke="#FFFFFF" stroke-width="7" fill="none"/><path d="M30 -20 L30 780" stroke="#FFFFFF" stroke-width="7" fill="none"/><path d="M150 -20 L150 780" stroke="#FFFFFF" stroke-width="7" fill="none"/><path d="M210 -20 L210 780" stroke="#FFFFFF" stroke-width="7" fill="none"/><path d="M290 -20 L300 780" stroke="#FFFFFF" stroke-width="7" fill="none"/><path d="M340 -20 L345 780" stroke="#FFFFFF" stroke-width="7" fill="none"/><path d="M-20 380 L380 140" stroke="#E2E6E0" stroke-width="16" fill="none"/><path d="M60 -20 L140 780" stroke="#E2E6E0" stroke-width="16" fill="none"/><path d="M-20 200 L380 260" stroke="#E2E6E0" stroke-width="16" fill="none"/><path d="M-20 380 L380 140" stroke="#FFFFFF" stroke-width="13" fill="none"/><path d="M60 -20 L140 780" stroke="#FFFFFF" stroke-width="13" fill="none"/><path d="M-20 200 L380 260" stroke="#FFFFFF" stroke-width="13" fill="none"/><text x="300" y="166" font-size="11" fill="#5B665D" transform="rotate(-31 300 166)" font-family="Roboto,system-ui,sans-serif">Av. Victoria Aguirre</text><text x="96" y="300" font-size="11" fill="#5B665D" transform="rotate(84 96 300)" font-family="Roboto,system-ui,sans-serif">Av. Córdoba</text><text x="240" y="252" font-size="11" fill="#5B665D" transform="rotate(8.5 240 252)" font-family="Roboto,system-ui,sans-serif">Av. Misiones</text><g><rect x="75" y="207" width="18" height="18" rx="3" fill="#121A14" stroke="#FFFFFF" stroke-width="3"/><rect x="81" y="213" width="6" height="6" fill="#FFFFFF"/><rect x="80" y="176" width="135" height="24" rx="12" fill="#FFFFFF" stroke="#E2E6E0"/><text x="88" y="192" font-size="12" font-weight="600" fill="#121A14" font-family="Roboto,system-ui,sans-serif">Farmacia Graciela</text></g><g><path d="M270 206 l-11 -16 a13 13 0 1 1 22 0 z" fill="#121A14" stroke="#FFFFFF" stroke-width="2"/><circle cx="270" cy="182" r="4.5" fill="#FFFFFF"/></g></svg></div>
+<div class="sheet" style="top:250px"><div class="handle"></div>
+<div class="gap16">
+  <h2 class="title">Nuevo envío</h2>
+  <div class="field"><p class="meta">Destino</p><span class="v">Av. Victoria Aguirre 1240</span></div>
+  <p class="meta" style="margin-top:4px">Ajustá el pin en el mapa si hace falta.</p>
+  <div class="gap8"><p class="meta">¿Qué es?</p>
+   <div style="display:flex;flex-wrap:wrap;gap:8px"><span class="chip on">Remedio</span><span class="chip">Flores</span><span class="chip">Repuesto</span><span class="chip">Comida</span><span class="chip">Otro</span></div>
+  </div>
+  <div class="gap8"><p class="meta">Destinatario</p>
+   <div style="display:flex;gap:8px"><div class="field" style="flex:1.2"><p class="meta">Nombre</p><span class="v">Marta Benítez</span></div>
+   <div class="field" style="flex:1"><p class="meta">Teléfono</p><span class="v">3757 41-2290</span></div></div>
+  </div>
+  <div class="btn primary">Ver precio</div>
+</div></div>
+</div></div>
+</div></body></html>
