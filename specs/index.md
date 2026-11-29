@@ -20,8 +20,8 @@ Estados: Propuesta (proposed), Discovery, Especificada, Aprobada, En implementac
 
 ## Trabajo activo y siguiente acción
 
-- **Trabajo activo:** `F-05` en etapa `Especificada` (PR de spec `spec/f-05-pago-mp-expiracion-cancelaciones` -> `main` bajo `DEC-13`; aprobada por Fernando en conversación el 2026-11-28; responsable: `ferchamorro` / `@joseferchamorro`).
-- **Siguiente acción:** Esperar revisión, aprobación y merge del PR de spec de `F-05` por `@hemcaceres` (`DEC-13`) antes de abrir `feat/f-05-pago-mp-expiracion-cancelaciones` e implementar. Atender Issue #9 y hallazgos altos de auditoría en PRs separados posteriores.
+- **Trabajo activo:** `F-05` en etapa `Especificada` (PR de spec #10 `spec/f-05-pago-mp-expiracion-cancelaciones` -> `main` bajo `DEC-13`, actualizado con ajustes de revisión; responsable: `ferchamorro` / `@joseferchamorro`).
+- **Siguiente acción:** Re-revisión, aprobación escrita de `@joseferchamorro` y `@hemcaceres` y merge del PR #10 (`DEC-13`) antes de abrir `feat/f-05-pago-mp-expiracion-cancelaciones`. Hallazgos altos de auditoría `P-10` e Issue #9 registrados en Issues #9, #11 y #12 para PRs separados.
 
 ## Publicación
 
