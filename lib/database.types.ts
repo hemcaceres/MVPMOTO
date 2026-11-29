@@ -276,6 +276,9 @@ isOneToOne: true
 "crear_envio":
 { Args: { "p_cotizacion_id": string,"p_descripcion_paquete": string,"p_destinatario_nombre": string,"p_destinatario_telefono": string }; Returns: Json
                            },
+"entregar_envio":
+{ Args: { "p_envio_id": string,"p_pin": string }; Returns: Json
+                           },
 "es_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -287,6 +290,9 @@ isOneToOne: true
                            },
 "motociclista_elegible":
 { Args: { "p_motociclista_id": string }; Returns: boolean
+                           },
+"no_entregar_envio":
+{ Args: { "p_envio_id": string,"p_motivo"?: string }; Returns: Json
                            },
 "obtener_destinos_recientes_cliente":
 { Args: { "p_limite"?: number }; Returns: Json
@@ -305,6 +311,9 @@ isOneToOne: true
                            },
 "obtener_origen_comercio":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"obtener_seguimiento_vivo_cliente":
+{ Args: { "p_envio_id": string }; Returns: Json
                            },
 "pasar_oferta":
 { Args: { "p_envio_id": string }; Returns: Json
@@ -326,6 +335,9 @@ isOneToOne: true
                            },
 "reportar_ubicacion_motociclista":
 { Args: { "p_lat": number,"p_lng": number,"p_rumbo"?: number }; Returns: Json
+                           },
+"retirar_envio":
+{ Args: { "p_envio_id": string }; Returns: Json
                            }
           }
           Enums: {

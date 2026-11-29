@@ -101,8 +101,8 @@
 
 ## Aprobación del contrato
 
-- **Estado:** Especificada — pendiente de aprobación humana en PR de spec (`DEC-13`: Fernando y Hernán) antes de crear la rama `feat/f-04-seguimiento-retiro-entrega` o modificar código de producto.
-- **Responsable de implementación previsto:** `ferchamorro` (`@joseferchamorro`).
-- **Ramas previstas (`DEC-13`):**
-  - PR de spec: `spec/f-04-seguimiento-retiro-entrega` -> `main`
-  - PR de implementación (luego de aprobar y mergear la spec): `feat/f-04-seguimiento-retiro-entrega` -> `main`
+- **Estado:** Aprobada (`2026-11-28`, PR #6 mergeado en `main` en `3dc8072` bajo `DEC-13`).
+- **Responsable de implementación:** `ferchamorro` (`@joseferchamorro`).
+- **Ramas (`DEC-13`):**
+  - PR de spec: `spec/f-04-seguimiento-retiro-entrega` -> `main` (PR #6, `MERGED`)
+  - PR de implementación: `feat/f-04-seguimiento-retiro-entrega` -> `main`
