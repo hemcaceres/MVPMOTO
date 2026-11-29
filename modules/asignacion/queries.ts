@@ -111,6 +111,14 @@ export async function obtenerEnvioActivoMotociclista(): Promise<EnvioActivoMotoc
     aceptadoEn: typeof row.aceptado_en === 'string' ? row.aceptado_en : null,
     retiradoEn: typeof row.retirado_en === 'string' ? row.retirado_en : null,
     clienteNombre: String(row.cliente_nombre ?? ''),
+    comercioNombre: typeof row.comercio_nombre === 'string' ? row.comercio_nombre : null,
+    clienteTelefono: typeof row.cliente_telefono === 'string' ? row.cliente_telefono : null,
     destinatarioNombre: String(row.destinatario_nombre ?? ''),
+    destinatarioTelefono:
+      typeof row.destinatario_telefono === 'string' ? row.destinatario_telefono : null,
+    pinIntentosFallidos: Number(row.pin_intentos_fallidos ?? 0),
+    pinMaxIntentos: Number(row.pin_max_intentos ?? 5),
+    pinIntentosRestantes: Number(row.pin_intentos_restantes ?? 5),
+    pinBloqueado: Boolean(row.pin_bloqueado),
   };
 }

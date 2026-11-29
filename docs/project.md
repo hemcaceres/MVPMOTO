@@ -56,7 +56,7 @@ Acordado por el usuario el 2026-11-28:
 - **Comandos de arranque desde la raíz:**
   1. `npm install`
   2. `npx supabase start` (inicia los contenedores Docker locales; Mailpit queda en `http://127.0.0.1:54324`).
-  3. `npx supabase db reset` (aplica migraciones `supabase/migrations/0001..0005` y `supabase/seed.sql` con datos 100% sintéticos).
+  3. `npx supabase db reset` (aplica migraciones `supabase/migrations/0001..0010` y `supabase/seed.sql` con datos 100% sintéticos).
   4. `npm run build && npm run start` (o `npm run dev` en desarrollo; la app queda en `http://127.0.0.1:3000`).
 
 ## Ejecutar comprobaciones
@@ -73,6 +73,8 @@ Todos los comandos se ejecutan desde la raíz del repositorio con Docker Desktop
   - `npx tsx tests/f02-rpc.test.ts`
 - **Suite de RPCs de disponibilidad, radio dinámico, ofertas y aceptación atómica (`F-03`):**
   - `npx tsx tests/f03-rpc.test.ts`
+- **Suite de RPCs de seguimiento en vivo, retiro, entrega con PIN y `No entregado` (`F-04`):**
+  - `npx tsx tests/f04-rpc.test.ts`
 - **Suite de aislamiento RLS, Storage privado y anti-escalada de rol:**
   - `npm run test:rls`
 - **Suite E2E en navegador real (Playwright + Chromium + Mailpit local):**

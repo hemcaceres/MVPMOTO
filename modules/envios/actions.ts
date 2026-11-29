@@ -8,13 +8,19 @@ import { createClient } from '@/lib/supabase/server';
 import { mapearCodigoErrorEnvio, parsearRespuestaEnvioRpc } from './errors';
 import type {
   CotizacionEnvio,
+  EntregaEnvioResultado,
   EnvioCreado,
   EstadoEnvio,
   LatLng,
+  NoEntregadoResultado,
   OrigenComercioInfo,
+  PinErrorEstado,
+  RetiroEnvioResultado,
   RutaGeoJson,
+  SeguimientoVivoCliente,
   SugerenciaDireccion,
 } from './types';
+import { obtenerSeguimientoVivoCliente } from './queries';
 
 export async function buscarDireccionesAction(
   query: string
@@ -240,4 +246,174 @@ export async function crearEnvioAction(input: {
     enFranjaCritica: Boolean(d.en_franja_critica),
     buscandoDesde: String(d.buscando_desde ?? ''),
   });
+}
+
+export async function retirarEnvioAction(
+  envioId: string
+): Promise<Result<RetiroEnvioResultado>> {
+  const id = envioId.trim();
+  if (!id) {
+    return err('ENVIO_NO_ENCONTRADO', 'No encontramos ese envío.');
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('retirar_envio', {
+    p_envio_id: id,
+  });
+
+  if (error) {
+    return err('RPC_ERROR', 'No pudimos registrar el retiro del paquete. Intentá otra vez.');
+  }
+
+  const parsed = parsearRespuestaEnvioRpc(
+    data,
+    'No pudimos registrar el retiro del paquete. Intentá otra vez.'
+  );
+  if (!parsed.ok) {
+    return err(parsed.code, parsed.message);
+  }
+
+  const d = parsed.data;
+  revalidatePath('/motociclista');
+  revalidatePath(`/cliente/envios/${id}`);
+
+  return ok({
+    envioId: String(d.envio_id ?? id),
+    estado: (d.estado as EstadoEnvio) ?? 'retirado',
+    retiradoEn: String(d.retirado_en ?? ''),
+    destinatarioTelefono: d.destinatario_telefono ? String(d.destinatario_telefono) : null,
+  });
+}
+
+export type EntregarEnvioActionResult = Result<EntregaEnvioResultado> & {
+  pinEstado?: PinErrorEstado;
+};
+
+export async function entregarEnvioAction(input: {
+  envioId: string;
+  pin: string;
+}): Promise<EntregarEnvioActionResult> {
+  const envioId = input.envioId.trim();
+  const pin = input.pin.trim();
+
+  if (!envioId) {
+    return err('ENVIO_NO_ENCONTRADO', 'No encontramos ese envío.');
+  }
+  if (!/^[0-9]{4}$/.test(pin)) {
+    return err('PIN_FORMATO_INVALIDO', 'Ingresá los 4 dígitos del PIN.');
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('entregar_envio', {
+    p_envio_id: envioId,
+    p_pin: pin,
+  });
+
+  if (error) {
+    return err('RPC_ERROR', 'No pudimos confirmar la entrega. Intentá otra vez.');
+  }
+
+  const parsed = parsearRespuestaEnvioRpc(
+    data,
+    'No pudimos confirmar la entrega. Intentá otra vez.'
+  );
+  if (!parsed.ok) {
+    const pinEstado =
+      parsed.data && typeof parsed.data.intentos_fallidos === 'number'
+        ? {
+            intentosFallidos: Number(parsed.data.intentos_fallidos),
+            intentosRestantes: Number(parsed.data.intentos_restantes ?? 0),
+            maxIntentos: Number(parsed.data.max_intentos ?? 5),
+            pinBloqueado: Boolean(parsed.data.pin_bloqueado),
+          }
+        : undefined;
+
+    if (pinEstado) {
+      revalidatePath('/motociclista');
+      revalidatePath(`/cliente/envios/${envioId}`);
+    }
+
+    return {
+      ...err<EntregaEnvioResultado>(parsed.code, parsed.message),
+      pinEstado,
+    };
+  }
+
+  const d = parsed.data;
+  revalidatePath('/motociclista');
+  revalidatePath(`/cliente/envios/${envioId}`);
+
+  return ok({
+    envioId: String(d.envio_id ?? envioId),
+    estado: (d.estado as EstadoEnvio) ?? 'entregado',
+    finalizadoEn: String(d.finalizado_en ?? ''),
+    gananciaMotociclistaCentavos: Number(d.ganancia_motociclista_centavos ?? 0),
+    recargoCentavos: Number(d.recargo_centavos ?? 0),
+    precioCentavos: Number(d.precio_centavos ?? 0),
+    enFranjaCritica: Boolean(d.en_franja_critica),
+    origenDireccion: String(d.origen_direccion ?? ''),
+    destinoDireccion: String(d.destino_direccion ?? ''),
+    descripcionPaquete: String(d.descripcion_paquete ?? ''),
+  });
+}
+
+export async function noEntregarEnvioAction(input: {
+  envioId: string;
+  motivo?: string | null;
+}): Promise<Result<NoEntregadoResultado>> {
+  const envioId = input.envioId.trim();
+  if (!envioId) {
+    return err('ENVIO_NO_ENCONTRADO', 'No encontramos ese envío.');
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('no_entregar_envio', {
+    p_envio_id: envioId,
+    p_motivo: input.motivo?.trim() || undefined,
+  });
+
+  if (error) {
+    return err('RPC_ERROR', 'No pudimos cerrar el envío como no entregado. Intentá otra vez.');
+  }
+
+  const parsed = parsearRespuestaEnvioRpc(
+    data,
+    'No pudimos cerrar el envío como no entregado. Intentá otra vez.'
+  );
+  if (!parsed.ok) {
+    return err(parsed.code, parsed.message);
+  }
+
+  const d = parsed.data;
+  revalidatePath('/motociclista');
+  revalidatePath(`/cliente/envios/${envioId}`);
+
+  return ok({
+    envioId: String(d.envio_id ?? envioId),
+    estado: (d.estado as EstadoEnvio) ?? 'no_entregado',
+    finalizadoEn: String(d.finalizado_en ?? ''),
+    origenDireccion: String(d.origen_direccion ?? ''),
+    origenLat: Number(d.origen_lat ?? 0),
+    origenLng: Number(d.origen_lng ?? 0),
+    destinoDireccion: String(d.destino_direccion ?? ''),
+    gananciaMotociclistaCentavos: Number(d.ganancia_motociclista_centavos ?? 0),
+    recargoCentavos: Number(d.recargo_centavos ?? 0),
+    enFranjaCritica: Boolean(d.en_franja_critica),
+  });
+}
+
+export async function obtenerSeguimientoVivoClienteAction(
+  envioId: string
+): Promise<Result<SeguimientoVivoCliente>> {
+  const id = envioId.trim();
+  if (!id) {
+    return err('ENVIO_NO_ENCONTRADO', 'No encontramos ese envío.');
+  }
+
+  const seguimiento = await obtenerSeguimientoVivoCliente(id);
+  if (!seguimiento) {
+    return err('ENVIO_NO_ENCONTRADO', 'No encontramos el seguimiento de ese envío.');
+  }
+
+  return ok(seguimiento);
 }

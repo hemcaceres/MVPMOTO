@@ -15,6 +15,11 @@ const MENSAJES_POR_CODIGO: Record<string, string> = {
   COTIZACION_YA_USADA: 'Esta cotización ya fue utilizada. Calculá un nuevo envío.',
   COTIZACION_VENCIDA: 'La cotización venció. Actualizá el precio antes de pedir.',
   PRECIO_CAMBIO: 'El precio cambió. Revisalo antes de pedir.',
+  ENVIO_NO_ENCONTRADO: 'No encontramos ese envío.',
+  ESTADO_INVALIDO: 'No podés realizar esta acción en el estado actual del envío.',
+  PIN_FORMATO_INVALIDO: 'Ingresá los 4 dígitos del PIN.',
+  PIN_INCORRECTO: 'PIN incorrecto. Revisalo con el cliente e intentá otra vez.',
+  PIN_BLOQUEADO: "Llamá al cliente o marcá 'No pude entregar'.",
   ORS_INDISPONIBLE: 'No pudimos buscar direcciones en este momento. Podés mover el pin en el mapa.',
   ORS_SIN_RUTA: 'No encontramos un recorrido entre esos puntos. Probá ajustando los pines.',
 };
@@ -31,7 +36,18 @@ export function sanitizeEnvioMessage(
   return trimmed;
 }
 
-export function mapearCodigoErrorEnvio(code: string, rawMessage?: string | null, fallback?: string): string {
+export function mapearCodigoErrorEnvio(
+  code: string,
+  rawMessage?: string | null,
+  fallback?: string,
+  data?: Record<string, unknown>
+): string {
+  if (code === 'PIN_INCORRECTO' && typeof data?.intentos_restantes === 'number') {
+    const restantes = Math.max(0, Math.floor(data.intentos_restantes));
+    return restantes === 1
+      ? 'PIN incorrecto. Te queda 1 intento.'
+      : `PIN incorrecto. Te quedan ${restantes} intentos.`;
+  }
   if (code && MENSAJES_POR_CODIGO[code]) {
     return MENSAJES_POR_CODIGO[code];
   }
@@ -71,16 +87,17 @@ export function parsearRespuestaEnvioRpc(
     };
   }
 
+  const extraData =
+    parsed.data && typeof parsed.data === 'object'
+      ? (parsed.data as Record<string, unknown>)
+      : undefined;
   const code = parsed.error?.code ?? 'RPC_RECHAZO';
-  const message = mapearCodigoErrorEnvio(code, parsed.error?.message, fallbackMessage);
+  const message = mapearCodigoErrorEnvio(code, parsed.error?.message, fallbackMessage, extraData);
 
   return {
     ok: false,
     code,
     message,
-    data:
-      parsed.data && typeof parsed.data === 'object'
-        ? (parsed.data as Record<string, unknown>)
-        : undefined,
+    data: extraData,
   };
 }

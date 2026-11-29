@@ -23,9 +23,11 @@ export function CoatiLogo({ className = 'h-10 w-10' }: { className?: string }) {
 export function CoatiIllustration({
   className = 'h-32 w-32',
   label = 'Ilustración de un coatí de motoMandado',
+  variant = 'default',
 }: {
   className?: string;
   label?: string;
+  variant?: 'default' | 'celebrando';
 }) {
   return (
     <svg
@@ -36,6 +38,15 @@ export function CoatiIllustration({
       role="img"
       aria-label={label}
     >
+      {variant === 'celebrando' && (
+        <g aria-hidden="true">
+          <circle cx="30" cy="24" r="4" fill="#E8A317" />
+          <circle cx="130" cy="22" r="4" fill="#1E5631" />
+          <circle cx="138" cy="46" r="3" fill="#B3401F" />
+          <circle cx="22" cy="52" r="3" fill="#1E5631" />
+          <path d="M50 18l5 6M112 16l-5 6M78 12v8" stroke="#E8A317" strokeWidth="3" strokeLinecap="round" />
+        </g>
+      )}
       {/* Fondo selva suave */}
       <ellipse cx="80" cy="102" rx="56" ry="8" fill="#E2E6E0" />
       {/* Hoja selva */}

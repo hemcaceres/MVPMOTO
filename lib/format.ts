@@ -32,3 +32,29 @@ export function formatDateTimeAr(value: string | Date): string {
     hour12: false,
   }).format(date);
 }
+
+/**
+ * Formatea una hora HH:MM en horario de Buenos Aires.
+ */
+export function formatTimeAr(value: string | Date): string {
+  const date = typeof value === 'string' ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return '--:--';
+  return new Intl.DateTimeFormat('es-AR', {
+    timeZone: AR_TIMEZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date);
+}
+
+/**
+ * Sanitiza un número telefónico para construir un enlace tel: seguro.
+ */
+export function sanitizeTelHref(phone: string | null | undefined): string | null {
+  if (!phone) return null;
+  const trimmed = phone.trim();
+  const hasPlus = trimmed.startsWith('+');
+  const digits = trimmed.replace(/\D/g, '');
+  if (!digits) return null;
+  return `tel:${hasPlus ? '+' : ''}${digits}`;
+}

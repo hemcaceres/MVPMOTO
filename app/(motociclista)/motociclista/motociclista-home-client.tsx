@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, MapPinOff, Navigation, WifiOff } from 'lucide-react';
 import { MapaEnvioDynamic } from '@/components/mapa-envio-dynamic';
@@ -21,6 +20,11 @@ import type {
   EstadoMotociclista,
   OfertaCercana,
 } from '@/modules/asignacion/types';
+import {
+  CierreEnvioClient,
+  EnvioActivoClient,
+  type CierreEnvioEstado,
+} from './envio-activo-client';
 
 function formatearDistancia(metros: number): string {
   if (!Number.isFinite(metros) || metros < 0) return '0 m';
@@ -75,7 +79,10 @@ export function MotociclistaHomeClient({
       : null
   );
   const [ofertas, setOfertas] = useState<OfertaCercana[]>(initialOfertas);
-  const envioActivo = initialEnvioActivo;
+  const [envioActivo, setEnvioActivo] = useState<EnvioActivoMotociclista | null>(
+    initialEnvioActivo
+  );
+  const [cierrePendiente, setCierrePendiente] = useState<CierreEnvioEstado | null>(null);
   const [ahoraMs] = useState(() => Date.now());
   const [sinUbicacion, setSinUbicacion] = useState(false);
   const [sinConexion, setSinConexion] = useState(
@@ -89,6 +96,27 @@ export function MotociclistaHomeClient({
   useEffect(() => {
     motoPosRef.current = motoPos;
   }, [motoPos]);
+
+  const [prevInitialDisponible, setPrevInitialDisponible] = useState(initialEstado.disponible);
+  if (prevInitialDisponible !== initialEstado.disponible) {
+    setPrevInitialDisponible(initialEstado.disponible);
+    setDisponible(initialEstado.disponible);
+  }
+
+  const [prevInitialOfertas, setPrevInitialOfertas] = useState(initialOfertas);
+  if (prevInitialOfertas !== initialOfertas) {
+    setPrevInitialOfertas(initialOfertas);
+    setOfertas(initialOfertas);
+  }
+
+  const [prevInitialEnvio, setPrevInitialEnvio] = useState(initialEnvioActivo);
+  if (
+    (prevInitialEnvio?.id ?? null) !== (initialEnvioActivo?.id ?? null) ||
+    prevInitialEnvio?.estado !== initialEnvioActivo?.estado
+  ) {
+    setPrevInitialEnvio(initialEnvioActivo);
+    setEnvioActivo(initialEnvioActivo);
+  }
 
   const suspendidoAdmin = initialEstado.suspendidoAdmin;
   const suspendidoTemporal =
@@ -200,7 +228,7 @@ export function MotociclistaHomeClient({
 
   // Realtime sobre public.ofertas + refresco periódico 15 s + visibilitychange
   useEffect(() => {
-    if (!disponible || envioActivo) {
+    if (!disponible || envioActivo || cierrePendiente) {
       return;
     }
 
@@ -261,7 +289,7 @@ export function MotociclistaHomeClient({
       document.removeEventListener('visibilitychange', handleVisibility);
       void supabase.removeChannel(channel);
     };
-  }, [disponible, envioActivo, initialEstado.perfilId, refrescarOfertas]);
+  }, [disponible, envioActivo, cierrePendiente, initialEstado.perfilId, refrescarOfertas]);
 
   async function handleToggleDisponible() {
     if (togglePending || estaSuspendido || datosIncompletos) return;
@@ -362,88 +390,37 @@ export function MotociclistaHomeClient({
     }
   }
 
-  const ofertaActual = !envioActivo && disponible && ofertas.length > 0 ? ofertas[0] : null;
+  const ofertaActual =
+    !envioActivo && !cierrePendiente && disponible && ofertas.length > 0 ? ofertas[0] : null;
 
-  // Vista puente de Envío aceptado (oculta pestañas inferiores y persiste tras recarga)
+  if (cierrePendiente) {
+    return (
+      <CierreEnvioClient
+        cierre={cierrePendiente}
+        motoPos={motoPos}
+        onListo={() => {
+          setCierrePendiente(null);
+          setEnvioActivo(null);
+          router.refresh();
+        }}
+      />
+    );
+  }
+
   if (envioActivo) {
     return (
-      <div className="fixed inset-0 z-50 mx-auto flex w-full max-w-[480px] flex-col bg-surface-base">
-        <style>{`nav[aria-label="Navegación principal"] { display: none !important; }`}</style>
-
-        {sinConexion && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="flex items-center justify-center gap-2 bg-ink-primary px-4 py-2 text-xs font-semibold text-on-action-primary"
-          >
-            <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Sin conexión. Reintentando…</span>
-          </div>
-        )}
-
-        <div className="relative h-[220px] w-full shrink-0">
-          <MapaEnvioDynamic
-            origen={{ lat: envioActivo.origenLat, lng: envioActivo.origenLng }}
-            destino={{ lat: envioActivo.destinoLat, lng: envioActivo.destinoLng }}
-            moto={motoPos}
-            rutaGeojson={envioActivo.rutaGeojson}
-            className="h-full w-full"
-            ariaLabel="Mapa del envío aceptado"
-          />
-        </div>
-
-        <section className="relative z-10 -mt-5 flex flex-1 flex-col gap-4 overflow-y-auto rounded-t-[20px] border-t border-border-hairline bg-surface-base px-4 pt-3 pb-6 shadow-[0_-8px_24px_rgba(18,26,20,0.12)]">
-          <div className="mx-auto h-1.5 w-10 rounded-full bg-border-hairline" aria-hidden="true" />
-
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center rounded-full bg-action-primary px-3 py-1 text-xs font-semibold text-on-action-primary">
-              Aceptado
-            </span>
-            <Link
-              href="/motociclista/cuenta"
-              className="inline-flex min-h-[48px] items-center px-2 text-xs font-semibold text-ink-secondary underline-offset-4 hover:text-ink-primary hover:underline"
-            >
-              Cuenta / Salir
-            </Link>
-          </div>
-
-          <div className="flex items-baseline justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold text-ink-secondary">Tu ganancia</p>
-              <p className="text-[32px] font-bold leading-[1.1] text-ink-primary">
-                {formatArsFromCents(envioActivo.gananciaMotociclistaCentavos)}
-              </p>
-            </div>
-            {envioActivo.recargoCentavos > 0 && (
-              <span className="inline-flex items-center rounded-full bg-[#E8A317] px-3 py-1 text-xs font-bold text-[#121A14]">
-                Plus +{formatArsFromCents(envioActivo.recargoCentavos)}
-              </span>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-3 rounded-[12px] border border-border-hairline bg-surface-raised p-4 text-sm">
-            <div>
-              <p className="text-xs text-ink-secondary">Origen</p>
-              <p className="font-semibold text-ink-primary">{envioActivo.origenDireccion}</p>
-            </div>
-            <div>
-              <p className="text-xs text-ink-secondary">Destino</p>
-              <p className="font-semibold text-ink-primary">{envioActivo.destinoDireccion}</p>
-            </div>
-            <div className="border-t border-border-hairline pt-2">
-              <p className="text-xs text-ink-secondary">Qué llevás</p>
-              <p className="font-medium text-ink-primary">{envioActivo.descripcionPaquete}</p>
-            </div>
-          </div>
-
-          <div className="rounded-[12px] border border-border-hairline bg-surface-base p-4 text-sm">
-            <p className="font-semibold text-ink-primary">Dejá la app abierta mientras repartís.</p>
-            <p className="mt-1 text-ink-secondary">
-              El retiro del paquete y la entrega con PIN llegan en la próxima etapa.
-            </p>
-          </div>
-        </section>
-      </div>
+      <EnvioActivoClient
+        envio={envioActivo}
+        motoPos={motoPos}
+        sinConexion={sinConexion}
+        onEstadoActualizado={(next) => {
+          setEnvioActivo((prev) => (prev ? { ...prev, ...next } : prev));
+        }}
+        onCierre={(cierre) => {
+          setCierrePendiente(cierre);
+          setEnvioActivo(null);
+        }}
+      />
     );
   }
 

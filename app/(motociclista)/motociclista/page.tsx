@@ -24,7 +24,6 @@ export default async function MotociclistaInicioPage() {
 
   return (
     <MotociclistaHomeClient
-      key={`${estadoMotociclista.disponible}-${envioActivo?.id ?? 'none'}`}
       initialEstado={estadoMotociclista}
       initialOfertas={ofertas}
       initialEnvioActivo={envioActivo}

@@ -7,6 +7,7 @@ import type {
   OrigenComercioInfo,
   RolClienteEnvio,
   RutaGeoJson,
+  SeguimientoVivoCliente,
 } from './types';
 
 export async function obtenerOrigenComercio(): Promise<OrigenComercioInfo | null> {
@@ -93,10 +94,61 @@ export async function obtenerEnvioClientePorId(
     precioCentavos: Number(row.precio_centavos ?? 0),
     enFranjaCritica: Boolean(row.en_franja_critica),
     buscandoDesde: typeof row.buscando_desde === 'string' ? row.buscando_desde : null,
+    aceptadoEn: typeof row.aceptado_en === 'string' ? row.aceptado_en : null,
+    retiradoEn: typeof row.retirado_en === 'string' ? row.retirado_en : null,
+    finalizadoEn: typeof row.finalizado_en === 'string' ? row.finalizado_en : null,
     creadoEn: String(row.creado_en ?? ''),
     pinVisible: typeof row.pin_visible === 'string' ? row.pin_visible : null,
+    pinBloqueado: Boolean(row.pin_bloqueado),
     motociclistaNombre:
       typeof row.motociclista_nombre === 'string' ? row.motociclista_nombre : null,
+    motociclistaId: typeof row.motociclista_id === 'string' ? row.motociclista_id : null,
+    motociclistaTelefono:
+      typeof row.motociclista_telefono === 'string' ? row.motociclista_telefono : null,
+    motociclistaLat: typeof row.motociclista_lat === 'number' ? row.motociclista_lat : null,
+    motociclistaLng: typeof row.motociclista_lng === 'number' ? row.motociclista_lng : null,
+    motociclistaRumbo: typeof row.motociclista_rumbo === 'number' ? row.motociclista_rumbo : null,
+    motociclistaActualizadoEn:
+      typeof row.motociclista_actualizado_en === 'string' ? row.motociclista_actualizado_en : null,
+  };
+}
+
+export async function obtenerSeguimientoVivoCliente(
+  envioId: string
+): Promise<SeguimientoVivoCliente | null> {
+  if (!envioId) return null;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('obtener_seguimiento_vivo_cliente', {
+    p_envio_id: envioId,
+  });
+
+  if (error || !data || typeof data !== 'object' || Array.isArray(data)) {
+    return null;
+  }
+
+  const row = data as Record<string, unknown>;
+  if (typeof row.envio_id !== 'string') {
+    return null;
+  }
+
+  return {
+    envioId: row.envio_id,
+    estado: row.estado as EstadoEnvio,
+    motociclistaNombre:
+      typeof row.motociclista_nombre === 'string' ? row.motociclista_nombre : null,
+    aceptadoEn: typeof row.aceptado_en === 'string' ? row.aceptado_en : null,
+    retiradoEn: typeof row.retirado_en === 'string' ? row.retirado_en : null,
+    finalizadoEn: typeof row.finalizado_en === 'string' ? row.finalizado_en : null,
+    pinBloqueado: Boolean(row.pin_bloqueado),
+    motociclistaId: typeof row.motociclista_id === 'string' ? row.motociclista_id : null,
+    motociclistaTelefono:
+      typeof row.motociclista_telefono === 'string' ? row.motociclista_telefono : null,
+    motociclistaLat: typeof row.motociclista_lat === 'number' ? row.motociclista_lat : null,
+    motociclistaLng: typeof row.motociclista_lng === 'number' ? row.motociclista_lng : null,
+    motociclistaRumbo: typeof row.motociclista_rumbo === 'number' ? row.motociclista_rumbo : null,
+    motociclistaActualizadoEn:
+      typeof row.motociclista_actualizado_en === 'string' ? row.motociclista_actualizado_en : null,
   };
 }
 
