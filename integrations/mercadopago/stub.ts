@@ -1,0 +1,77 @@
+import {
+  MpError,
+  type CrearPreferenciaMpInput,
+  type CrearPreferenciaMpResult,
+  type EjecutarReembolsoMpInput,
+  type EjecutarReembolsoMpResult,
+  type PagoMpDetalle,
+} from './types';
+
+/**
+ * Formato determinista para pagos stub locales:
+ * stub_pay__<envioId>__<estado>__<montoCentavos>__<nonce>
+ */
+export function construirStubPaymentId(params: {
+  envioId: string;
+  estado: string;
+  montoCentavos: number;
+  nonce?: string;
+}): string {
+  const nonce = params.nonce ?? String(Date.now());
+  return `stub_pay__${params.envioId}__${params.estado}__${params.montoCentavos}__${nonce}`;
+}
+
+export function crearPreferenciaMpStub(input: CrearPreferenciaMpInput): CrearPreferenciaMpResult {
+  const preferenceId = `stub_pref_${input.envioId}`;
+  const sandboxPath = `/pago/sandbox-local?envioId=${encodeURIComponent(input.envioId)}&preferenceId=${encodeURIComponent(preferenceId)}`;
+
+  return {
+    preferenceId,
+    initPoint: sandboxPath,
+    sandboxInitPoint: sandboxPath,
+    mode: 'stub',
+  };
+}
+
+export function obtenerPagoMpStub(mpPaymentId: string): PagoMpDetalle {
+  if (mpPaymentId.startsWith('stub_transient_')) {
+    throw new MpError('MP_TRANSITORIO', 'Error transitorio simulado al consultar Mercado Pago.', true);
+  }
+
+  const parts = mpPaymentId.split('__');
+  if (parts.length < 5 || parts[0] !== 'stub_pay') {
+    throw new MpError('MP_ERROR', `Pago stub no reconocido: ${mpPaymentId}`, false);
+  }
+
+  const [, envioId, estado, montoRaw] = parts;
+  const montoCentavos = Number(montoRaw);
+  if (!envioId || !estado || !Number.isFinite(montoCentavos) || montoCentavos <= 0) {
+    throw new MpError('MP_ERROR', `Datos inválidos en pago stub: ${mpPaymentId}`, false);
+  }
+
+  return {
+    mpPaymentId,
+    mpPreferenceId: `stub_pref_${envioId}`,
+    envioId,
+    estado,
+    estadoDetalle: estado === 'approved' ? 'accredited' : 'cc_rejected_other_reason',
+    montoCentavos: Math.round(montoCentavos),
+    moneda: 'ARS',
+    payloadResumen: {
+      source: 'stub',
+      id: mpPaymentId,
+      status: estado,
+      external_reference: envioId,
+      transaction_amount: Math.round(montoCentavos) / 100,
+      currency_id: 'ARS',
+    },
+  };
+}
+
+export function ejecutarReembolsoMpStub(input: EjecutarReembolsoMpInput): EjecutarReembolsoMpResult {
+  return {
+    mpRefundId: `stub_ref_${input.mpPaymentId}_${input.idempotencyKey.slice(-8)}`,
+    estado: 'approved',
+    montoCentavos: input.montoCentavos ?? null,
+  };
+}

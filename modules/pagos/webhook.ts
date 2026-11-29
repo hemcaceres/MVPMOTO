@@ -1,0 +1,185 @@
+import {
+  getMpMode,
+  getMpWebhookSecret,
+  MpError,
+  obtenerPagoMp,
+  verificarWebhookMp,
+} from '@/integrations/mercadopago';
+import type { Json } from '@/lib/database.types';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { parsearRespuestaPagoRpc } from './errors';
+import type { ProcesarWebhookMpResult } from './types';
+
+type WebhookBody = {
+  type?: unknown;
+  topic?: unknown;
+  action?: unknown;
+  data?: {
+    id?: unknown;
+  };
+  id?: unknown;
+};
+
+export async function procesarWebhookMercadoPago(input: {
+  xSignature: string | null;
+  xRequestId: string | null;
+  rawBody: string;
+  nowSeconds?: number;
+}): Promise<ProcesarWebhookMpResult> {
+  let secret: string;
+  try {
+    // Fail-closed: validar MP_MODE y MP_WEBHOOK_SECRET antes de operar
+    getMpMode();
+    secret = getMpWebhookSecret();
+  } catch (error) {
+    if (error instanceof MpError) {
+      return {
+        status: 500,
+        ok: false,
+        code: error.code,
+        message: error.message,
+      };
+    }
+    return {
+      status: 500,
+      ok: false,
+      code: 'MP_CONFIG_INVALIDA',
+      message: 'Configuración de pagos inválida.',
+    };
+  }
+
+  let body: WebhookBody;
+  try {
+    body = JSON.parse(input.rawBody) as WebhookBody;
+  } catch {
+    return {
+      status: 400,
+      ok: false,
+      code: 'PAYLOAD_INVALIDO',
+      message: 'Cuerpo JSON inválido.',
+    };
+  }
+
+  const dataIdRaw = body?.data?.id ?? body?.id;
+  const dataId =
+    typeof dataIdRaw === 'string' || typeof dataIdRaw === 'number'
+      ? String(dataIdRaw).trim()
+      : null;
+
+  const firma = verificarWebhookMp({
+    xSignature: input.xSignature,
+    xRequestId: input.xRequestId,
+    dataId,
+    secret,
+    nowSeconds: input.nowSeconds,
+  });
+
+  if (!firma.ok) {
+    return {
+      status: 401,
+      ok: false,
+      code: firma.code,
+      message: firma.message,
+    };
+  }
+
+  const eventType =
+    typeof body.type === 'string'
+      ? body.type.trim().toLowerCase()
+      : typeof body.topic === 'string'
+        ? body.topic.trim().toLowerCase()
+        : '';
+
+  if (eventType !== 'payment') {
+    return {
+      status: 200,
+      ok: true,
+      ignored: true,
+    };
+  }
+
+  if (!dataId) {
+    return {
+      status: 200,
+      ok: true,
+      ignored: true,
+    };
+  }
+
+  let pago;
+  try {
+    pago = await obtenerPagoMp(dataId);
+  } catch (error) {
+    if (error instanceof MpError && error.transient) {
+      // DEC-14: HTTP 503 únicamente ante falla transitoria al consultar autoritativamente el pago en MP
+      return {
+        status: 503,
+        ok: false,
+        code: error.code,
+        message: error.message,
+      };
+    }
+    return {
+      status: 200,
+      ok: true,
+      ignored: true,
+      code: error instanceof MpError ? error.code : 'MP_ERROR',
+    };
+  }
+
+  const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!pago.envioId || !UUID_REGEX.test(pago.envioId)) {
+    return {
+      status: 200,
+      ok: true,
+      ignored: true,
+    };
+  }
+
+  const admin = createAdminClient();
+  const { data: rpcRes, error: rpcErr } = await admin.rpc('procesar_pago_mercadopago', {
+    p_envio_id: pago.envioId,
+    p_mp_payment_id: pago.mpPaymentId,
+    p_mp_preference_id: pago.mpPreferenceId ?? '',
+    p_estado: pago.estado,
+    p_estado_detalle: pago.estadoDetalle ?? '',
+    p_monto_centavos: pago.montoCentavos,
+    p_moneda: pago.moneda,
+    p_payload_resumen: pago.payloadResumen as Json,
+  });
+
+  if (rpcErr) {
+    return {
+      status: 500,
+      ok: false,
+      code: 'RPC_ERROR',
+      message: 'Error al registrar el pago.',
+    };
+  }
+
+  const parsed = parsearRespuestaPagoRpc(rpcRes, 'Error al registrar el pago.');
+  if (!parsed.ok) {
+    // Si el envío no existe, respondemos 200 para evitar reintentos infinitos de MP
+    return {
+      status: 200,
+      ok: true,
+      ignored: true,
+      code: parsed.code,
+      message: parsed.message,
+    };
+  }
+
+  const d = parsed.data;
+  return {
+    status: 200,
+    ok: true,
+    data: {
+      envioId: String(d.envio_id ?? pago.envioId),
+      pagoId: String(d.pago_id ?? ''),
+      idempotente: Boolean(d.idempotente),
+      estadoEnvio: String(d.estado_envio ?? ''),
+      resultado: String(d.resultado ?? ''),
+      reembolsoId: typeof d.reembolso_id === 'string' ? d.reembolso_id : null,
+    },
+  };
+}

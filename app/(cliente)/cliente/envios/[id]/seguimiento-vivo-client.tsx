@@ -1,13 +1,21 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Phone, WifiOff } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { AlertCircle, ArrowLeft, Phone, WifiOff } from 'lucide-react';
 import { CoatiIllustration } from '@/components/coati-illustration';
 import { MapaEnvioDynamic } from '@/components/mapa-envio-dynamic';
 import { formatArsFromCents, formatTimeAr, sanitizeTelHref } from '@/lib/format';
 import { createClient } from '@/lib/supabase/client';
-import { obtenerSeguimientoVivoClienteAction } from '@/modules/envios/actions';
+import {
+  obtenerEnvioClienteAction,
+  obtenerSeguimientoVivoClienteAction,
+} from '@/modules/envios/actions';
+import {
+  cancelarEnvioClienteAction,
+  crearPreferenciaPagoEnvioAction,
+} from '@/modules/pagos/actions';
 import type { EnvioClienteResumen, EstadoEnvio, LatLng } from '@/modules/envios/types';
 import { TiempoTranscurrido } from './tiempo-transcurrido';
 
@@ -30,7 +38,7 @@ const ESTADO_BADGE: Record<EstadoEnvio, { label: string; className: string }> = 
   },
   entregado: {
     label: 'Entregado',
-    className: 'bg-[#1E5631] text-white',
+    className: 'bg-status-success text-on-action-primary',
   },
   cancelado: {
     label: 'Cancelado',
@@ -47,7 +55,33 @@ export function SeguimientoVivoClient({
 }: {
   initialEnvio: EnvioClienteResumen;
 }) {
+  const router = useRouter();
   const [estado, setEstado] = useState<EstadoEnvio>(initialEnvio.estado);
+  const [pinVisible, setPinVisible] = useState<string | null>(initialEnvio.pinVisible ?? null);
+  const [buscandoDesde, setBuscandoDesde] = useState<string | null>(
+    initialEnvio.buscandoDesde ?? null
+  );
+  const [cargoCancelacionCentavos, setCargoCancelacionCentavos] = useState<number>(
+    initialEnvio.cargoCancelacionCentavos ?? 0
+  );
+  const [reembolsoEstado, setReembolsoEstado] = useState<string | null>(
+    initialEnvio.reembolsoEstado ?? null
+  );
+  const [reembolsoMontoCentavos, setReembolsoMontoCentavos] = useState<number | null>(
+    initialEnvio.reembolsoMontoCentavos ?? null
+  );
+  const [reembolsoMotivo, setReembolsoMotivo] = useState<string | null>(
+    initialEnvio.reembolsoMotivo ?? null
+  );
+  const [ultimoPagoEstado, setUltimoPagoEstado] = useState<string | null>(
+    initialEnvio.ultimoPagoEstado ?? null
+  );
+  const [cancelacionMotivo, setCancelacionMotivo] = useState<string | null>(
+    initialEnvio.cancelacionMotivo ?? null
+  );
+  const [cancelacionEstadoAnterior, setCancelacionEstadoAnterior] = useState<EstadoEnvio | null>(
+    initialEnvio.cancelacionEstadoAnterior ?? null
+  );
   const [motociclistaNombre, setMotociclistaNombre] = useState<string | null>(
     initialEnvio.motociclistaNombre ?? null
   );
@@ -73,6 +107,12 @@ export function SeguimientoVivoClient({
   const [sinConexion, setSinConexion] = useState<boolean>(
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
+  const [reintentarPending, setReintentarPending] = useState(false);
+  const [confirmarCancelar, setConfirmarCancelar] = useState(false);
+  const [cancelarConCargo, setCancelarConCargo] = useState(false);
+  const [cancelarPending, setCancelarPending] = useState(false);
+  const [accionError, setAccionError] = useState<string | null>(null);
+  const prevEstadoRef = useRef<EstadoEnvio>(initialEnvio.estado);
 
   const esSeguimientoActivo =
     estado === 'pendiente_pago' ||
@@ -80,6 +120,8 @@ export function SeguimientoVivoClient({
     estado === 'aceptado' ||
     estado === 'retirado';
   const esEnCursoConMoto = estado === 'aceptado' || estado === 'retirado';
+  const puedeCancelar =
+    estado === 'pendiente_pago' || estado === 'buscando' || estado === 'aceptado';
 
   const refrescarSeguimiento = useCallback(async () => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -103,6 +145,37 @@ export function SeguimientoVivoClient({
       setMotociclistaId(seg.motociclistaId);
       setMotociclistaTelefono(seg.motociclistaTelefono);
       setFinalizadoEn(seg.finalizadoEn);
+      setCargoCancelacionCentavos(seg.cargoCancelacionCentavos);
+      setReembolsoEstado(seg.reembolsoEstado);
+      setReembolsoMontoCentavos(seg.reembolsoMontoCentavos);
+      setReembolsoMotivo(seg.reembolsoMotivo);
+      setUltimoPagoEstado(seg.ultimoPagoEstado);
+      setCancelacionMotivo(seg.cancelacionMotivo ?? null);
+      setCancelacionEstadoAnterior(seg.cancelacionEstadoAnterior ?? null);
+
+      const estadoPrevio = prevEstadoRef.current;
+      prevEstadoRef.current = seg.estado;
+
+      if (
+        (seg.estado === 'buscando' || seg.estado === 'aceptado' || seg.estado === 'retirado') &&
+        (!pinVisible || (seg.estado === 'buscando' && estadoPrevio !== 'buscando'))
+      ) {
+        const fullRes = await obtenerEnvioClienteAction(initialEnvio.id);
+        if (fullRes.ok) {
+          setPinVisible(fullRes.data.pinVisible);
+          setBuscandoDesde(fullRes.data.buscandoDesde);
+        }
+      }
+
+      if (
+        seg.estado === 'retirado' ||
+        seg.estado === 'entregado' ||
+        seg.estado === 'no_entregado' ||
+        seg.estado === 'cancelado'
+      ) {
+        setConfirmarCancelar(false);
+        setCancelarConCargo(false);
+      }
 
       if (
         (seg.estado === 'aceptado' || seg.estado === 'retirado') &&
@@ -120,7 +193,7 @@ export function SeguimientoVivoClient({
     } catch {
       setSinConexion(true);
     }
-  }, [initialEnvio.id]);
+  }, [initialEnvio.id, pinVisible]);
 
   // Conectividad online/offline
   useEffect(() => {
@@ -160,6 +233,7 @@ export function SeguimientoVivoClient({
         (payload) => {
           const updated = payload.new as {
             estado?: EstadoEnvio;
+            buscando_desde?: string | null;
             finalizado_en?: string | null;
           } | null;
           if (updated?.estado) {
@@ -171,6 +245,9 @@ export function SeguimientoVivoClient({
             ) {
               setMotoPos(null);
             }
+          }
+          if (typeof updated?.buscando_desde === 'string') {
+            setBuscandoDesde(updated.buscando_desde);
           }
           if (typeof updated?.finalizado_en === 'string') {
             setFinalizadoEn(updated.finalizado_en);
@@ -255,8 +332,88 @@ export function SeguimientoVivoClient({
 
   const nombreMoto = motociclistaNombre?.trim() || 'El motociclista';
   const telHref = esEnCursoConMoto ? sanitizeTelHref(motociclistaTelefono) : null;
-  const mostrarPin = Boolean(initialEnvio.pinVisible && esSeguimientoActivo);
+  const mostrarPin = Boolean(
+    pinVisible && (estado === 'buscando' || estado === 'aceptado' || estado === 'retirado')
+  );
   const horaFinal = finalizadoEn ? formatTimeAr(finalizadoEn) : formatTimeAr(new Date());
+
+  const esExpiradoBuscando =
+    estado === 'cancelado' &&
+    (reembolsoMotivo === 'expiracion' ||
+      cancelacionMotivo === 'Expiración automática sin motociclista');
+  const esExpiradoPendientePago =
+    estado === 'cancelado' && cancelacionMotivo === 'Expiración automática de pago pendiente';
+  const esCanceladoConCargo =
+    estado === 'cancelado' &&
+    !esExpiradoBuscando &&
+    !esExpiradoPendientePago &&
+    (reembolsoMotivo === 'cancelacion_aceptado' ||
+      cancelacionEstadoAnterior === 'aceptado' ||
+      Boolean(motociclistaNombre));
+
+  async function handleReintentarPago() {
+    if (reintentarPending) return;
+    setReintentarPending(true);
+    setAccionError(null);
+    try {
+      const res = await crearPreferenciaPagoEnvioAction(initialEnvio.id);
+      if (!res.ok) {
+        setAccionError(res.error.message);
+        await refrescarSeguimiento();
+        return;
+      }
+      if (res.data.initPoint.startsWith('http://') || res.data.initPoint.startsWith('https://')) {
+        window.location.assign(res.data.initPoint);
+      } else {
+        router.push(res.data.initPoint);
+      }
+    } catch {
+      setAccionError('Sin conexión. Intentá otra vez.');
+    } finally {
+      setReintentarPending(false);
+    }
+  }
+
+  function handleIniciarCancelar() {
+    setAccionError(null);
+    setCancelarConCargo(estado === 'aceptado');
+    setConfirmarCancelar(true);
+  }
+
+  async function handleConfirmarCancelar() {
+    if (cancelarPending) return;
+    setCancelarPending(true);
+    setAccionError(null);
+    try {
+      const res = await cancelarEnvioClienteAction({
+        envioId: initialEnvio.id,
+        aceptarCargo: cancelarConCargo,
+      });
+
+      if (!res.ok) {
+        if (res.error.code === 'REQUIERE_CONFIRMACION_CARGO') {
+          if (typeof res.cargoCancelacionCentavos === 'number') {
+            setCargoCancelacionCentavos(res.cargoCancelacionCentavos);
+          }
+          setCancelarConCargo(true);
+          setConfirmarCancelar(true);
+          await refrescarSeguimiento();
+          return;
+        }
+        setAccionError(res.error.message);
+        await refrescarSeguimiento();
+        return;
+      }
+
+      setConfirmarCancelar(false);
+      setCancelarConCargo(false);
+      await refrescarSeguimiento();
+    } catch {
+      setAccionError('Sin conexión. Intentá otra vez.');
+    } finally {
+      setCancelarPending(false);
+    }
+  }
 
   return (
     <div className="-mx-4 -mt-5 flex min-h-[calc(100dvh-4.5rem)] flex-col">
@@ -297,8 +454,14 @@ export function SeguimientoVivoClient({
 
           <div className="flex items-center gap-2">
             <TiempoTranscurrido
-              desdeIso={initialEnvio.buscandoDesde ?? initialEnvio.creadoEn}
-              hastaIso={!esSeguimientoActivo ? (finalizadoEn ?? new Date().toISOString()) : null}
+              desdeIso={buscandoDesde ?? initialEnvio.creadoEn}
+              hastaIso={
+                estado === 'pendiente_pago'
+                  ? initialEnvio.creadoEn
+                  : !esSeguimientoActivo
+                    ? (finalizadoEn ?? initialEnvio.creadoEn)
+                    : null
+              }
             />
             <span className={`rounded-full px-3 py-1 text-xs font-semibold ${badge.className}`}>
               {badge.label}
@@ -307,6 +470,36 @@ export function SeguimientoVivoClient({
         </div>
 
         <div aria-live="polite" className="flex flex-col gap-4">
+          {estado === 'pendiente_pago' && (
+            <div className="flex flex-col gap-3 rounded-[12px] bg-surface-raised p-4">
+              <div className="flex items-center gap-3">
+                <CoatiIllustration
+                  className="h-16 w-20 shrink-0"
+                  label="Coatí confirmando pago"
+                />
+                <div>
+                  <h1 className="text-[20px] font-bold leading-tight text-ink-primary">
+                    Estamos confirmando tu pago…
+                  </h1>
+                  <p className="mt-1 text-sm text-ink-secondary">
+                    {ultimoPagoEstado === 'rejected'
+                      ? 'El último intento fue rechazado. Podés reintentar el pago o cancelar.'
+                      : 'Aguardá unos segundos o reintentá si volviste sin completar el pago.'}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={reintentarPending || cancelarPending}
+                onClick={() => void handleReintentarPago()}
+                className="flex min-h-[48px] w-full items-center justify-center rounded-[12px] bg-action-primary px-4 text-base font-semibold text-on-action-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {reintentarPending ? 'Abriendo pago…' : 'Reintentar pago'}
+              </button>
+            </div>
+          )}
+
           {estado === 'buscando' && (
             <div className="flex items-center gap-3 rounded-[12px] bg-surface-raised p-3">
               <CoatiIllustration
@@ -450,18 +643,115 @@ export function SeguimientoVivoClient({
               </Link>
             </div>
           )}
+          {estado === 'cancelado' && (
+            <div className="flex flex-col gap-3 rounded-[12px] bg-surface-raised p-4">
+              <div>
+                <h1 className="text-[20px] font-bold leading-tight text-ink-primary">
+                  {esExpiradoBuscando
+                    ? initialEnvio.tipoCliente === 'particular'
+                      ? reembolsoEstado === 'aprobado'
+                        ? 'No encontramos moto. Te devolvimos la plata.'
+                        : 'No encontramos moto. Te vamos a devolver la plata.'
+                      : 'No encontramos moto. No se cobró nada.'
+                    : esExpiradoPendientePago
+                      ? 'El tiempo para pagar venció. No se cobró nada.'
+                      : esCanceladoConCargo
+                        ? 'Cancelaste el envío'
+                        : 'Cancelaste el envío sin cargo'}
+                </h1>
+                {!esExpiradoBuscando && !esExpiradoPendientePago && (
+                  <p className="mt-1 text-sm text-ink-secondary">
+                    {esCanceladoConCargo
+                      ? `Se aplicó un cargo de cancelación de ${formatArsFromCents(cargoCancelacionCentavos)}.${
+                          initialEnvio.tipoCliente === 'particular' &&
+                          typeof reembolsoMontoCentavos === 'number' &&
+                          reembolsoMontoCentavos > 0
+                            ? ` Te devolvemos ${formatArsFromCents(reembolsoMontoCentavos)}.`
+                            : ''
+                        }`
+                      : initialEnvio.tipoCliente === 'particular' &&
+                          reembolsoMotivo === 'cancelacion_buscando'
+                        ? reembolsoEstado === 'aprobado'
+                          ? 'Te devolvimos la plata.'
+                          : 'Te vamos a devolver la plata.'
+                        : 'No se cobró nada.'}
+                  </p>
+                )}
+              </div>
+              <Link
+                href="/cliente"
+                className="flex min-h-[48px] w-full items-center justify-center rounded-[12px] bg-action-primary px-4 text-base font-semibold text-on-action-primary transition-opacity hover:opacity-90"
+              >
+                Volver a pedir
+              </Link>
+            </div>
+          )}
+
+          {accionError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-[12px] border border-status-error/30 bg-status-error/10 p-3 text-sm font-medium text-status-error"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{accionError}</span>
+            </div>
+          )}
+
+          {puedeCancelar && (
+            !confirmarCancelar ? (
+              <button
+                type="button"
+                disabled={cancelarPending || reintentarPending}
+                onClick={handleIniciarCancelar}
+                className="flex min-h-[48px] w-full items-center justify-center rounded-[12px] border border-status-error/30 bg-surface-raised px-4 text-base font-semibold text-status-error transition-colors hover:bg-status-error/10 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+            ) : (
+              <div className="flex flex-col gap-2.5 rounded-[12px] border border-status-error/30 bg-surface-raised p-3">
+                <p className="text-center text-sm font-semibold text-ink-primary">
+                  {cancelarConCargo
+                    ? `Si cancelás ahora, se aplica un cargo de cancelación de ${formatArsFromCents(cargoCancelacionCentavos)}.`
+                    : '¿Confirmás cancelar el envío? Es gratis.'}
+                </p>
+                <button
+                  type="button"
+                  disabled={cancelarPending}
+                  onClick={() => void handleConfirmarCancelar()}
+                  className="flex min-h-[48px] w-full items-center justify-center rounded-[12px] bg-status-error px-4 text-base font-semibold text-on-action-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {cancelarPending
+                    ? 'Cancelando…'
+                    : cancelarConCargo
+                      ? 'Confirmar y aceptar cargo'
+                      : 'Confirmar cancelación'}
+                </button>
+                <button
+                  type="button"
+                  disabled={cancelarPending}
+                  onClick={() => {
+                    setConfirmarCancelar(false);
+                    setCancelarConCargo(false);
+                  }}
+                  className="flex min-h-[48px] w-full items-center justify-center rounded-[12px] bg-surface-base px-4 text-base font-semibold text-ink-primary"
+                >
+                  Volver
+                </button>
+              </div>
+            )
+          )}
         </div>
 
-        {mostrarPin && initialEnvio.pinVisible && (
+        {mostrarPin && pinVisible && (
           <div className="flex flex-col items-center rounded-[12px] border border-border-hairline bg-surface-raised px-4 py-4 text-center">
             <p className="text-sm font-semibold text-ink-primary">
               Dale este PIN a quien recibe:
             </p>
             <p
               className="mt-2 font-mono text-[40px] font-bold leading-none tracking-[0.3em] text-ink-primary"
-              aria-label={`PIN de entrega: ${initialEnvio.pinVisible.split('').join(' ')}`}
+              aria-label={`PIN de entrega: ${pinVisible.split('').join(' ')}`}
             >
-              {initialEnvio.pinVisible}
+              {pinVisible}
             </p>
           </div>
         )}

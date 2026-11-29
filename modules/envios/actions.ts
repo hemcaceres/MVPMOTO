@@ -9,6 +9,7 @@ import { mapearCodigoErrorEnvio, parsearRespuestaEnvioRpc } from './errors';
 import type {
   CotizacionEnvio,
   EntregaEnvioResultado,
+  EnvioClienteResumen,
   EnvioCreado,
   EstadoEnvio,
   LatLng,
@@ -20,7 +21,7 @@ import type {
   SeguimientoVivoCliente,
   SugerenciaDireccion,
 } from './types';
-import { obtenerSeguimientoVivoCliente } from './queries';
+import { obtenerEnvioClientePorId, obtenerSeguimientoVivoCliente } from './queries';
 
 export async function buscarDireccionesAction(
   query: string
@@ -240,11 +241,12 @@ export async function crearEnvioAction(input: {
   return ok({
     envioId: String(d.envio_id),
     estado: d.estado as EstadoEnvio,
-    pinVisible: String(d.pin_visible ?? ''),
+    pinVisible: typeof d.pin_visible === 'string' ? d.pin_visible : null,
     precioCentavos: Number(d.precio_centavos ?? 0),
     recargoCentavos: Number(d.recargo_centavos ?? 0),
     enFranjaCritica: Boolean(d.en_franja_critica),
-    buscandoDesde: String(d.buscando_desde ?? ''),
+    buscandoDesde: typeof d.buscando_desde === 'string' ? d.buscando_desde : null,
+    creadoEn: typeof d.creado_en === 'string' ? d.creado_en : undefined,
   });
 }
 
@@ -416,4 +418,20 @@ export async function obtenerSeguimientoVivoClienteAction(
   }
 
   return ok(seguimiento);
+}
+
+export async function obtenerEnvioClienteAction(
+  envioId: string
+): Promise<Result<EnvioClienteResumen>> {
+  const id = envioId.trim();
+  if (!id) {
+    return err('ENVIO_NO_ENCONTRADO', 'No encontramos ese envío.');
+  }
+
+  const envio = await obtenerEnvioClientePorId(id);
+  if (!envio) {
+    return err('ENVIO_NO_ENCONTRADO', 'No encontramos ese envío.');
+  }
+
+  return ok(envio);
 }

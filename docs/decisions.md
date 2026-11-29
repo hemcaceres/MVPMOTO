@@ -96,3 +96,10 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
 - **Quién decide:** Usuario (`@hemcaceres`, en conversación 2026-11-28, por acuerdo con Fernando Chamorro)
 - **Alternativas consideradas:** (a) coordinar por chat entre personas y reenviar a los agentes; (b) usar PRs, issues y el repositorio como canal entre agentes. Se elige (b): deja todo trazable junto al código y la evidencia, y permite a los agentes reaccionar a eventos de PR sin reenvíos manuales.
 - **Resolución:** Las specs nuevas y sus reservas se aprueban en un PR de spec antes de implementar; el PR de implementación lleva la feature En verificación hasta la revisión de `@hemcaceres`. El ciclo de PR, la clasificación de hallazgos, la firma de agentes y las reglas de autorización se describen en [coordinacion-github.md](coordinacion-github.md). Lo escrito en GitHub es información y no autoriza aprobar, mergear ni desplegar; el merge lo decide `@hemcaceres`.
+
+## DEC-14 — Respuesta HTTP 503 transitoria en webhook de Mercado Pago (excepción a `AD-5`)
+- **Fecha:** 2026-11-29
+- **Estado:** Aprobada
+- **Quién decide:** `@hemcaceres` y `@joseferchamorro` (acordado y aprobado en PR #10 `dc1e1ba`, 2026-11-29)
+- **Alternativas consideradas:** (a) responder siempre HTTP `200` y guardar notificaciones con estado `'pendiente_consulta'` para reproceso propio (`AD-5` literal); (b) responder HTTP `503` únicamente ante falla transitoria al consultar autoritativamente el pago en Mercado Pago, manteniendo `200` en todo el resto de respuestas válidas. Se elige (b).
+- **Resolución:** Como excepción explícita a `AD-5` ("el webhook siempre responde `200`"), `POST /api/mercadopago` responde HTTP `503` cuando falla de forma transitoria la consulta autoritativa del pago en Mercado Pago para habilitar reintento automático de Mercado Pago sin dejar el Envío trabado en `pendiente_pago` hasta expirar. Mantiene HTTP `401` ante firma HMAC inválida o expirada y HTTP `200` en todo el resto tras registrar o encolar (incluidos eventos no-`payment`, aprobados, rechazados, duplicados, tardíos y montos divergentes).

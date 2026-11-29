@@ -522,24 +522,28 @@ test.describe('F-02 E2E: Mapa Leaflet/OSM, zona, origen fijo/eventual, cotizaci�
     await expect(page.getByRole('heading', { name: 'Confirmar envío' })).toBeVisible();
     await expect(page.getByText('Precio base')).toBeVisible();
     await expect(page.getByText('Total', { exact: true })).toBeVisible();
-    await expect(page.getByText('El pago con Mercado Pago se habilita pronto.')).toBeVisible();
+    await expect(page.getByText('Pagás con Mercado Pago antes de buscar moto.')).toBeVisible();
 
     const payBtn = page.getByRole('button', { name: 'Pagar y pedir moto' });
-    await expect(payBtn).toBeDisabled();
+    await expect(payBtn).toBeEnabled();
 
     await page.screenshot({
       path: path.join(ARTIFACTS_DIR, 'AC-006-particular-cotizacion-mobile.png'),
       fullPage: true,
     });
 
-    // Verificar 0 filas en envios para este Particular
+    await payBtn.click();
+    await expect(page).toHaveURL(/\/pago\/sandbox-local\?envioId=/);
+
+    // Verificar 1 fila en envios en pendiente_pago para este Particular
     const particularId = await getUserIdByEmail(admin, emailParticular);
 
     const { data: enviosPart } = await admin
       .from('envios')
-      .select('id')
+      .select('id, estado')
       .eq('cliente_id', particularId);
-    expect(enviosPart).toHaveLength(0);
+    expect(enviosPart).toHaveLength(1);
+    expect(enviosPart?.[0]?.estado).toBe('pendiente_pago');
 
     await context.close();
   });

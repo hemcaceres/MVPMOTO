@@ -14,6 +14,7 @@ import {
   guardarOrigenComercioAction,
   validarPuntoZonaAction,
 } from '@/modules/envios/actions';
+import { crearPreferenciaPagoEnvioAction } from '@/modules/pagos/actions';
 import { MENSAJE_FUERA_DE_ZONA } from '@/modules/envios/errors';
 import type {
   CotizacionEnvio,
@@ -302,7 +303,7 @@ export function ClientePedidoFlow({
   }
 
   async function handlePedirMoto() {
-    if (!cotizacion || rol !== 'comercio') return;
+    if (!cotizacion) return;
 
     setCargando(true);
     setErrorGeneral(null);
@@ -337,6 +338,20 @@ export function ClientePedidoFlow({
         }
 
         setErrorGeneral(res.error.message);
+        return;
+      }
+
+      if (rol === 'particular') {
+        const pref = await crearPreferenciaPagoEnvioAction(res.data.envioId);
+        if (!pref.ok) {
+          router.push(`/cliente/envios/${res.data.envioId}`);
+          return;
+        }
+        if (pref.data.initPoint.startsWith('http://') || pref.data.initPoint.startsWith('https://')) {
+          window.location.assign(pref.data.initPoint);
+        } else {
+          router.push(pref.data.initPoint);
+        }
         return;
       }
 
@@ -881,16 +896,16 @@ export function ClientePedidoFlow({
               </div>
             ) : (
               <div className="flex flex-col gap-2">
-                <p className="rounded-[12px] bg-surface-raised p-3 text-center text-sm text-ink-secondary">
-                  El pago con Mercado Pago se habilita pronto.
+                <p className="text-center text-xs text-ink-secondary">
+                  Pagás con Mercado Pago antes de buscar moto.
                 </p>
                 <button
                   type="button"
-                  disabled
-                  aria-disabled="true"
-                  className="flex h-[56px] w-full cursor-not-allowed items-center justify-center rounded-[12px] bg-action-primary px-4 text-base font-semibold text-on-action-primary opacity-45"
+                  disabled={cargando}
+                  onClick={handlePedirMoto}
+                  className="flex h-[56px] w-full items-center justify-center rounded-[12px] bg-action-primary px-4 text-base font-semibold text-on-action-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  Pagar y pedir moto
+                  {cargando ? 'Iniciando pago…' : 'Pagar y pedir moto'}
                 </button>
               </div>
             )}

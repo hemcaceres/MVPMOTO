@@ -43,6 +43,9 @@ jobs:
     env:
       DISPATCH_SECRET: ci-dispatch-secret
       ORS_MODE: stub
+      MP_MODE: stub
+      MP_ALLOW_STUB: 'true'
+      MP_WEBHOOK_SECRET: ci-mp-webhook-secret
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -67,6 +70,9 @@ jobs:
             echo "SUPABASE_SERVICE_ROLE_KEY=${SERVICE_ROLE_KEY}"
             echo "DISPATCH_SECRET=${DISPATCH_SECRET}"
             echo "ORS_MODE=${ORS_MODE}"
+            echo "MP_MODE=${MP_MODE}"
+            echo "MP_ALLOW_STUB=${MP_ALLOW_STUB}"
+            echo "MP_WEBHOOK_SECRET=${MP_WEBHOOK_SECRET}"
           } > .env.local
           echo "::add-mask::${SERVICE_ROLE_KEY}"
           cut -d= -f1 .env.local
@@ -86,6 +92,9 @@ jobs:
 
       - name: Suite RPC F-04
         run: npx tsx tests/f04-rpc.test.ts
+
+      - name: Suite RPC F-05
+        run: npx tsx tests/f05-rpc.test.ts
 
       - name: Suite RLS / Storage
         run: |

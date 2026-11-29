@@ -14,7 +14,9 @@ const MENSAJES_POR_CODIGO: Record<string, string> = {
   UBICACION_VENCIDA: 'Actualizá tu ubicación antes de aceptar el envío.',
   ENVIO_NO_ENCONTRADO: 'No encontramos ese envío.',
   ENVIO_YA_TOMADO: 'Ya la tomó otro.',
-  ENVIO_EXPIRADO: 'Esta oferta ya venció.',
+  ENVIO_EXPIRADO: 'Este envío ya venció.',
+  ESTADO_INVALIDO: 'No podés realizar esta acción en el estado actual del envío.',
+  CANCELACION_NO_PERMITIDA: 'No podés cancelar este envío en su estado actual.',
   FUERA_DE_RADIO: 'El envío quedó fuera de tu radio actual.',
   OFERTA_NO_ENCONTRADA: 'No encontramos esa oferta.',
 };

@@ -12,6 +12,8 @@ import {
   noEntregarEnvioAction,
   retirarEnvioAction,
 } from '@/modules/envios/actions';
+import { cancelarEnvioMotociclistaAction } from '@/modules/pagos/actions';
+import type { CancelarEnvioMotociclistaResult } from '@/modules/pagos/types';
 import type {
   EntregaEnvioResultado,
   NoEntregadoResultado,
@@ -27,15 +29,19 @@ export function EnvioActivoClient({
   sinConexion,
   onEstadoActualizado,
   onCierre,
+  onCanceladoPorMoto,
 }: {
   envio: EnvioActivoMotociclista;
   motoPos: LatLng | null;
   sinConexion: boolean;
   onEstadoActualizado: (next: Partial<EnvioActivoMotociclista>) => void;
   onCierre: (cierre: CierreEnvioEstado) => void;
+  onCanceladoPorMoto?: (resultado: CancelarEnvioMotociclistaResult) => void;
 }) {
   const [confirmarRetiro, setConfirmarRetiro] = useState(false);
   const [retiroPending, setRetiroPending] = useState(false);
+  const [confirmarCancelarMoto, setConfirmarCancelarMoto] = useState(false);
+  const [cancelarMotoPending, setCancelarMotoPending] = useState(false);
 
   const [pinDigitos, setPinDigitos] = useState<string[]>(['', '', '', '']);
   const pinInputRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -73,6 +79,25 @@ export function EnvioActivoClient({
       setAccionError('Sin conexión. Intentá otra vez cuando vuelva la señal.');
     } finally {
       setRetiroPending(false);
+    }
+  }
+
+  async function handleConfirmarCancelarMoto() {
+    if (cancelarMotoPending) return;
+    setCancelarMotoPending(true);
+    setAccionError(null);
+    try {
+      const res = await cancelarEnvioMotociclistaAction({ envioId: envio.id });
+      if (!res.ok) {
+        setAccionError(res.error.message);
+        return;
+      }
+      setConfirmarCancelarMoto(false);
+      onCanceladoPorMoto?.(res.data);
+    } catch {
+      setAccionError('Sin conexión. Intentá otra vez cuando vuelva la señal.');
+    } finally {
+      setCancelarMotoPending(false);
     }
   }
 
@@ -265,7 +290,7 @@ export function EnvioActivoClient({
             {accionError && (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-[12px] border border-[#A1122B]/30 bg-[#A1122B]/10 p-3 text-sm font-semibold text-[#A1122B]"
+                className="flex items-start gap-2 rounded-[12px] border border-status-error/30 bg-status-error/10 p-3 text-sm font-semibold text-status-error"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{accionError}</span>
@@ -294,8 +319,11 @@ export function EnvioActivoClient({
             {!confirmarRetiro ? (
               <button
                 type="button"
-                disabled={retiroPending}
-                onClick={() => setConfirmarRetiro(true)}
+                disabled={retiroPending || cancelarMotoPending}
+                onClick={() => {
+                  setConfirmarCancelarMoto(false);
+                  setConfirmarRetiro(true);
+                }}
                 className="flex min-h-[64px] w-full items-center justify-center rounded-[12px] bg-action-primary px-4 text-[20px] font-bold text-on-action-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Retiré el paquete
@@ -319,7 +347,43 @@ export function EnvioActivoClient({
                   onClick={() => setConfirmarRetiro(false)}
                   className="flex min-h-[56px] w-full items-center justify-center rounded-[12px] bg-surface-base px-4 text-base font-semibold text-ink-primary"
                 >
-                  Cancelar
+                  Volver
+                </button>
+              </div>
+            )}
+
+            {!confirmarCancelarMoto ? (
+              <button
+                type="button"
+                disabled={cancelarMotoPending || retiroPending}
+                onClick={() => {
+                  setConfirmarRetiro(false);
+                  setConfirmarCancelarMoto(true);
+                }}
+                className="flex min-h-[56px] w-full items-center justify-center rounded-[12px] border border-status-error/30 bg-surface-raised px-4 text-base font-semibold text-status-error transition-colors hover:bg-status-error/10 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+            ) : (
+              <div className="flex flex-col gap-2.5 rounded-[12px] border border-status-error/30 bg-surface-raised p-3">
+                <p className="text-center text-sm font-semibold text-ink-primary">
+                  ¿Confirmás cancelar este envío? Suma al contador de cancelaciones.
+                </p>
+                <button
+                  type="button"
+                  disabled={cancelarMotoPending}
+                  onClick={() => void handleConfirmarCancelarMoto()}
+                  className="flex min-h-[56px] w-full items-center justify-center rounded-[12px] bg-status-error px-4 text-base font-semibold text-on-action-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {cancelarMotoPending ? 'Cancelando…' : 'Confirmar cancelación'}
+                </button>
+                <button
+                  type="button"
+                  disabled={cancelarMotoPending}
+                  onClick={() => setConfirmarCancelarMoto(false)}
+                  className="flex min-h-[56px] w-full items-center justify-center rounded-[12px] bg-surface-base px-4 text-base font-semibold text-ink-primary"
+                >
+                  Volver
                 </button>
               </div>
             )}

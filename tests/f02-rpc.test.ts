@@ -334,7 +334,7 @@ async function run() {
     assert.equal(resVencida.ok, false);
     assert.equal(resVencida.error.code, 'COTIZACION_VENCIDA');
 
-    console.log('5. Verificando AC-006: Particular cotiza pero crear_envio es rechazado...');
+    console.log('5. Verificando AC-006 (F-05): Particular cotiza y crear_envio nace en pendiente_pago...');
     const { data: cotPart } = await particular.rpc('cotizar_envio', {
       p_origen_direccion: ORIGEN_IGUAZU.direccion,
       p_origen_lat: ORIGEN_IGUAZU.lat,
@@ -355,8 +355,10 @@ async function run() {
       p_destinatario_nombre: 'Particular Prueba',
       p_destinatario_telefono: '+5493757000003',
     });
-    assert.equal(resPart.ok, false);
-    assert.equal(resPart.error.code, 'PAGO_NO_DISPONIBLE');
+    assert.equal(resPart.ok, true);
+    assert.equal(resPart.data.estado, 'pendiente_pago');
+    assert.equal(resPart.data.pin_visible, null);
+    createdEnvioIds.push(resPart.data.envio_id);
 
     console.log('OK: Todas las aserciones RPC de F-02 pasaron.');
   } finally {
