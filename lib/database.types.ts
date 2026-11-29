@@ -323,7 +323,7 @@ isOneToOne: true
 { Args: { "p_envio_id": string,"p_motivo"?: string }; Returns: Json
                            },
 "cotizar_envio":
-{ Args: { "p_destino_direccion": string,"p_destino_lat": number,"p_destino_lng": number,"p_distancia_m": number,"p_duracion_seg": number,"p_origen_direccion": string,"p_origen_lat": number,"p_origen_lng": number,"p_ruta_geojson": Json }; Returns: Json
+{ Args: { "p_cliente_id": string,"p_destino_direccion": string,"p_destino_lat": number,"p_destino_lng": number,"p_distancia_m": number,"p_duracion_seg": number,"p_origen_direccion": string,"p_origen_lat": number,"p_origen_lng": number,"p_ruta_geojson": Json }; Returns: Json
                            },
 "crear_envio":
 { Args: { "p_cotizacion_id": string,"p_descripcion_paquete": string,"p_destinatario_nombre": string,"p_destinatario_telefono": string }; Returns: Json

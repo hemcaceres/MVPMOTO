@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { autocompleteDireccion, calcularRuta, OrsError } from '@/integrations/ors';
 import type { Json } from '@/lib/database.types';
 import { err, ok, type Result } from '@/lib/result';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { mapearCodigoErrorEnvio, parsearRespuestaEnvioRpc } from './errors';
 import type {
@@ -136,6 +137,16 @@ export async function cotizarEnvioAction(input: {
     return err('COORDENADAS_INVALIDAS', 'Las coordenadas indicadas no son válidas.');
   }
 
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return err('NO_AUTENTICADO', 'Tenés que ingresar para cotizar un envío.');
+  }
+
   let ruta;
   try {
     ruta = await calcularRuta(
@@ -152,8 +163,9 @@ export async function cotizarEnvioAction(input: {
     );
   }
 
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc('cotizar_envio', {
+  const admin = createAdminClient();
+  const { data, error } = await admin.rpc('cotizar_envio', {
+    p_cliente_id: user.id,
     p_origen_direccion: origenDireccion,
     p_origen_lat: input.origenLat,
     p_origen_lng: input.origenLng,

@@ -129,3 +129,45 @@ Historia de actividades, cambios, errores, ejecuciones y revisiones de `F-02` (C
   5. `npm run test:e2e` → **exit code `0`** (`7 passed (36.7s)`), `specs/F-01/artifacts` y `specs/F-02/artifacts` restaurados limpios (`git checkout --`) y puerto `3000` libre (`PORT 3000 FREE`).
 - **Hallazgos bloqueantes:** Ninguno.
 - **Dictamen:** **`APROBADA`** — remediación `ERR-001` verificada sin regresiones sobre `F-02`. Esta revisión técnica no concede autorización de commit, push, PR ni despliegue.
+
+---
+
+## Error `ERR-F02-02` — Ejecución directa de `cotizar_envio` por `authenticated` permite manipular distancia y precio (Issue #11 punto 1 / PR #15 hallazgo 1)
+
+- **Fecha de registro:** 2026-11-29
+- **Origen:** Auditoría / Issue #11 (punto 1) y revisión externa de `@hemcaceres` en PR #15 (hallazgo bloqueante 1 @ `85cdc61`).
+- **Síntoma / Reproducción:** `public.cotizar_envio(...)` tiene `GRANT EXECUTE TO authenticated` (`0008_hardening_rpc_grants_y_triggers.sql:65`) y confía en `p_distancia_m` enviada por el invocador aplicando solo una cota mínima de `0.85 * ST_Distance` (`0005_envios_rpcs.sql:306-314`). Un usuario `authenticated` puede llamar directamente a `supabase.rpc('cotizar_envio', ...)` vía PostgREST con una distancia menor a la ruta real por calle (por ejemplo `100 m` entre puntos cercanos o `0.85 * geodésica`) y luego confirmar con `crear_envio`, cobrando en `F-05` (Mercado Pago) un precio manipulado.
+- **Esperado / Observado:**
+  - **Esperado (`DEC-11`):** Ningún usuario `authenticated` ni `anon` debe poder ejecutar `cotizar_envio` directamente ni inyectar `p_distancia_m` arbitraria; `cotizar_envio` solo puede ejecutarse desde el servidor con `service_role` tras calcular la ruta real con `integrations/ors`.
+  - **Observado previo:** `authenticated` tenía `EXECUTE` directo sobre `public.cotizar_envio`.
+- **Estado:** Resuelto y verificado independientemente (`T-008` implementada por `dev-be-err-f02`, dictamen `APROBADA` de `verifier` en `T-009`, 2026-11-29). Pendiente commit/push autorizado en PR #15 (`DEC-13`).
+- **Cambio correctivo (`T-008`, `dev-be-err-f02`, 2026-11-29):**
+  - Nueva migración [`supabase/migrations/0013_err_f02_02_cotizar_envio_server_only.sql`](../../supabase/migrations/0013_err_f02_02_cotizar_envio_server_only.sql): elimina la firma anterior de 9 parámetros de `public.cotizar_envio`, crea `public.cotizar_envio(p_cliente_id uuid, ...)` (`SECURITY DEFINER`, `set search_path = public, extensions`) validando `p_cliente_id` no nulo y rol `'comercio'`/`'particular'`, revoca `ALL`/`EXECUTE` de `public, anon, authenticated` y otorga `EXECUTE` únicamente a `service_role`.
+  - [`modules/envios/actions.ts`](../../modules/envios/actions.ts): `cotizarEnvioAction` verifica sesión con `createClient()` → `supabase.auth.getUser()` e invoca `cotizar_envio` con `createAdminClient()` pasando `p_cliente_id: user.id` tras `calcularRuta(...)` en servidor.
+  - [`lib/database.types.ts`](../../lib/database.types.ts): regenerado con Supabase CLI local (`p_cliente_id: string` en `cotizar_envio`).
+  - Pruebas actualizadas con regresión que falla sin el fix: [`tests/rls.test.ts`](../../tests/rls.test.ts) (sección 8 comprueba `42501`/`permission denied` al invocar `cotizar_envio` desde `anon`, `comercio`, `particular` y `moto1`), [`tests/f02-rpc.test.ts`](../../tests/f02-rpc.test.ts) (aserción explícita de rechazo de `comercio.rpc('cotizar_envio', ...)` y fixtures vía `adminService`), más adaptación de fixtures `adminService` en `tests/f03-rpc.test.ts`, `tests/f04-rpc.test.ts` y `tests/f05-rpc.test.ts`.
+- **Comprobación posterior (autocontrol del implementador `dev-be-err-f02`, 2026-11-29):**
+  - `npx supabase db reset` → **exit code `0`** (`0001..0013` + `seed.sql`).
+  - `npm run typecheck && npm run lint && npm run build` → **exit code `0`** (`Next.js 16.4.6` Turbopack).
+  - `npx tsx tests/smoke-day0.ts && npx tsx tests/f02-rpc.test.ts && npx tsx tests/f03-rpc.test.ts && npx tsx tests/f04-rpc.test.ts && npx tsx tests/f05-rpc.test.ts && npm run test:rls` → **exit code `0`**.
+  - `npm run test:e2e` → **exit code `0`** (`9 passed (2.9m)`), capturas previas restauradas con `git checkout --`.
+
+---
+
+## Re-verificación independiente de remediación `ERR-F02-02` (`T-009` / `P-06`)
+
+- **Fecha:** 2026-11-29
+- **Rol SDD:** `Verifier` (revisión independiente `P-06`)
+- **Agente responsable:** `verifier` (distinto del implementador `dev-be-err-f02`; no editó código, migraciones ni tests)
+- **Alcance revisado:** `supabase/migrations/0013_err_f02_02_cotizar_envio_server_only.sql`, `modules/envios/actions.ts`, `lib/database.types.ts`, `lib/supabase/admin.ts`, `tests/rls.test.ts`, `tests/f02-rpc.test.ts`, `tests/f03-rpc.test.ts`, `tests/f04-rpc.test.ts`, `tests/f05-rpc.test.ts`, contrastados contra `specs/F-02/{spec,tasks,evidence}.md`, `specs/index.md` y `docs/decisions.md` (`DEC-11`).
+- **Comprobaciones ejecutadas personalmente en entorno local Docker:**
+  1. Revisión de diff y chequeo estático `rg -n "SUPABASE_SERVICE_ROLE_KEY|ORS_API_KEY" app components .next/static` → **0 coincidencias** (exit code `0`).
+  2. `npx supabase db reset` → **exit code `0`** (`0001..0013` + `supabase/seed.sql`).
+  3. Auditoría SQL en `supabase_db_MVPMOTO` (`pg_proc` + `has_function_privilege` + contraejemplos en `BEGIN ... ROLLBACK` bajo `SET LOCAL ROLE service_role`): **1 sola firma** vigente `cotizar_envio(uuid, text, double precision, double precision, text, double precision, double precision, integer, integer, jsonb)`, `prosecdef = t`, `proconfig = {"search_path=public, extensions"}`, `proacl = {postgres=X/postgres,service_role=X/postgres}`, `public_exec = f`, `anon_exec = f`, `auth_exec = f`, `service_role_exec = t`; `p_cliente_id = NULL` → `NO_AUTENTICADO`; UUID inexistente / `motociclista` / `admin` → `NO_AUTORIZADO`.
+  4. `npm run typecheck && npm run lint && npm run build` → **exit code `0`** (`Next.js 16.4.6` Turbopack).
+  5. `npx tsx tests/smoke-day0.ts && npx tsx tests/f02-rpc.test.ts && npx tsx tests/f03-rpc.test.ts && npx tsx tests/f04-rpc.test.ts && npx tsx tests/f05-rpc.test.ts && npm run test:rls` → **exit code `0`** (incluyendo rechazo `42501`/`permission denied` para `anon`, `comercio`, `particular` y `moto1` en `tests/rls.test.ts` y para `comercio` en `tests/f02-rpc.test.ts`).
+  6. `npm run test:e2e` → **exit code `0`** (`9 passed (3.5m)` cubriendo `f01..f05`), artefactos restaurados con `git checkout --` y puerto `3000` libre (`OK: PORT 3000 FREE`).
+- **Hallazgos bloqueantes:** Ninguno.
+- **Observación menor (no bloqueante):** En `modules/envios/actions.ts`, `cotizarEnvioAction` llama `calcularRuta(...)` antes de validar el rol del usuario dentro de `cotizar_envio` (un `motociclista`/`admin` que invoque la Server Action recibe `NO_AUTORIZADO` sin crear cotización, aunque consumiría una llamada a ORS en `ORS_MODE=live`).
+- **Límites:** `ORS_MODE=live`, servicios remotos en nube (`F-09`) y runner CI remoto de GitHub Actions.
+- **Dictamen:** **`APROBADA`** — remediación `ERR-F02-02` verificada sin regresiones. Esta revisión técnica no concede autorización de commit, push, PR ni despliegue.

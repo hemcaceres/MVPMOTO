@@ -80,7 +80,16 @@ async function crearCotizacionYEnvio(
   createdCotizacionIds: string[],
   createdEnvioIds: string[]
 ) {
-  const { data: cot, error: cotErr } = await cliente.rpc('cotizar_envio', {
+  const adminService = createClient(SUPABASE_URL!, SERVICE_ROLE_KEY!, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const {
+    data: { user },
+  } = await cliente.auth.getUser();
+  assert.ok(user, 'Se requiere usuario cliente autenticado');
+
+  const { data: cot, error: cotErr } = await adminService.rpc('cotizar_envio', {
+    p_cliente_id: user.id,
     p_origen_direccion: ORIGEN_IGUAZU.direccion,
     p_origen_lat: ORIGEN_IGUAZU.lat,
     p_origen_lng: ORIGEN_IGUAZU.lng,

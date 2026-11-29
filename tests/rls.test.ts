@@ -226,7 +226,8 @@ async function run() {
   }
 
   console.log('6. Verificando aislamiento RLS de F-02 (cotizaciones, envios, envio_pines, envio_eventos)...');
-  const { data: cotF02, error: cotF02Err } = await comercio.rpc('cotizar_envio', {
+  const { data: cotF02, error: cotF02Err } = await adminService.rpc('cotizar_envio', {
+    p_cliente_id: SEED_IDS.comercio,
     p_origen_direccion: 'Av. Victoria Aguirre 100, Puerto Iguazú',
     p_origen_lat: -25.5991,
     p_origen_lng: -54.5735,
@@ -570,18 +571,27 @@ async function run() {
   });
   assertPermissionDenied(anonRegErr, 'anon.registrar_particular');
 
-  const { error: anonCotErr } = await anon.rpc('cotizar_envio', {
-    p_origen_direccion: 'X',
-    p_origen_lat: -25.5991,
-    p_origen_lng: -54.5735,
-    p_destino_direccion: 'Y',
-    p_destino_lat: -25.5935,
-    p_destino_lng: -54.5855,
-    p_distancia_m: 1000,
-    p_duracion_seg: 120,
-    p_ruta_geojson: { type: 'LineString', coordinates: [] },
-  });
-  assertPermissionDenied(anonCotErr, 'anon.cotizar_envio');
+  // ERR-F02-02: ni anon ni authenticated (comercio, particular, moto1) pueden invocar cotizar_envio
+  for (const [label, client, clienteId] of [
+    ['anon', anon, SEED_IDS.comercio],
+    ['comercio', comercio, SEED_IDS.comercio],
+    ['particular', particular, SEED_IDS.particular],
+    ['moto1', moto1, SEED_IDS.moto1],
+  ] as const) {
+    const { error: cotPermErr } = await client.rpc('cotizar_envio', {
+      p_cliente_id: clienteId,
+      p_origen_direccion: 'X',
+      p_origen_lat: -25.5991,
+      p_origen_lng: -54.5735,
+      p_destino_direccion: 'Y',
+      p_destino_lat: -25.5935,
+      p_destino_lng: -54.5855,
+      p_distancia_m: 1000,
+      p_duracion_seg: 120,
+      p_ruta_geojson: { type: 'LineString', coordinates: [] },
+    });
+    assertPermissionDenied(cotPermErr, `${label}.cotizar_envio`);
+  }
 
   const { error: anonCrearErr } = await anon.rpc('crear_envio', {
     p_cotizacion_id: SEED_IDS.comercio,
@@ -603,7 +613,8 @@ async function run() {
   assertPermissionDenied(anonAdmErr, 'anon.es_admin');
 
   console.log('9. Verificando privacidad DEC-07 y RLS de F-04 (ubicaciones, envios tras cierre y nuevas RPCs)...');
-  const { data: cotF04, error: cotF04Err } = await comercio.rpc('cotizar_envio', {
+  const { data: cotF04, error: cotF04Err } = await adminService.rpc('cotizar_envio', {
+    p_cliente_id: SEED_IDS.comercio,
     p_origen_direccion: 'Av. Victoria Aguirre 100, Puerto Iguazú',
     p_origen_lat: -25.5991,
     p_origen_lng: -54.5735,
@@ -725,7 +736,8 @@ async function run() {
 
   console.log('10. Verificando RLS, trigger ultima_suspension_fin y grants F-05...');
   // Crear envío Particular en pendiente_pago + pago + reembolso vía adminService
-  const { data: cotF05, error: cotF05Err } = await particular.rpc('cotizar_envio', {
+  const { data: cotF05, error: cotF05Err } = await adminService.rpc('cotizar_envio', {
+    p_cliente_id: SEED_IDS.particular,
     p_origen_direccion: 'Av. Victoria Aguirre 100, Puerto Iguazú',
     p_origen_lat: -25.5991,
     p_origen_lng: -54.5735,
