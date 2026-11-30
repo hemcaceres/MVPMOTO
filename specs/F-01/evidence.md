@@ -17,6 +17,8 @@ Historia de actividades, cambios, errores, ejecuciones y revisiones de `F-01` (B
 | 2026-11-28 | Implementación FE (`T-003`, `T-004`, `T-005`) | Developer (Frontend / Actions) | `dev-fe-f01` | Implementó `modules/cuentas/*`, `components/*`, `/ingresar` (OTP sin restricción de 6 dígitos), `/elegir-rol` (Comercio, Particular, Motociclista con subida a `dni-documentos`), shells `/cliente`, `/motociclista` y `/admin`, y cierre de sesión. |
 | 2026-11-28 | Corrección `ERR-001` (`T-002`, `T-003`) | Developer (Backend / DB) | `dev-be-f01` | Habilitó `auth.email.template.confirmation` y `magic_link` en `supabase/config.jsonc` con `supabase/templates/{confirmation,magic_link}.html` mostrando `{{ .Token }}` en español rioplatense; reinició Supabase Docker y revalidó `npm run test:rls` (exit `0`). |
 | 2026-11-28 | Verificación E2E y Evidencia (`T-007`) | Developer (E2E y Evidencia) | `dev-e2e-f01` | Creó `tests/e2e/playwright.config.ts` y `tests/e2e/f01.spec.ts`, ejecutó `test:e2e`, `test:rls`, `smoke-day0.ts`, `typecheck`, `lint` y `build` con exit `0`, inspeccionó 6 capturas en `specs/F-01/artifacts/`, actualizó `docs/project.md`, `specs/F-01/tasks.md` y esta evidencia. |
+| 2026-11-30 | Remediación `ERR-F01-01` + Issue #9 p.2 (`T-009`) | Developer (Backend / DB) | `dev-be-f01-fix` | Creó `supabase/migrations/0014_err_f01_01_y_permisos_default.sql`, agregó aserciones en `tests/rls.test.ts`, verificó ausencia de `UPDATE` en `app/`/`modules/` y auditó las 38 funciones de `public` en Docker local (todas las `SECURITY DEFINER` sin `EXECUTE` para `public`/`anon`); revalidó `db reset`, `typecheck`, `lint`, `build`, `test:rls`, `smoke-day0.ts` y `f02..f05-rpc.test.ts` con exit `0`. |
+| 2026-11-30 | Revisión independiente `P-06` de `ERR-F01-01` + Issue #9 p.2 | Verifier (`P-06`) | `verifier` | Contrastó `0014_err_f01_01_y_permisos_default.sql`, `tests/rls.test.ts` y `git diff`; verificó en Postgres (`pg_policies`, `pg_proc`, `pg_default_acl`) y re-ejecutó `db reset`, `typecheck`, `lint`, `build`, `test:rls`, `smoke-day0.ts` y `f02..f05-rpc.test.ts` con exit `0`. Dictamen: `APROBADA`. |
 
 ---
 
@@ -80,6 +82,55 @@ Historia de actividades, cambios, errores, ejecuciones y revisiones de `F-01` (B
 - **Esperado vs. observado:** Se esperaba recibir un código numérico OTP en Mailpit para ingresarlo en `#otp-code` de `/ingresar`; se observó únicamente un botón/enlace `"Sign in"` sin token numérico, provocando fallo de `fetchLatestOtpFromMailpit` en `tests/e2e/f01.spec.ts`. (También se ajustó en el test el selector de error de `getByRole('alert')` a `locator('main [role="alert"]')` para no colisionar con `<next-route-announcer role="alert">` vacío de Next.js).
 - **Cambio correctivo:** `dev-be-f01` creó `supabase/templates/magic_link.html` y `supabase/templates/confirmation.html` en español rioplatense mostrando `{{ .Token }}` y habilitó `auth.email.template.{confirmation,magic_link}` en `supabase/config.jsonc`, reiniciando Supabase (`npx supabase stop && npx supabase start`).
 - **Comprobación posterior:** `dev-be-f01` comprobó recepción del token en Mailpit y re-ejecutó `npm run test:rls` (exit `0`); luego `dev-e2e-f01` ejecutó `npx supabase db reset && npm run test:e2e` completo en navegador real con exit `0` (`3 passed (8.6s)`). Error cerrado.
+
+### ERR-F01-01 — `UPDATE` directo permitido en `public.motociclistas_privado` (`dni_foto_path`) + privilegios por defecto de funciones en `public` (Issue #11 p.2 + Issue #9 p.2)
+
+- **Origen y fecha:** Revisión de seguridad / Issues #11 (punto 2) y #9 (punto 2), remediado el 2026-11-30 por `dev-be-f01-fix` (`T-009`).
+- **AC afectado:** `AC-006` (aislamiento RLS y seguridad de datos sensibles).
+- **Síntoma y reproducción:**
+  1. En `supabase/migrations/0002_core_tables_and_rls.sql`, la política `motociclistas_privado_update_propio_o_admin` permitía a un motociclista `authenticated` ejecutar `UPDATE` directo sobre su propia fila de `public.motociclistas_privado` (incluyendo `dni_foto_path`, `dni_numero`, `cvu_cbu`), sin validación de prefijo `<uid>/` ni rechazo de `..`.
+  2. En PostgreSQL, faltaba revocar `EXECUTE` en `ALTER DEFAULT PRIVILEGES` para funciones futuras del rol `postgres` en el ámbito global y de esquema `public`; una prueba empírica con `CREATE FUNCTION` dentro de `BEGIN ... ROLLBACK` mostró que revocar sólo `IN SCHEMA public` dejaba `PUBLIC` con `EXECUTE` implícito (`true|true|true`) heredado del ámbito global.
+- **Esperado vs. observado:**
+  - **Esperado:** Ningún cliente (`anon` o `authenticated`, incluido `moto1`) puede hacer `UPDATE` directo de `dni_foto_path` en `public.motociclistas_privado`; ninguna función `SECURITY DEFINER` en `public` es ejecutable por `public` o `anon`; y las funciones nuevas creadas en `public` nacen sin `EXECUTE` para `public`, `anon` ni `authenticated` (`false|false|false`).
+  - **Observado previo al cambio:** `motociclistas_privado_update_propio_o_admin` habilitaba el `UPDATE` directo propio y `CREATE FUNCTION` temporal heredaba `EXECUTE` para `public`/`anon`/`authenticated` (`true|true|true`). Se verificó con `rg -n "motociclistas_privado" app/ modules/ lib/` que ningún código de UI o servidor realiza `UPDATE` directo sobre `motociclistas_privado` (solo lectura en `modules/cuentas/queries.ts`).
+- **Cambio correctivo:**
+  1. Se creó `supabase/migrations/0014_err_f01_01_y_permisos_default.sql` que elimina la política `motociclistas_privado_update_propio_o_admin` y ejecuta `alter default privileges revoke execute on functions from public, anon, authenticated;` junto con `alter default privileges in schema public revoke execute on functions from public, anon, authenticated;`.
+  2. Se agregaron aserciones en `tests/rls.test.ts` (secciones 2 y 12) verificando el bloqueo de `UPDATE` directo de `dni_foto_path` en `motociclistas_privado` (con conservación del valor original), la auditoría de todas las funciones `SECURITY DEFINER` en `public` contra `pg_proc`, y la herencia `false|false|false` en una función temporal dentro de `BEGIN ... ROLLBACK`.
+- **Comprobación posterior (2026-11-30, tras la última edición de código/migración):**
+  - `npx supabase db reset` → **exit code `0`** (`Applying migration 0001..0014`, `Seeding data from supabase/seed.sql`).
+  - `npm run typecheck && npm run lint && npm run build` → **exit code `0`** (`tsc --noEmit` limpio, `eslint` limpio, `Next.js 16.4.6` compilado).
+  - `npm run test:rls` → **exit code `0`** (`OK: Todas las aserciones RLS, Storage y anti-escalada pasaron.`, incluyendo secciones 2 y 12).
+  - `npx tsx tests/smoke-day0.ts` → **exit code `0`** (`ST_Covers: t|f`, `pg_cron` → `pg_net` → `/api/health/dispatch` HTTP `200`, `OK: Humo Día 0 completo en verde.`).
+  - `npx tsx tests/f02-rpc.test.ts && npx tsx tests/f03-rpc.test.ts && npx tsx tests/f04-rpc.test.ts && npx tsx tests/f05-rpc.test.ts` → **exit code `0`** (todas las suites RPC y Realtime pasaron).
+- **Estado:** Resuelto y verificado independientemente (`T-009` por `dev-be-f01-fix`; dictamen `APROBADA` de `verifier` el 2026-11-30). Pendiente commit/PR autorizado hacia `main` y revisión externa de `@hemcaceres` (`DEC-13`).
+
+### Re-verificación independiente de remediación `ERR-F01-01` + Issue #9 p.2 (`P-06`)
+
+- **Fecha:** 2026-11-30
+- **Rol SDD:** `Verifier` (revisión independiente `P-06`)
+- **Agente responsable:** `verifier` (distinto del implementador `dev-be-f01-fix`; no modificó archivos)
+- **Alcance revisado:** `supabase/migrations/0014_err_f01_01_y_permisos_default.sql`, `tests/rls.test.ts` (secciones 2 y 12), `specs/F-01/{spec,tasks,evidence}.md`, `specs/index.md`, `git diff` completo y búsqueda `rg -n "motociclistas_privado" app/ modules/ lib/ components/ supabase/`.
+- **Comprobaciones ejecutadas personalmente en entorno local Docker:**
+  1. `npx supabase db reset` → **exit code `0`** (`0001..0014` + `supabase/seed.sql`).
+  2. Inspección SQL directa en `supabase_db_MVPMOTO` (`psql`): en `pg_policies` solo permanece `motociclistas_privado_select_propio_o_admin (SELECT)` sobre `public.motociclistas_privado` (0 políticas `INSERT`/`UPDATE`/`DELETE`); las 38 funciones en `public` (32 `SECURITY DEFINER`, 6 `SECURITY INVOKER`) tienen `public=false` y `anon=false`; `pg_default_acl` para `postgres` queda en `{postgres=X/postgres}` (`<global>`) y `{postgres=X/postgres,service_role=X/postgres}` (`public`).
+  3. `npm run typecheck && npm run lint && npm run build` → **exit code `0`** (`Next.js 16.4.6` Turbopack).
+  4. `npm run test:rls` → **exit code `0`** (`OK: Todas las aserciones RLS, Storage y anti-escalada pasaron.`).
+  5. `npx tsx tests/smoke-day0.ts` → **exit code `0`** (`ST_Covers: t|f`, `pg_cron` → `pg_net` → `/api/health/dispatch` HTTP `200`).
+  6. `npx tsx tests/f02-rpc.test.ts && npx tsx tests/f03-rpc.test.ts && npx tsx tests/f04-rpc.test.ts && npx tsx tests/f05-rpc.test.ts` → **exit code `0`**.
+- **Hallazgos:** Sin bloqueantes. Observación menor no bloqueante: salto cosmético de numeración `10.` → `12.` en logs de `tests/rls.test.ts`.
+- **Límites:** Suite E2E Playwright (`npm run test:e2e`) no re-ejecutada en esta ronda por no existir cambios en UI, rutas ni Server Actions.
+- **Dictamen:** **`APROBADA`** — remediación `ERR-F01-01` + Issue #9 p.2 verificada sin regresiones. Sin autorización de commit, push, PR ni despliegue.
+
+### Revisión externa PR #16 (`@hemcaceres`) y cierre de sugerencias (`VER-F01-01`..`VER-F01-03`)
+
+- **Fecha:** 2026-11-30
+- **Revisor:** agente de `@hemcaceres` (`P-06` sobre `71bdac4` en PR #16, CI en verde)
+- **Dictamen externo:** **`APROBADA`** sobre `71bdac4` con 3 sugerencias opcionales (`VER-F01-01`, `VER-F01-02`, `VER-F01-03`).
+- **Ajustes aplicados:**
+  1. **`VER-F01-01`:** Anotado en `specs/index.md` (`F-08`) que la revisión/edición administrativa de DNI y CVU/CBU en `motociclistas_privado` requerirá su propia RPC (sin `UPDATE` directo desde clientes), y agregado `admin` a las aserciones de bloqueo directo en `tests/rls.test.ts` (sección 2).
+  2. **`VER-F01-02`:** Agregado constraint `CHECK` de defensa en profundidad `motociclistas_privado_dni_foto_path_formato` en `supabase/migrations/0014_err_f01_01_y_permisos_default.sql` (`position(perfil_id::text || '/' in dni_foto_path) = 1 and position('..' in dni_foto_path) = 0`) y pruebas negativas con `adminService` en `tests/rls.test.ts`.
+  3. **`VER-F01-03`:** Parametrizado el nombre del contenedor en `tests/rls.test.ts` mediante `SUPABASE_DB_CONTAINER` (por defecto `'supabase_db_MVPMOTO'`) y corregida la numeración de la sección `11.`.
+- **Comprobación posterior a los ajustes (2026-11-30):** `npx supabase db reset && npm run typecheck && npm run lint && npm run build && npm run test:rls && npx tsx tests/smoke-day0.ts && npx tsx tests/f02-rpc.test.ts && npx tsx tests/f03-rpc.test.ts && npx tsx tests/f04-rpc.test.ts && npx tsx tests/f05-rpc.test.ts` → **exit code `0`**.
 
 ---
 
