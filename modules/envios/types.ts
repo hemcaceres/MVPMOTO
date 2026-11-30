@@ -60,7 +60,7 @@ export type EnvioClienteResumen = {
   rutaGeojson?: RutaGeoJson | null;
   descripcionPaquete: string;
   destinatarioNombre: string;
-  destinatarioTelefono: string;
+  destinatarioTelefono: string | null;
   precioBaseCentavos: number;
   recargoCentavos: number;
   precioCentavos: number;

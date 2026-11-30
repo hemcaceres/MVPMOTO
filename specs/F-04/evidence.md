@@ -176,3 +176,55 @@ Historia de actividades, cambios, hallazgos, ejecuciones y revisiones de `F-04` 
   2. **[Menor] `destinatario_telefono` visible al motociclista en `aceptado` (`0009` + Realtime):** **Riesgo conocido diferido a [Issue #9](https://github.com/hemcaceres/MVPMOTO/issues/9)** por decisión de `@hemcaceres` para atenderlo en un PR de seguridad separado sin bloquear `F-04`.
   3. **[Menor] Aprobación escrita de `@joseferchamorro` en PR #6:** **Cerrado** con comentario de aprobación humana en PR #6 del 2026-11-28 (`dc5715a` + 3 definiciones de diseño).
 - **Cierre de catálogo:** Se actualiza `F-04` a `Verificada` en `specs/index.md` y se marca `T-007` completa en `specs/F-04/tasks.md` en el commit de cierre de PR #8, sujeto a re-revisión final de ese diff y decisión de merge de `@hemcaceres`.
+
+---
+
+## Remediación Issue #9 punto 1 (`ERR-F04-02` / `T-008`) — 2026-11-30
+
+- **Responsable:** `dev-be-issue9` (Developer Backend / DB + Realtime).
+- **Origen y síntoma:** Hallazgo menor 2 de PR #8 diferido a [Issue #9](https://github.com/hemcaceres/MVPMOTO/issues/9): la policy `envios_select_dueno_asignado_o_admin` (`0009`) habilita al motociclista asignado a leer `public.envios` en `aceptado` y `retirado`, y `public.envios` está publicada en `supabase_realtime`. Aunque `obtener_envio_activo_motociclista` oculta `destinatario_telefono` en `aceptado`, el motociclista podía leer `destinatario_telefono` vía `SELECT` directo o vía payload Realtime `UPDATE` en `aceptado` (violando `DEC-07`).
+- **Cambios aplicados:**
+  1. `supabase/migrations/0015_issue_9_envios_destinatario_telefono.sql`: `REVOKE SELECT ON TABLE public.envios FROM public, anon, authenticated;` y `GRANT SELECT (<28 columnas de public.envios excluyendo destinatario_telefono>) ON TABLE public.envios TO authenticated;` (conservando `service_role` y acceso vía RPCs `SECURITY DEFINER`).
+  2. `modules/envios/queries.ts` (`listarEnviosActivosCliente`) y `modules/envios/types.ts` (`EnvioClienteResumen.destinatarioTelefono: string | null`): eliminada `destinatario_telefono` del `.select(...)` directo en `public.envios` (`app/(cliente)/cliente/envios/page.tsx` no la utiliza; el detalle sigue usando `obtener_envio_cliente`).
+  3. `tests/rls.test.ts` (sección 9): verificación de `permission denied` (`42501`) para `moto1` (en `aceptado` y `retirado`), `comercio`, `particular`, `admin` y `anon` ante `SELECT destinatario_telefono` y `SELECT *` sobre `public.envios`, manteniendo lecturas de columnas permitidas y respuestas de `obtener_envio_cliente` / `obtener_envio_activo_motociclista` (en `retirado`).
+  4. `tests/f04-rpc.test.ts` (sección 5 Realtime): suscripción simultánea de `comercio` y `moto1` sobre `public.envios` durante `aceptado -> retirado -> entregado`, comprobando entrega efectiva de eventos `UPDATE` (`estado`, `cargo_cancelacion_centavos`) y ausencia total de `destinatario_telefono` en `payload.new`.
+- **Comportamiento observado en Supabase Realtime (`walrus`) con `GRANT SELECT (cols)`:**
+  - Postgres + Supabase Realtime local aceptaron `GRANT SELECT (<cols>)` sin errores: `comercio` recibió `UPDATE` para `aceptado`, `retirado` y `entregado`; `moto1` recibió `UPDATE` para `retirado`; `payload.new` incluyó `estado` y `cargo_cancelacion_centavos` y **omitió** `destinatario_telefono` en todos los eventos.
+- **Comprobaciones ejecutadas tras la última edición de código/migración:**
+  1. `npx supabase db reset` → **exit code `0`** (`0001..0015` + `seed.sql`).
+  2. `npm run typecheck && npm run lint && npm run build` → **exit code `0`**.
+  3. `npm run test:rls` → **exit code `0`** (secciones `1..11` en verde).
+  4. `npx tsx tests/smoke-day0.ts` → **exit code `0`**.
+  5. `npx tsx tests/f02-rpc.test.ts` → **exit code `0`**.
+  6. `npx tsx tests/f03-rpc.test.ts` → **exit code `0`**.
+  7. `npx tsx tests/f04-rpc.test.ts` → **exit code `0`** (incluyendo sección 5 Realtime Cliente + Motociclista).
+  8. `npx tsx tests/f05-rpc.test.ts` → **exit code `0`**.
+  9. `npm run test:e2e` → **exit code `0`** (`9 passed (3.6m)` incluyendo `f04.spec.ts` y `f05.spec.ts`).
+  10. Restauración de artefactos regenerados por Playwright (`git checkout -- specs/*/artifacts/`) y verificación de puerto `3000` libre.
+
+### Revisión independiente de remediación Issue #9 p.1 (`T-008` / `P-06`)
+
+- **Fecha:** 2026-11-30
+- **Rol SDD:** `Verifier` (revisión independiente `P-06`)
+- **Agente responsable:** `verifier-issue9` (distinto del implementador `dev-be-issue9`; no modificó archivos)
+- **Alcance revisado:** `specs/index.md`, `specs/F-04/{spec,tasks,evidence}.md`, `supabase/migrations/{0004,0009,0010,0011,0015}_*.sql`, `modules/envios/{queries,types}.ts`, `modules/pagos/{queries,actions}.ts`, `modules/asignacion/actions.ts`, `tests/rls.test.ts` (sección 9), `tests/f04-rpc.test.ts` (sección 5 Realtime) y `git diff` completo.
+- **Comprobaciones ejecutadas personalmente en entorno local Docker:**
+  1. `npx supabase db reset` → **exit code `0`** (`0001..0015` + `seed.sql`).
+  2. Inspección SQL (`has_column_privilege` + `information_schema.column_privileges` sobre `public.envios`): `public` 0/29 (`f`), `anon` 0/29 (`f`), `authenticated` 28/29 (`t` en 28 columnas permitidas, `f` únicamente en `destinatario_telefono`), `service_role` y `postgres` 29/29; búsqueda `rg` confirmó 0 queries `authenticated` con `.select('*')` o `destinatario_telefono` en `app/`, `modules/`, `lib/` y `components/`.
+  3. `npm run typecheck && npm run lint && npm run build` → **exit code `0`**.
+  4. `npm run test:rls` → **exit code `0`** (secciones `1..11` en verde, exigiendo `42501` en `SELECT destinatario_telefono` y `SELECT *`).
+  5. `npx tsx tests/smoke-day0.ts && npx tsx tests/f02-rpc.test.ts && npx tsx tests/f03-rpc.test.ts && npx tsx tests/f04-rpc.test.ts && npx tsx tests/f05-rpc.test.ts` → **exit code `0`** (`f04-rpc.test.ts` verificó eventos Realtime simultáneos para `comercio` y `moto1` sin `destinatario_telefono` en `payload.new`).
+  6. `npx playwright test --config=tests/e2e/playwright.config.ts tests/e2e/f04.spec.ts tests/e2e/f05.spec.ts` → **exit code `0`** (`2 passed (2.8m)`); `specs/F-04/artifacts/` y `specs/F-05/artifacts/` restaurados sin cambios y puerto `3000` libre.
+- **Hallazgos:** Sin bloqueantes. Observación menor sobre colisión de ID `ERR-F04-01` resuelta renombrando esta entrada a `ERR-F04-02`.
+- **Límites:** Entorno local Docker con datos sintéticos; `f01..f03.spec.ts` ejecutados por `dev-be-issue9` en la corrida completa `9 passed (3.6m)`, no re-ejecutados en la ronda puntual de `verifier-issue9`. Sin autorización de commit, push, PR ni despliegue.
+- **Dictamen:** **`APROBADA`** — remediación Issue #9 p.1 verificada sin regresiones.
+
+### Revisión externa PR #18 (`@hemcaceres`) y cierre de sugerencias (`VER-F04-01`, `VER-F04-02`)
+
+- **Fecha:** 2026-11-30
+- **Revisor:** agente de `@hemcaceres` (`P-06` sobre `f14d42f` en PR #18, CI en verde)
+- **Dictamen externo:** **`APROBADA`** sobre `f14d42f` con 2 sugerencias opcionales (`VER-F04-01`, `VER-F04-02`).
+- **Ajustes aplicados:**
+  1. **`VER-F04-01`:** Agregada aserción automática en `tests/rls.test.ts` (sección 9) que verifica vía `pg_attribute` + `has_column_privilege` que todas las columnas de `public.envios` excepto `destinatario_telefono` tengan `SELECT` para `authenticated` (y ninguna para `public`/`anon`), más nota en `supabase/migrations/0015_issue_9_envios_destinatario_telefono.sql` y en `DEC-07` (`docs/decisions.md`).
+  2. **`VER-F04-02`:** Anotado en `specs/index.md` (`F-08`) que el panel Administrador requerirá RPC propia para leer teléfonos de `envios` (al igual que `motociclistas_privado` en `VER-F01-01`).
+- **Comprobación posterior a los ajustes (2026-11-30):** `npx supabase db reset && npm run typecheck && npm run lint && npm run build && npm run test:rls && npx tsx tests/smoke-day0.ts && npx tsx tests/f02-rpc.test.ts && npx tsx tests/f03-rpc.test.ts && npx tsx tests/f04-rpc.test.ts && npx tsx tests/f05-rpc.test.ts` → **exit code `0`**.

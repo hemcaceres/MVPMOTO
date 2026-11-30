@@ -45,7 +45,7 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
 - **Fecha:** 2026-11-28
 - **Estado:** Aprobada
 - **Quién decide:** Usuario (respuesta en conversación 2026-11-28)
-- **Resolución:** Aislamiento estricto desde `F-01`: tablas separadas `motociclistas_privado` y `envio_pines`, bucket privado `dni-documentos` (subida en prefijo `<uid>/`, lectura solo Admin vía signed URL corta), teléfonos visibles únicamente entre Cliente y Motociclista asignado mientras el Envío está `aceptado`/`retirado`, aviso de consentimiento en registro y prohibición absoluta de datos reales en seeds, tests o evidencia.
+- **Resolución:** Aislamiento estricto desde `F-01`: tablas separadas `motociclistas_privado` y `envio_pines`, bucket privado `dni-documentos` (subida en prefijo `<uid>/`, lectura solo Admin vía signed URL corta), teléfonos visibles únicamente entre Cliente y Motociclista asignado mientras el Envío está `aceptado`/`retirado` (en `public.envios`, `authenticated` tiene `GRANT SELECT` por columna excluyendo `destinatario_telefono` desde `0015`, exponiéndose solo vía RPCs `SECURITY DEFINER`; futuras columnas en `envios` requieren `GRANT SELECT` explícito, verificado en `tests/rls.test.ts`), aviso de consentimiento en registro y prohibición absoluta de datos reales en seeds, tests o evidencia.
 
 ## DEC-08 — Valores iniciales de `config`
 - **Fecha:** 2026-11-28
