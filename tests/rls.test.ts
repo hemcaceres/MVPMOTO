@@ -226,7 +226,8 @@ async function run() {
   }
 
   console.log('6. Verificando aislamiento RLS de F-02 (cotizaciones, envios, envio_pines, envio_eventos)...');
-  const { data: cotF02, error: cotF02Err } = await comercio.rpc('cotizar_envio', {
+  const { data: cotF02, error: cotF02Err } = await adminService.rpc('cotizar_envio', {
+    p_cliente_id: SEED_IDS.comercio,
     p_origen_direccion: 'Av. Victoria Aguirre 100, Puerto Iguazú',
     p_origen_lat: -25.5991,
     p_origen_lng: -54.5735,
@@ -570,18 +571,27 @@ async function run() {
   });
   assertPermissionDenied(anonRegErr, 'anon.registrar_particular');
 
-  const { error: anonCotErr } = await anon.rpc('cotizar_envio', {
-    p_origen_direccion: 'X',
-    p_origen_lat: -25.5991,
-    p_origen_lng: -54.5735,
-    p_destino_direccion: 'Y',
-    p_destino_lat: -25.5935,
-    p_destino_lng: -54.5855,
-    p_distancia_m: 1000,
-    p_duracion_seg: 120,
-    p_ruta_geojson: { type: 'LineString', coordinates: [] },
-  });
-  assertPermissionDenied(anonCotErr, 'anon.cotizar_envio');
+  // ERR-F02-02: ni anon ni authenticated (comercio, particular, moto1) pueden invocar cotizar_envio
+  for (const [label, client, clienteId] of [
+    ['anon', anon, SEED_IDS.comercio],
+    ['comercio', comercio, SEED_IDS.comercio],
+    ['particular', particular, SEED_IDS.particular],
+    ['moto1', moto1, SEED_IDS.moto1],
+  ] as const) {
+    const { error: cotPermErr } = await client.rpc('cotizar_envio', {
+      p_cliente_id: clienteId,
+      p_origen_direccion: 'X',
+      p_origen_lat: -25.5991,
+      p_origen_lng: -54.5735,
+      p_destino_direccion: 'Y',
+      p_destino_lat: -25.5935,
+      p_destino_lng: -54.5855,
+      p_distancia_m: 1000,
+      p_duracion_seg: 120,
+      p_ruta_geojson: { type: 'LineString', coordinates: [] },
+    });
+    assertPermissionDenied(cotPermErr, `${label}.cotizar_envio`);
+  }
 
   const { error: anonCrearErr } = await anon.rpc('crear_envio', {
     p_cotizacion_id: SEED_IDS.comercio,
@@ -603,7 +613,8 @@ async function run() {
   assertPermissionDenied(anonAdmErr, 'anon.es_admin');
 
   console.log('9. Verificando privacidad DEC-07 y RLS de F-04 (ubicaciones, envios tras cierre y nuevas RPCs)...');
-  const { data: cotF04, error: cotF04Err } = await comercio.rpc('cotizar_envio', {
+  const { data: cotF04, error: cotF04Err } = await adminService.rpc('cotizar_envio', {
+    p_cliente_id: SEED_IDS.comercio,
     p_origen_direccion: 'Av. Victoria Aguirre 100, Puerto Iguazú',
     p_origen_lat: -25.5991,
     p_origen_lng: -54.5735,
@@ -722,6 +733,176 @@ async function run() {
     p_envio_id: SEED_IDS.comercio,
   });
   assertPermissionDenied(anonSegErr, 'anon.obtener_seguimiento_vivo_cliente');
+
+  console.log('10. Verificando RLS, trigger ultima_suspension_fin y grants F-05...');
+  // Crear envío Particular en pendiente_pago + pago + reembolso vía adminService
+  const { data: cotF05, error: cotF05Err } = await adminService.rpc('cotizar_envio', {
+    p_cliente_id: SEED_IDS.particular,
+    p_origen_direccion: 'Av. Victoria Aguirre 100, Puerto Iguazú',
+    p_origen_lat: -25.5991,
+    p_origen_lng: -54.5735,
+    p_destino_direccion: 'Av. Tres Fronteras 550, Puerto Iguazú',
+    p_destino_lat: -25.5935,
+    p_destino_lng: -54.5855,
+    p_distancia_m: 1800,
+    p_duracion_seg: 220,
+    p_ruta_geojson: {
+      type: 'LineString',
+      coordinates: [
+        [-54.5735, -25.5991],
+        [-54.5855, -25.5935],
+      ],
+    },
+  });
+  assert.ifError(cotF05Err);
+  assert.equal(cotF05.ok, true);
+  const cotF05Id = cotF05.data.cotizacion_id as string;
+
+  const { data: envF05, error: envF05Err } = await particular.rpc('crear_envio', {
+    p_cotizacion_id: cotF05Id,
+    p_descripcion_paquete: 'Paquete RLS F05',
+    p_destinatario_nombre: 'Destinatario F05',
+    p_destinatario_telefono: '+5493757000099',
+  });
+  assert.ifError(envF05Err);
+  assert.equal(envF05.ok, true);
+  const envF05Id = envF05.data.envio_id as string;
+  const precioF05 = envF05.data.precio_centavos as number;
+
+  try {
+    const { data: pagoRes, error: pagoErr } = await adminService.rpc('procesar_pago_mercadopago', {
+      p_envio_id: envF05Id,
+      p_mp_payment_id: `rls_pay_${Date.now()}`,
+      p_mp_preference_id: `rls_pref_${envF05Id}`,
+      p_estado: 'approved',
+      p_estado_detalle: 'accredited',
+      p_monto_centavos: precioF05,
+      p_moneda: 'ARS',
+    });
+    assert.ifError(pagoErr);
+    assert.equal(pagoRes.ok, true);
+    const pagoId = pagoRes.data.pago_id as string;
+
+    const { data: cancelRes, error: cancelErr } = await particular.rpc('cancelar_envio_cliente', {
+      p_envio_id: envF05Id,
+      p_aceptar_cargo: false,
+    });
+    assert.ifError(cancelErr);
+    assert.equal(cancelRes.ok, true);
+
+    // 0 escritura directa en pagos y reembolsos para todos los roles
+    for (const [label, client] of [
+      ['anon', anon],
+      ['comercio', comercio],
+      ['particular', particular],
+      ['moto1', moto1],
+      ['admin', admin],
+    ] as const) {
+      const { error: insPagoErr } = await client.from('pagos').insert({
+        envio_id: envF05Id,
+        mp_payment_id: `hack_${label}_${Date.now()}`,
+        estado: 'approved',
+        monto_centavos: 100,
+      });
+      assert.ok(insPagoErr, `${label} no debe poder insertar directamente en pagos`);
+
+      const { error: insReembErr } = await client.from('reembolsos').insert({
+        envio_id: envF05Id,
+        pago_id: pagoId,
+        motivo: 'admin',
+        monto_centavos: 100,
+        idempotency_key: `hack_${label}_${Date.now()}`,
+      });
+      assert.ok(insReembErr, `${label} no debe poder insertar directamente en reembolsos`);
+    }
+
+    // SELECT en pagos y reembolsos: solo particular dueño y admin
+    const { data: pagoDueno } = await particular.from('pagos').select('id').eq('envio_id', envF05Id);
+    assert.equal(pagoDueno?.length, 1, 'Particular dueño debe ver su pago');
+    const { data: reembDueno } = await particular
+      .from('reembolsos')
+      .select('id')
+      .eq('envio_id', envF05Id);
+    assert.equal(reembDueno?.length, 1, 'Particular dueño debe ver su reembolso');
+
+    const { data: pagoAdmin } = await admin.from('pagos').select('id').eq('envio_id', envF05Id);
+    assert.equal(pagoAdmin?.length, 1, 'Admin debe ver pagos');
+    const { data: reembAdmin } = await admin.from('reembolsos').select('id').eq('envio_id', envF05Id);
+    assert.equal(reembAdmin?.length, 1, 'Admin debe ver reembolsos');
+
+    for (const [label, client] of [
+      ['anon', anon],
+      ['comercio', comercio],
+      ['moto1', moto1],
+    ] as const) {
+      const { data: pagoAjeno } = await client.from('pagos').select('id').eq('envio_id', envF05Id);
+      assert.equal(pagoAjeno?.length ?? 0, 0, `${label} no debe ver pagos ajenos`);
+      const { data: reembAjeno } = await client
+        .from('reembolsos')
+        .select('id')
+        .eq('envio_id', envF05Id);
+      assert.equal(reembAjeno?.length ?? 0, 0, `${label} no debe ver reembolsos ajenos`);
+    }
+
+    // ultima_suspension_fin protegida en trg_proteger_motociclista
+    await adminService
+      .from('motociclistas')
+      .update({ ultima_suspension_fin: null })
+      .eq('perfil_id', SEED_IDS.moto1);
+
+    await moto1
+      .from('motociclistas')
+      .update({ ultima_suspension_fin: new Date(Date.now() - 86400_000).toISOString() })
+      .eq('perfil_id', SEED_IDS.moto1);
+
+    const { data: motoPostSusp } = await adminService
+      .from('motociclistas')
+      .select('ultima_suspension_fin')
+      .eq('perfil_id', SEED_IDS.moto1)
+      .single();
+    assert.equal(motoPostSusp?.ultima_suspension_fin, null, 'ultima_suspension_fin debe permanecer protegida');
+
+    // Grants 0008: service_role-only RPCs rechazadas para anon y authenticated
+    for (const [label, client] of [
+      ['anon', anon],
+      ['particular', particular],
+      ['moto1', moto1],
+      ['admin', admin],
+    ] as const) {
+      const { error: procErr } = await client.rpc('procesar_pago_mercadopago', {
+        p_envio_id: envF05Id,
+        p_mp_payment_id: 'nope',
+        p_mp_preference_id: '',
+        p_estado: 'approved',
+        p_estado_detalle: '',
+        p_monto_centavos: 100,
+      });
+      assertPermissionDenied(procErr, `${label}.procesar_pago_mercadopago`);
+
+      const { error: expErr } = await client.rpc('expirar_envios');
+      assertPermissionDenied(expErr, `${label}.expirar_envios`);
+
+      const { error: confErr } = await client.rpc('_confirmar_envio_interno', {
+        p_envio_id: envF05Id,
+        p_actor_id: SEED_IDS.particular,
+        p_actor_rol: 'particular',
+      });
+      assertPermissionDenied(confErr, `${label}._confirmar_envio_interno`);
+    }
+
+    const { error: anonCancCliErr } = await anon.rpc('cancelar_envio_cliente', {
+      p_envio_id: envF05Id,
+    });
+    assertPermissionDenied(anonCancCliErr, 'anon.cancelar_envio_cliente');
+
+    const { error: anonCancMotoErr } = await anon.rpc('cancelar_envio_motociclista', {
+      p_envio_id: envF05Id,
+    });
+    assertPermissionDenied(anonCancMotoErr, 'anon.cancelar_envio_motociclista');
+  } finally {
+    await adminService.from('envios').delete().eq('id', envF05Id);
+    await adminService.from('cotizaciones').delete().eq('id', cotF05Id);
+  }
 
   console.log('OK: Todas las aserciones RLS, Storage y anti-escalada pasaron.');
 }

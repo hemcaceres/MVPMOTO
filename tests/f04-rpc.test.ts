@@ -74,8 +74,17 @@ async function crearEnvioBuscando(
   createdCotIds: string[],
   createdEnvIds: string[]
 ): Promise<{ envioId: string; pinVisible: string }> {
+  const adminService = createClient(SUPABASE_URL!, SERVICE_ROLE_KEY!, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const {
+    data: { user },
+  } = await comercio.auth.getUser();
+  assert.ok(user, 'Se requiere usuario comercio autenticado');
+
   const ruta = await calcularRuta(ORIGEN, DESTINO);
-  const { data: cot, error: cotErr } = await comercio.rpc('cotizar_envio', {
+  const { data: cot, error: cotErr } = await adminService.rpc('cotizar_envio', {
+    p_cliente_id: user.id,
     p_origen_direccion: ORIGEN.direccion,
     p_origen_lat: ORIGEN.lat,
     p_origen_lng: ORIGEN.lng,

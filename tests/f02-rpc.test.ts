@@ -71,6 +71,15 @@ async function run() {
   const comercio = await signInAs('comercio@motomandado.test');
   const particular = await signInAs('particular@motomandado.test');
 
+  const {
+    data: { user: comercioUser },
+  } = await comercio.auth.getUser();
+  const {
+    data: { user: particularUser },
+  } = await particular.auth.getUser();
+  assert.ok(comercioUser, 'Se requiere usuario comercio');
+  assert.ok(particularUser, 'Se requiere usuario particular');
+
   const createdEnvioIds: string[] = [];
   const createdCotizacionIds: string[] = [];
 
@@ -158,7 +167,8 @@ async function run() {
     assert.ok(rutaStub.distanciaM > 0);
     assert.equal(rutaStub.rutaGeojson.type, 'LineString');
 
-    const { data: cotOrigenFuera } = await comercio.rpc('cotizar_envio', {
+    const { data: cotOrigenFuera } = await adminService.rpc('cotizar_envio', {
+      p_cliente_id: comercioUser.id,
       p_origen_direccion: FUERA_ZONA_POSADAS.direccion,
       p_origen_lat: FUERA_ZONA_POSADAS.lat,
       p_origen_lng: FUERA_ZONA_POSADAS.lng,
@@ -172,7 +182,8 @@ async function run() {
     assert.equal(cotOrigenFuera.ok, false);
     assert.equal(cotOrigenFuera.error.code, 'ORIGEN_FUERA_DE_ZONA');
 
-    const { data: cotDestinoFuera } = await comercio.rpc('cotizar_envio', {
+    const { data: cotDestinoFuera } = await adminService.rpc('cotizar_envio', {
+      p_cliente_id: comercioUser.id,
       p_origen_direccion: ORIGEN_IGUAZU.direccion,
       p_origen_lat: ORIGEN_IGUAZU.lat,
       p_origen_lng: ORIGEN_IGUAZU.lng,
@@ -186,7 +197,8 @@ async function run() {
     assert.equal(cotDestinoFuera.ok, false);
     assert.equal(cotDestinoFuera.error.code, 'DESTINO_FUERA_DE_ZONA');
 
-    const { data: cotDistManipulada } = await comercio.rpc('cotizar_envio', {
+    const { data: cotDistManipulada } = await adminService.rpc('cotizar_envio', {
+      p_cliente_id: comercioUser.id,
       p_origen_direccion: ORIGEN_IGUAZU.direccion,
       p_origen_lat: ORIGEN_IGUAZU.lat,
       p_origen_lng: ORIGEN_IGUAZU.lng,
@@ -200,6 +212,25 @@ async function run() {
     assert.equal(cotDistManipulada.ok, false);
     assert.equal(cotDistManipulada.error.code, 'DISTANCIA_INVALIDA');
 
+    // ERR-F02-02: authenticated (comercio) no debe poder invocar cotizar_envio directamente
+    const { error: authCotErr } = await comercio.rpc('cotizar_envio', {
+      p_cliente_id: comercioUser.id,
+      p_origen_direccion: ORIGEN_IGUAZU.direccion,
+      p_origen_lat: ORIGEN_IGUAZU.lat,
+      p_origen_lng: ORIGEN_IGUAZU.lng,
+      p_destino_direccion: DESTINO_IGUAZU.direccion,
+      p_destino_lat: DESTINO_IGUAZU.lat,
+      p_destino_lng: DESTINO_IGUAZU.lng,
+      p_distancia_m: rutaStub.distanciaM,
+      p_duracion_seg: rutaStub.duracionSeg,
+      p_ruta_geojson: rutaStub.rutaGeojson,
+    });
+    assert.ok(authCotErr, 'comercio (authenticated) no debe poder ejecutar cotizar_envio directamente');
+    assert.ok(
+      authCotErr.code === '42501' || /permission denied/i.test(authCotErr.message ?? ''),
+      `Se esperaba 42501 / permission denied, recibido ${authCotErr.code}: ${authCotErr.message}`
+    );
+
     assert.deepEqual(await autocompleteDireccion('Ig'), []);
     const sugIguazu = await autocompleteDireccion('Iguazu');
     assert.ok(sugIguazu.length >= 2);
@@ -209,7 +240,8 @@ async function run() {
     );
 
     console.log('3. Verificando AC-004: creación de envío Comercio con PIN y 2 envíos activos...');
-    const { data: cotOk1, error: cotErr1 } = await comercio.rpc('cotizar_envio', {
+    const { data: cotOk1, error: cotErr1 } = await adminService.rpc('cotizar_envio', {
+      p_cliente_id: comercioUser.id,
       p_origen_direccion: ORIGEN_IGUAZU.direccion,
       p_origen_lat: ORIGEN_IGUAZU.lat,
       p_origen_lng: ORIGEN_IGUAZU.lng,
@@ -253,7 +285,8 @@ async function run() {
     assert.equal(pin1.intentos_fallidos, 0);
 
     // Segundo envío simultáneo del mismo comercio
-    const { data: cotOk2 } = await comercio.rpc('cotizar_envio', {
+    const { data: cotOk2 } = await adminService.rpc('cotizar_envio', {
+      p_cliente_id: comercioUser.id,
       p_origen_direccion: ORIGEN_IGUAZU.direccion,
       p_origen_lat: ORIGEN_IGUAZU.lat,
       p_origen_lng: ORIGEN_IGUAZU.lng,
@@ -277,7 +310,8 @@ async function run() {
     createdEnvioIds.push(env2.data.envio_id);
 
     console.log('4. Verificando AC-005: PRECIO_CAMBIO y cotización vencida...');
-    const { data: cotCambio } = await comercio.rpc('cotizar_envio', {
+    const { data: cotCambio } = await adminService.rpc('cotizar_envio', {
+      p_cliente_id: comercioUser.id,
       p_origen_direccion: ORIGEN_IGUAZU.direccion,
       p_origen_lat: ORIGEN_IGUAZU.lat,
       p_origen_lng: ORIGEN_IGUAZU.lng,
@@ -334,8 +368,9 @@ async function run() {
     assert.equal(resVencida.ok, false);
     assert.equal(resVencida.error.code, 'COTIZACION_VENCIDA');
 
-    console.log('5. Verificando AC-006: Particular cotiza pero crear_envio es rechazado...');
-    const { data: cotPart } = await particular.rpc('cotizar_envio', {
+    console.log('5. Verificando AC-006 (F-05): Particular cotiza y crear_envio nace en pendiente_pago...');
+    const { data: cotPart } = await adminService.rpc('cotizar_envio', {
+      p_cliente_id: particularUser.id,
       p_origen_direccion: ORIGEN_IGUAZU.direccion,
       p_origen_lat: ORIGEN_IGUAZU.lat,
       p_origen_lng: ORIGEN_IGUAZU.lng,
@@ -355,8 +390,10 @@ async function run() {
       p_destinatario_nombre: 'Particular Prueba',
       p_destinatario_telefono: '+5493757000003',
     });
-    assert.equal(resPart.ok, false);
-    assert.equal(resPart.error.code, 'PAGO_NO_DISPONIBLE');
+    assert.equal(resPart.ok, true);
+    assert.equal(resPart.data.estado, 'pendiente_pago');
+    assert.equal(resPart.data.pin_visible, null);
+    createdEnvioIds.push(resPart.data.envio_id);
 
     console.log('OK: Todas las aserciones RPC de F-02 pasaron.');
   } finally {

@@ -37,11 +37,12 @@ export type CotizacionEnvio = {
 export type EnvioCreado = {
   envioId: string;
   estado: EstadoEnvio;
-  pinVisible: string;
+  pinVisible: string | null;
   precioCentavos: number;
   recargoCentavos: number;
   enFranjaCritica: boolean;
-  buscandoDesde: string;
+  buscandoDesde: string | null;
+  creadoEn?: string;
 };
 
 export type EnvioClienteResumen = {
@@ -63,7 +64,9 @@ export type EnvioClienteResumen = {
   precioBaseCentavos: number;
   recargoCentavos: number;
   precioCentavos: number;
+  cargoCancelacionCentavos: number;
   enFranjaCritica: boolean;
+  mpPreferenceId?: string | null;
   buscandoDesde: string | null;
   aceptadoEn?: string | null;
   retiradoEn?: string | null;
@@ -78,6 +81,12 @@ export type EnvioClienteResumen = {
   motociclistaLng?: number | null;
   motociclistaRumbo?: number | null;
   motociclistaActualizadoEn?: string | null;
+  reembolsoEstado?: string | null;
+  reembolsoMontoCentavos?: number | null;
+  reembolsoMotivo?: string | null;
+  ultimoPagoEstado?: string | null;
+  cancelacionMotivo?: string | null;
+  cancelacionEstadoAnterior?: EstadoEnvio | null;
 };
 
 export type SeguimientoVivoCliente = {
@@ -87,6 +96,7 @@ export type SeguimientoVivoCliente = {
   aceptadoEn: string | null;
   retiradoEn: string | null;
   finalizadoEn: string | null;
+  cargoCancelacionCentavos: number;
   pinBloqueado: boolean;
   motociclistaId: string | null;
   motociclistaTelefono: string | null;
@@ -94,6 +104,12 @@ export type SeguimientoVivoCliente = {
   motociclistaLng: number | null;
   motociclistaRumbo: number | null;
   motociclistaActualizadoEn: string | null;
+  reembolsoEstado: string | null;
+  reembolsoMontoCentavos: number | null;
+  reembolsoMotivo: string | null;
+  ultimoPagoEstado: string | null;
+  cancelacionMotivo?: string | null;
+  cancelacionEstadoAnterior?: EstadoEnvio | null;
 };
 
 export type RetiroEnvioResultado = {

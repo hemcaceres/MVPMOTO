@@ -73,6 +73,23 @@ export async function obtenerEnvioClientePorId(
     return null;
   }
 
+  let cancelacionMotivo: string | null = null;
+  let cancelacionEstadoAnterior: EstadoEnvio | null = null;
+  if (row.estado === 'cancelado') {
+    const { data: ev } = await supabase
+      .from('envio_eventos')
+      .select('motivo, estado_anterior')
+      .eq('envio_id', envioId)
+      .eq('estado_nuevo', 'cancelado')
+      .order('creado_en', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (ev) {
+      cancelacionMotivo = ev.motivo ?? null;
+      cancelacionEstadoAnterior = (ev.estado_anterior as EstadoEnvio | null) ?? null;
+    }
+  }
+
   return {
     id: row.id,
     tipoCliente: row.tipo_cliente as RolClienteEnvio,
@@ -92,7 +109,9 @@ export async function obtenerEnvioClientePorId(
     precioBaseCentavos: Number(row.precio_base_centavos ?? 0),
     recargoCentavos: Number(row.recargo_centavos ?? 0),
     precioCentavos: Number(row.precio_centavos ?? 0),
+    cargoCancelacionCentavos: Number(row.cargo_cancelacion_centavos ?? 0),
     enFranjaCritica: Boolean(row.en_franja_critica),
+    mpPreferenceId: typeof row.mp_preference_id === 'string' ? row.mp_preference_id : null,
     buscandoDesde: typeof row.buscando_desde === 'string' ? row.buscando_desde : null,
     aceptadoEn: typeof row.aceptado_en === 'string' ? row.aceptado_en : null,
     retiradoEn: typeof row.retirado_en === 'string' ? row.retirado_en : null,
@@ -110,6 +129,13 @@ export async function obtenerEnvioClientePorId(
     motociclistaRumbo: typeof row.motociclista_rumbo === 'number' ? row.motociclista_rumbo : null,
     motociclistaActualizadoEn:
       typeof row.motociclista_actualizado_en === 'string' ? row.motociclista_actualizado_en : null,
+    reembolsoEstado: typeof row.reembolso_estado === 'string' ? row.reembolso_estado : null,
+    reembolsoMontoCentavos:
+      typeof row.reembolso_monto_centavos === 'number' ? row.reembolso_monto_centavos : null,
+    reembolsoMotivo: typeof row.reembolso_motivo === 'string' ? row.reembolso_motivo : null,
+    ultimoPagoEstado: typeof row.ultimo_pago_estado === 'string' ? row.ultimo_pago_estado : null,
+    cancelacionMotivo,
+    cancelacionEstadoAnterior,
   };
 }
 
@@ -132,6 +158,23 @@ export async function obtenerSeguimientoVivoCliente(
     return null;
   }
 
+  let cancelacionMotivo: string | null = null;
+  let cancelacionEstadoAnterior: EstadoEnvio | null = null;
+  if (row.estado === 'cancelado') {
+    const { data: ev } = await supabase
+      .from('envio_eventos')
+      .select('motivo, estado_anterior')
+      .eq('envio_id', envioId)
+      .eq('estado_nuevo', 'cancelado')
+      .order('creado_en', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (ev) {
+      cancelacionMotivo = ev.motivo ?? null;
+      cancelacionEstadoAnterior = (ev.estado_anterior as EstadoEnvio | null) ?? null;
+    }
+  }
+
   return {
     envioId: row.envio_id,
     estado: row.estado as EstadoEnvio,
@@ -140,6 +183,7 @@ export async function obtenerSeguimientoVivoCliente(
     aceptadoEn: typeof row.aceptado_en === 'string' ? row.aceptado_en : null,
     retiradoEn: typeof row.retirado_en === 'string' ? row.retirado_en : null,
     finalizadoEn: typeof row.finalizado_en === 'string' ? row.finalizado_en : null,
+    cargoCancelacionCentavos: Number(row.cargo_cancelacion_centavos ?? 0),
     pinBloqueado: Boolean(row.pin_bloqueado),
     motociclistaId: typeof row.motociclista_id === 'string' ? row.motociclista_id : null,
     motociclistaTelefono:
@@ -149,6 +193,13 @@ export async function obtenerSeguimientoVivoCliente(
     motociclistaRumbo: typeof row.motociclista_rumbo === 'number' ? row.motociclista_rumbo : null,
     motociclistaActualizadoEn:
       typeof row.motociclista_actualizado_en === 'string' ? row.motociclista_actualizado_en : null,
+    reembolsoEstado: typeof row.reembolso_estado === 'string' ? row.reembolso_estado : null,
+    reembolsoMontoCentavos:
+      typeof row.reembolso_monto_centavos === 'number' ? row.reembolso_monto_centavos : null,
+    reembolsoMotivo: typeof row.reembolso_motivo === 'string' ? row.reembolso_motivo : null,
+    ultimoPagoEstado: typeof row.ultimo_pago_estado === 'string' ? row.ultimo_pago_estado : null,
+    cancelacionMotivo,
+    cancelacionEstadoAnterior,
   };
 }
 
@@ -163,7 +214,7 @@ export async function listarEnviosActivosCliente(): Promise<EnvioClienteResumen[
   const { data, error } = await supabase
     .from('envios')
     .select(
-      'id, tipo_cliente, estado, origen_direccion, destino_direccion, distancia_m, duracion_seg, descripcion_paquete, destinatario_nombre, destinatario_telefono, precio_base_centavos, recargo_centavos, precio_centavos, en_franja_critica, buscando_desde, creado_en, envio_pines(pin_visible)'
+      'id, tipo_cliente, estado, origen_direccion, destino_direccion, distancia_m, duracion_seg, descripcion_paquete, destinatario_nombre, destinatario_telefono, precio_base_centavos, recargo_centavos, precio_centavos, cargo_cancelacion_centavos, en_franja_critica, buscando_desde, creado_en, envio_pines(pin_visible)'
     )
     .eq('cliente_id', user.id)
     .in('estado', ['buscando', 'aceptado', 'retirado'])
@@ -193,6 +244,7 @@ export async function listarEnviosActivosCliente(): Promise<EnvioClienteResumen[
       precioBaseCentavos: row.precio_base_centavos,
       recargoCentavos: row.recargo_centavos,
       precioCentavos: row.precio_centavos,
+      cargoCancelacionCentavos: row.cargo_cancelacion_centavos,
       enFranjaCritica: row.en_franja_critica,
       buscandoDesde: row.buscando_desde,
       creadoEn: row.creado_en,

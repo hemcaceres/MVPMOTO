@@ -13,6 +13,7 @@ import {
   obtenerOfertasCercanasAction,
   pasarOfertaAction,
   reportarUbicacionAction,
+  verificarCierreEnvioMotociclistaAction,
 } from '@/modules/asignacion/actions';
 import { formatearHoraSuspensionBsAs } from '@/modules/asignacion/errors';
 import type {
@@ -83,7 +84,10 @@ export function MotociclistaHomeClient({
     initialEnvioActivo
   );
   const [cierrePendiente, setCierrePendiente] = useState<CierreEnvioEstado | null>(null);
-  const [ahoraMs] = useState(() => Date.now());
+  const [ahoraMs, setAhoraMs] = useState(() => Date.now());
+  const [suspendidoHastaState, setSuspendidoHastaState] = useState<string | null>(
+    initialEstado.suspendidoHasta
+  );
   const [sinUbicacion, setSinUbicacion] = useState(false);
   const [sinConexion, setSinConexion] = useState(
     typeof navigator !== 'undefined' ? !navigator.onLine : false
@@ -118,17 +122,25 @@ export function MotociclistaHomeClient({
     setEnvioActivo(initialEnvioActivo);
   }
 
+  const [prevInitialSuspendidoHasta, setPrevInitialSuspendidoHasta] = useState(
+    initialEstado.suspendidoHasta
+  );
+  if (prevInitialSuspendidoHasta !== initialEstado.suspendidoHasta) {
+    setPrevInitialSuspendidoHasta(initialEstado.suspendidoHasta);
+    setSuspendidoHastaState(initialEstado.suspendidoHasta);
+  }
+
   const suspendidoAdmin = initialEstado.suspendidoAdmin;
   const suspendidoTemporal =
     !suspendidoAdmin &&
     Boolean(
-      initialEstado.suspendidoHasta &&
-        new Date(initialEstado.suspendidoHasta).getTime() > ahoraMs
+      suspendidoHastaState &&
+        new Date(suspendidoHastaState).getTime() > ahoraMs
     );
   const estaSuspendido = suspendidoAdmin || suspendidoTemporal;
   const horaReconexion =
-    suspendidoTemporal && initialEstado.suspendidoHasta
-      ? formatearHoraSuspensionBsAs(initialEstado.suspendidoHasta)
+    suspendidoTemporal && suspendidoHastaState
+      ? formatearHoraSuspensionBsAs(suspendidoHastaState)
       : '';
   const datosIncompletos = !initialEstado.datosPrivadosCompletos;
 
@@ -225,6 +237,77 @@ export function MotociclistaHomeClient({
 
     return () => window.clearInterval(interval);
   }, [disponible, envioActivo, enviarHeartbeatUbicacion]);
+
+  // Realtime sobre public.envios (id=eq.<envioActivo.id>) mientras está en aceptado + respaldo <= 15 s
+  useEffect(() => {
+    if (!envioActivo || envioActivo.estado !== 'aceptado') {
+      return;
+    }
+
+    const envioId = envioActivo.id;
+    const supabase = createClient();
+
+    const manejarCancelacionCliente = (cargoCentavos: number | null | undefined) => {
+      const cargo = typeof cargoCentavos === 'number' ? cargoCentavos : 0;
+      setEnvioActivo(null);
+      setAvisoEstado(
+        cargo > 0
+          ? `El cliente canceló el envío. Tenés un cargo de cancelación de ${formatArsFromCents(cargo)} a tu favor.`
+          : 'El cliente canceló el envío.'
+      );
+      router.refresh();
+    };
+
+    const verificarEstadoEnvio = async () => {
+      try {
+        const res = await verificarCierreEnvioMotociclistaAction(envioId);
+        if (res.ok && res.data.estado === 'cancelado') {
+          manejarCancelacionCliente(res.data.cargoCancelacionCentavos);
+        }
+      } catch {
+        // Ignorar errores transitorios en polling de respaldo
+      }
+    };
+
+    const channel = supabase
+      .channel(`moto-envio-activo-${envioId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'envios',
+          filter: `id=eq.${envioId}`,
+        },
+        (payload) => {
+          const updated = payload.new as {
+            estado?: string;
+            cargo_cancelacion_centavos?: number;
+          } | null;
+          if (updated?.estado === 'cancelado') {
+            manejarCancelacionCliente(updated.cargo_cancelacion_centavos);
+          }
+        }
+      )
+      .subscribe();
+
+    const pollInterval = window.setInterval(() => {
+      void verificarEstadoEnvio();
+    }, 3000);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void verificarEstadoEnvio();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      window.clearInterval(pollInterval);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      void supabase.removeChannel(channel);
+    };
+  }, [envioActivo, router]);
 
   // Realtime sobre public.ofertas + refresco periódico 15 s + visibilitychange
   useEffect(() => {
@@ -420,6 +503,21 @@ export function MotociclistaHomeClient({
           setCierrePendiente(cierre);
           setEnvioActivo(null);
         }}
+        onCanceladoPorMoto={(resultado) => {
+          setEnvioActivo(null);
+          if (resultado.suspendido) {
+            setDisponible(false);
+            setOfertas([]);
+            setSuspendidoHastaState(resultado.suspendidoHasta);
+            setAhoraMs(Date.now());
+            setAvisoEstado(null);
+          } else {
+            setAvisoEstado(
+              'Cancelaste el envío. Volvió a estar disponible para otros motociclistas.'
+            );
+          }
+          router.refresh();
+        }}
       />
     );
   }
@@ -466,7 +564,7 @@ export function MotociclistaHomeClient({
               estaSuspendido
                 ? 'bg-status-error/15 text-status-error'
                 : disponible
-                  ? 'bg-[#1E5631]/15 text-[#1E5631]'
+                  ? 'bg-status-success/15 text-status-success'
                   : 'bg-surface-raised text-ink-secondary'
             }`}
           >

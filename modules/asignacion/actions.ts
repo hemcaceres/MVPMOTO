@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { err, ok, type Result } from '@/lib/result';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { parsearRespuestaAsignacionRpc } from './errors';
 import { mapearOfertasCercanas } from './queries';
@@ -183,5 +184,61 @@ export async function aceptarEnvioAction(
     envioId: String(parsed.data.envio_id ?? envioId),
     estado: String(parsed.data.estado ?? 'aceptado'),
     aceptadoEn: String(parsed.data.aceptado_en ?? ''),
+  });
+}
+
+export async function verificarCierreEnvioMotociclistaAction(envioId: string): Promise<
+  Result<{
+    estado: string;
+    cargoCancelacionCentavos: number;
+    cancelacionMotivo: string | null;
+  }>
+> {
+  const id = envioId.trim();
+  if (!id) {
+    return err('ENVIO_NO_ENCONTRADO', 'No encontramos ese envío.');
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return err('NO_AUTENTICADO', 'Tenés que ingresar para continuar.');
+  }
+
+  const admin = createAdminClient();
+  const { data: envio, error } = await admin
+    .from('envios')
+    .select('id, estado, motociclista_id, cargo_cancelacion_centavos')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (error || !envio) {
+    return err('ENVIO_NO_ENCONTRADO', 'No encontramos ese envío.');
+  }
+
+  if (envio.motociclista_id !== user.id) {
+    return err('NO_AUTORIZADO', 'Este envío no pertenece a tu cuenta.');
+  }
+
+  let cancelacionMotivo: string | null = null;
+  if (envio.estado === 'cancelado') {
+    const { data: ev } = await admin
+      .from('envio_eventos')
+      .select('motivo')
+      .eq('envio_id', id)
+      .eq('estado_nuevo', 'cancelado')
+      .order('creado_en', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    cancelacionMotivo = ev?.motivo ?? null;
+  }
+
+  return ok({
+    estado: envio.estado,
+    cargoCancelacionCentavos: envio.cargo_cancelacion_centavos,
+    cancelacionMotivo,
   });
 }
