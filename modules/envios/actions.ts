@@ -1,12 +1,15 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { autocompleteDireccion, calcularRuta, OrsError } from '@/integrations/ors';
-import type { Json } from '@/lib/database.types';
 import { err, ok, type Result } from '@/lib/result';
-import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
-import { mapearCodigoErrorEnvio, parsearRespuestaEnvioRpc } from './errors';
+import { parsearRespuestaEnvioRpc } from './errors';
+import {
+  buscarDireccionesCore,
+  cotizarEnvioCore,
+  verificarPuntoEnZona,
+  type CotizarEnvioInput,
+} from './ors-actions-core';
 import type {
   CotizacionEnvio,
   EntregaEnvioResultado,
@@ -18,7 +21,6 @@ import type {
   OrigenComercioInfo,
   PinErrorEstado,
   RetiroEnvioResultado,
-  RutaGeoJson,
   SeguimientoVivoCliente,
   SugerenciaDireccion,
 } from './types';
@@ -27,22 +29,7 @@ import { obtenerEnvioClientePorId, obtenerSeguimientoVivoCliente } from './queri
 export async function buscarDireccionesAction(
   query: string
 ): Promise<Result<SugerenciaDireccion[]>> {
-  try {
-    const trimmed = query.trim();
-    if (trimmed.length < 3) {
-      return ok([]);
-    }
-    const sugerencias = await autocompleteDireccion(trimmed);
-    return ok(sugerencias);
-  } catch (error) {
-    if (error instanceof OrsError) {
-      return err(error.code, mapearCodigoErrorEnvio(error.code, error.message));
-    }
-    return err(
-      'ORS_INDISPONIBLE',
-      'No pudimos buscar direcciones en este momento. Podés mover el pin en el mapa.'
-    );
-  }
+  return buscarDireccionesCore(query);
 }
 
 export async function validarPuntoZonaAction(
@@ -53,24 +40,7 @@ export async function validarPuntoZonaAction(
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc('punto_en_zona_servicio', {
-    p_lat: punto.lat,
-    p_lng: punto.lng,
-  });
-
-  if (error) {
-    return err('RPC_ERROR', 'No pudimos validar la ubicación en el mapa. Intentá otra vez.');
-  }
-
-  const parsed = parsearRespuestaEnvioRpc(
-    data,
-    'No pudimos validar la ubicación en el mapa. Intentá otra vez.'
-  );
-  if (!parsed.ok) {
-    return err(parsed.code, parsed.message);
-  }
-
-  return ok({ enZona: Boolean(parsed.data.en_zona) });
+  return verificarPuntoEnZona(supabase, punto);
 }
 
 export async function guardarOrigenComercioAction(input: {
@@ -113,103 +83,10 @@ export async function guardarOrigenComercioAction(input: {
   });
 }
 
-export async function cotizarEnvioAction(input: {
-  origenDireccion: string;
-  origenLat: number;
-  origenLng: number;
-  destinoDireccion: string;
-  destinoLat: number;
-  destinoLng: number;
-}): Promise<Result<CotizacionEnvio>> {
-  const origenDireccion = input.origenDireccion.trim();
-  const destinoDireccion = input.destinoDireccion.trim();
-
-  if (!origenDireccion || !destinoDireccion) {
-    return err('DATOS_INCOMPLETOS', 'Completá el origen y el destino del envío.');
-  }
-
-  if (
-    !Number.isFinite(input.origenLat) ||
-    !Number.isFinite(input.origenLng) ||
-    !Number.isFinite(input.destinoLat) ||
-    !Number.isFinite(input.destinoLng)
-  ) {
-    return err('COORDENADAS_INVALIDAS', 'Las coordenadas indicadas no son válidas.');
-  }
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return err('NO_AUTENTICADO', 'Tenés que ingresar para cotizar un envío.');
-  }
-
-  let ruta;
-  try {
-    ruta = await calcularRuta(
-      { lat: input.origenLat, lng: input.origenLng },
-      { lat: input.destinoLat, lng: input.destinoLng }
-    );
-  } catch (error) {
-    if (error instanceof OrsError) {
-      return err(error.code, mapearCodigoErrorEnvio(error.code, error.message));
-    }
-    return err(
-      'ORS_INDISPONIBLE',
-      'No pudimos calcular la ruta en este momento. Intentá otra vez.'
-    );
-  }
-
-  const admin = createAdminClient();
-  const { data, error } = await admin.rpc('cotizar_envio', {
-    p_cliente_id: user.id,
-    p_origen_direccion: origenDireccion,
-    p_origen_lat: input.origenLat,
-    p_origen_lng: input.origenLng,
-    p_destino_direccion: destinoDireccion,
-    p_destino_lat: input.destinoLat,
-    p_destino_lng: input.destinoLng,
-    p_distancia_m: ruta.distanciaM,
-    p_duracion_seg: ruta.duracionSeg,
-    p_ruta_geojson: ruta.rutaGeojson as unknown as Json,
-  });
-
-  if (error) {
-    return err('RPC_ERROR', 'No pudimos calcular la cotización. Intentá otra vez.');
-  }
-
-  const parsed = parsearRespuestaEnvioRpc(
-    data,
-    'No pudimos calcular la cotización. Intentá otra vez.'
-  );
-  if (!parsed.ok) {
-    return err(parsed.code, parsed.message);
-  }
-
-  const d = parsed.data;
-  return ok({
-    cotizacionId: String(d.cotizacion_id),
-    origenDireccion: String(d.origen_direccion ?? origenDireccion),
-    origenLat: Number(d.origen_lat ?? input.origenLat),
-    origenLng: Number(d.origen_lng ?? input.origenLng),
-    destinoDireccion: String(d.destino_direccion ?? destinoDireccion),
-    destinoLat: Number(d.destino_lat ?? input.destinoLat),
-    destinoLng: Number(d.destino_lng ?? input.destinoLng),
-    distanciaM: Number(d.distancia_m ?? ruta.distanciaM),
-    duracionSeg: Number(d.duracion_seg ?? ruta.duracionSeg),
-    rutaGeojson: (d.ruta_geojson as RutaGeoJson) ?? ruta.rutaGeojson,
-    precioBaseCentavos: Number(d.precio_base_centavos ?? 0),
-    recargoCentavos: Number(d.recargo_centavos ?? 0),
-    precioCentavos: Number(d.precio_centavos ?? 0),
-    comisionCentavos: Number(d.comision_centavos ?? 0),
-    gananciaMotociclistaCentavos: Number(d.ganancia_motociclista_centavos ?? 0),
-    cargoCancelacionCentavos: Number(d.cargo_cancelacion_centavos ?? 0),
-    enFranjaCritica: Boolean(d.en_franja_critica),
-    expiraEn: String(d.expira_en ?? ''),
-  });
+export async function cotizarEnvioAction(
+  input: CotizarEnvioInput
+): Promise<Result<CotizacionEnvio>> {
+  return cotizarEnvioCore(input);
 }
 
 export async function crearEnvioAction(input: {

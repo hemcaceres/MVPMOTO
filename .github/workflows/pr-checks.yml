@@ -87,6 +87,9 @@ jobs:
       - name: Suite RPC F-02
         run: npx tsx tests/f02-rpc.test.ts
 
+      - name: Suite ORS / acciones F-02 (ERR-F02-03)
+        run: npx tsx tests/err-f02-03-ors.test.ts
+
       - name: Suite RPC F-03
         run: npx tsx tests/f03-rpc.test.ts
 
