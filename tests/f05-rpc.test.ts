@@ -248,6 +248,60 @@ async function run() {
     });
     assert.equal(res401Expirada.status, 401);
 
+    // VER-F05-11: queryDataId firmado válido pero body.data.id divergente -> 401 MP_FIRMA_INVALIDA
+    const reqIdDivergente = `req-div-${Date.now()}`;
+    const firmaDivergente = firmarWebhookMp({
+      dataId: pay1Id,
+      xRequestId: reqIdDivergente,
+      secret: MP_WEBHOOK_SECRET!,
+    });
+    const res401Divergente = await procesarWebhookMercadoPago({
+      xSignature: firmaDivergente.xSignature,
+      xRequestId: reqIdDivergente,
+      queryDataId: pay1Id,
+      rawBody: JSON.stringify({
+        type: 'payment',
+        data: { id: 'forged_payment_id' },
+      }),
+    });
+    assert.equal(res401Divergente.status, 401);
+    assert.equal(res401Divergente.ok, false);
+    assert.equal(res401Divergente.code, 'MP_FIRMA_INVALIDA');
+
+    // VER-F05-11: queryDataId presente y body.data?.id ausente -> valida HMAC con queryDataId y lo usa como dataId
+    const envQueryOnly = await crearCotizacionYEnvio(
+      particular,
+      rutaStub,
+      DESTINO_IGUAZU.direccion,
+      createdCotizacionIds,
+      createdEnvioIds
+    );
+    const payQueryOnlyId = construirStubPaymentId({
+      envioId: envQueryOnly.envioId,
+      estado: 'approved',
+      montoCentavos: envQueryOnly.precioCentavos,
+      nonce: 'qonly1',
+    });
+    const reqIdQueryOnly = `req-qonly-${Date.now()}`;
+    const firmaQueryOnly = firmarWebhookMp({
+      dataId: payQueryOnlyId,
+      xRequestId: reqIdQueryOnly,
+      secret: MP_WEBHOOK_SECRET!,
+    });
+    const resQueryOnly = await procesarWebhookMercadoPago({
+      xSignature: firmaQueryOnly.xSignature,
+      xRequestId: reqIdQueryOnly,
+      queryDataId: payQueryOnlyId,
+      rawBody: JSON.stringify({
+        type: 'payment',
+        data: {},
+      }),
+    });
+    assert.equal(resQueryOnly.status, 200);
+    assert.equal(resQueryOnly.ok, true);
+    assert.equal(resQueryOnly.data?.resultado, 'confirmado');
+    assert.equal(resQueryOnly.data?.estadoEnvio, 'buscando');
+
     // 200 evento no-payment ignorado
     const resNoPayment = await enviarWebhookStub({
       dataId: pay1Id,
@@ -392,6 +446,53 @@ async function run() {
     assert.equal(resBadUuid.status, 200);
     assert.equal(resBadUuid.ok, true);
     assert.equal(resBadUuid.ignored, true);
+
+    // VER-F05-08: queryDataId alfanumérico en mayúsculas se firma en minúsculas en manifiesto HMAC
+    const xReqQueryLower = `req-qlower-${Date.now()}`;
+    const firmaQueryLower = firmarWebhookMp({
+      dataId: 'abc123xyz',
+      xRequestId: xReqQueryLower,
+      secret: MP_WEBHOOK_SECRET!,
+    });
+    const resQueryLower = await procesarWebhookMercadoPago({
+      xSignature: firmaQueryLower.xSignature,
+      xRequestId: xReqQueryLower,
+      queryDataId: 'ABC123XYZ',
+      rawBody: JSON.stringify({
+        type: 'payment',
+        data: { id: 'ABC123XYZ' },
+      }),
+    });
+    assert.equal(resQueryLower.status, 200);
+    assert.equal(resQueryLower.ok, true);
+
+    const xReqQueryUpper = `req-qupper-${Date.now()}`;
+    const firmaQueryUpper = firmarWebhookMp({
+      dataId: 'ABC123XYZ',
+      xRequestId: xReqQueryUpper,
+      secret: MP_WEBHOOK_SECRET!,
+    });
+    const resQueryUpper = await procesarWebhookMercadoPago({
+      xSignature: firmaQueryUpper.xSignature,
+      xRequestId: xReqQueryUpper,
+      queryDataId: 'ABC123XYZ',
+      rawBody: JSON.stringify({
+        type: 'payment',
+        data: { id: 'ABC123XYZ' },
+      }),
+    });
+    assert.equal(resQueryUpper.status, 401);
+    assert.equal(resQueryUpper.ok, false);
+
+    // VER-F05-06: sandbox-local/actions.ts invoca procesarWebhookMercadoPago directo sin headers() ni fetch()
+    const sandboxActionsSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'app/pago/sandbox-local/actions.ts'),
+      'utf8'
+    );
+    assert.equal(sandboxActionsSrc.includes('next/headers'), false);
+    assert.equal(sandboxActionsSrc.includes('x-forwarded-host'), false);
+    assert.equal(/\bfetch\s*\(/.test(sandboxActionsSrc), false);
+    assert.equal(sandboxActionsSrc.includes('procesarWebhookMercadoPago'), true);
 
     console.log('3. Verificando concurrencia webhook vs expirar_envios()...');
     const envConc = await crearCotizacionYEnvio(

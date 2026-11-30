@@ -102,7 +102,7 @@ export async function obtenerPagoMpLive(
 
     return {
       mpPaymentId: String(res.id ?? mpPaymentId),
-      mpPreferenceId: typeof res.order?.id === 'string' ? res.order.id : null,
+      mpPreferenceId: null,
       envioId: res.external_reference ?? null,
       estado: String(res.status ?? 'unknown'),
       estadoDetalle: res.status_detail ?? null,
@@ -110,6 +110,7 @@ export async function obtenerPagoMpLive(
       moneda: String(res.currency_id ?? 'ARS').toUpperCase(),
       payloadResumen: {
         id: res.id,
+        order_id: res.order?.id ?? null,
         status: res.status,
         status_detail: res.status_detail,
         external_reference: res.external_reference,

@@ -24,6 +24,7 @@ export async function procesarWebhookMercadoPago(input: {
   xSignature: string | null;
   xRequestId: string | null;
   rawBody: string;
+  queryDataId?: string | null;
   nowSeconds?: number;
 }): Promise<ProcesarWebhookMpResult> {
   let secret: string;
@@ -60,16 +61,34 @@ export async function procesarWebhookMercadoPago(input: {
     };
   }
 
-  const dataIdRaw = body?.data?.id ?? body?.id;
-  const dataId =
-    typeof dataIdRaw === 'string' || typeof dataIdRaw === 'number'
-      ? String(dataIdRaw).trim()
+  const bodyDataIdRaw = body?.data?.id ?? body?.id;
+  const bodyDataId =
+    typeof bodyDataIdRaw === 'string' || typeof bodyDataIdRaw === 'number'
+      ? String(bodyDataIdRaw).trim() || null
       : null;
+
+  const queryDataId = input.queryDataId?.trim() || null;
+  if (queryDataId && bodyDataId && queryDataId.toLowerCase() !== bodyDataId.toLowerCase()) {
+    return {
+      status: 401,
+      ok: false,
+      code: 'MP_FIRMA_INVALIDA',
+      message: 'El identificador de la notificación no coincide con la firma.',
+    };
+  }
+
+  const manifestDataIdRaw = queryDataId ?? bodyDataId;
+  const manifestDataId =
+    manifestDataIdRaw && /^[a-z0-9]+$/i.test(manifestDataIdRaw)
+      ? manifestDataIdRaw.toLowerCase()
+      : manifestDataIdRaw;
+
+  const dataId = queryDataId ?? bodyDataId;
 
   const firma = verificarWebhookMp({
     xSignature: input.xSignature,
     xRequestId: input.xRequestId,
-    dataId,
+    dataId: manifestDataId,
     secret,
     nowSeconds: input.nowSeconds,
   });

@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { procesarWebhookMercadoPago } from '@/modules/pagos/webhook';
 
 export async function POST(request: Request) {
+  const url = new URL(request.url);
+  const queryDataId = url.searchParams.get('data.id') ?? url.searchParams.get('id');
   const xSignature = request.headers.get('x-signature');
   const xRequestId = request.headers.get('x-request-id');
   const rawBody = await request.text();
@@ -10,6 +12,7 @@ export async function POST(request: Request) {
     xSignature,
     xRequestId,
     rawBody,
+    queryDataId,
   });
 
   return NextResponse.json(

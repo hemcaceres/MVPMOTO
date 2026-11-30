@@ -219,3 +219,63 @@ Se inspeccionaron visualmente las 10 capturas en `specs/F-05/artifacts/`:
 ### Dictamen vigente (Ronda 2 — 2026-11-29)
 
 - **Dictamen:** **`APROBADA`** (condicionada únicamente a revisión externa y merge de `@hemcaceres` en PR hacia `main` conforme a `DEC-13`, manteniendo `F-05` en `En verificación` hasta ese merge).
+
+---
+
+## Re-revisión externa independiente (`P-06`) — PR #15 @ `f182a9a` (2026-11-29, `@hemcaceres`)
+
+- **Fecha:** 2026-11-29
+- **Rol SDD y responsable:** `Verifier` externo — agente de `@hemcaceres` (`P-06` en PR #15).
+- **Alcance revisado:** Diff `85cdc61..f182a9a` (`ERR-F02-02`) y efecto sobre `F-05`; lectura de `0013_err_f02_02_cotizar_envio_server_only.sql`, `modules/envios/actions.ts`, tests `f02..f05` y `test:rls`, e inspección del CI en verde sobre `f182a9a` (sin ejecución local por ausencia de Docker en su entorno).
+- **Hallazgos registrados por `@hemcaceres`:**
+  - **`VER-F05-04` (Bloqueante — precio manipulable vía `cotizar_envio` / `ERR-F02-02`):** **Cerrado @ `f182a9a`.**
+  - **`VER-F05-05` (Menor — abierto):** `modules/pagos/webhook.ts:36-48` y `:151-158` devuelven HTTP `500` (configuración inválida o falla de RPC) no contemplados en `DEC-14`.
+  - **`VER-F05-06` (Menor — abierto):** `app/pago/sandbox-local/actions.ts:14-26` arma el origen de `fetch` desde `x-forwarded-host`/`host`.
+  - **`VER-F05-07` (Menor — abierto):** `integrations/mercadopago/client.ts:105` guarda `res.order?.id` (*merchant order*) en `mpPreferenceId` en modo `live`.
+  - **`VER-F05-08` (Sugerencia — abierto opcional):** tomar `data.id` del manifiesto HMAC desde la *query string* (en minúsculas si es alfanumérico) con respaldo del cuerpo.
+  - **`VER-F05-09` (Sugerencia — para `F-06`/`F-07`):** estados posteriores a `approved` (`refunded`/`charged_back`).
+  - **`VER-F05-10` (Sugerencia — para `F-09`):** `notification_url` con `VERCEL_URL` en previews protegidos.
+- **Dictamen transcrito de `@hemcaceres`:** **`CAMBIOS_REQUERIDOS` (menores)** — sin bloqueantes; requiere resolver `VER-F05-05..07` en PR #15 con CI en verde y comentar `Listo para re-revisión @ <sha>`.
+- **Definición del usuario (`@joseferchamorro`, 2026-11-29) para `T-009`:**
+  - `VER-F05-05`: actualizar `DEC-14` para contemplar HTTP `500` ante falla de configuración o error de RPC/DB.
+  - `VER-F05-06`: invocar `procesarWebhookMercadoPago` directamente desde `simularPagoSandboxAction`, sin `fetch` HTTP ni lectura de `Host`.
+  - `VER-F05-07`: asignar `mpPreferenceId: null` en `obtenerPagoMpLive` (conservando `order_id` en `payloadResumen`).
+  - `VER-F05-08`: incluir lectura de `data.id` desde *query string* (en minúsculas si es alfanumérico) con respaldo del cuerpo en el manifiesto HMAC.
+
+### Remediación `P-07` (`T-009`, `dev-be-f05-fix`, 2026-11-29)
+
+- **Cambios implementados:**
+  - `VER-F05-05` ([`docs/decisions.md`](../../docs/decisions.md)): actualizada la resolución de `DEC-14` para documentar explícitamente HTTP `500` ante configuración inválida/faltante (`MP_MODE`/`MP_WEBHOOK_SECRET`) o error de base de datos/RPC (`procesar_pago_mercadopago`).
+  - `VER-F05-06` ([`app/pago/sandbox-local/actions.ts`](../../app/pago/sandbox-local/actions.ts)): eliminados `headers()`, `resolveInternalOrigin()` y `fetch(...)`; `simularPagoSandboxAction` invoca directamente `procesarWebhookMercadoPago(...)`.
+  - `VER-F05-07` ([`integrations/mercadopago/client.ts`](../../integrations/mercadopago/client.ts)): `obtenerPagoMpLive` asigna `mpPreferenceId: null` y conserva `order_id: res.order?.id ?? null` dentro de `payloadResumen`.
+  - `VER-F05-08` ([`app/api/mercadopago/route.ts`](../../app/api/mercadopago/route.ts), [`modules/pagos/webhook.ts`](../../modules/pagos/webhook.ts)): `POST /api/mercadopago` extrae `queryDataId` (`?data.id=` o `?id=`) y `procesarWebhookMercadoPago` lo prioriza para el manifiesto HMAC (en minúsculas si es alfanumérico `/^[a-z0-9]+$/i`), con respaldo de `bodyDataId`.
+  - Pruebas ([`tests/f05-rpc.test.ts`](../../tests/f05-rpc.test.ts)): casos para `VER-F05-08` (`queryDataId` alfanumérico firmado en minúsculas `200` vs mayúsculas `401`) y `VER-F05-06` (sin `next/headers`, `x-forwarded-host` ni `fetch`).
+- **Comprobación posterior (autocontrol `dev-be-f05-fix`, 2026-11-29):**
+  - `npm run typecheck && npm run lint && npm run build` → **exit code `0`**.
+  - `npx supabase db reset` → **exit code `0`**.
+  - `npx tsx tests/smoke-day0.ts && npx tsx tests/f02-rpc.test.ts && npx tsx tests/f03-rpc.test.ts && npx tsx tests/f04-rpc.test.ts && npx tsx tests/f05-rpc.test.ts && npm run test:rls` → **exit code `0`**.
+  - `npm run test:e2e` → **exit code `0`** (`9 passed`, `3.2m`), artefactos restaurados con `git checkout --` y puerto `3000` libre.
+
+### Revisión independiente (`P-06`) de `T-009` — Ronda 1 (`verifier-f05-fix`, 2026-11-29)
+
+- **Dictamen:** **`CON HALLAZGOS`** (1 bloqueante: `VER-F05-11`).
+- **Conformidad confirmada:** `VER-F05-05` (`DEC-14`), `VER-F05-06` (`sandbox-local/actions.ts`) y `VER-F05-07` (`client.ts` `mpPreferenceId: null`).
+- **Hallazgo `VER-F05-11` (Bloqueante — `modules/pagos/webhook.ts:70-77`):** Desacople entre `manifestDataId = queryDataId ?? bodyDataId` y `dataId = bodyDataId ?? queryDataId` permite que una firma HMAC válida para `queryDataId` deje pasar un `body.data.id` arbitrario no firmado (reproducido personalmente por `verifier-f05-fix` con `queryDataId='12345'` firmado vs `body.data.id` stub forjado → devolvió `200` / `ENVIO_NO_ENCONTRADO` en vez de `401`).
+- **Comprobaciones ejecutadas personalmente:** `typecheck && lint && build` (`0`), `db reset` (`0`), `smoke-day0` + `f02..f05-rpc` + `test:rls` (`0`), prueba adversarial `VER-F05-11` (reproducido), `db reset && test:e2e` (`9 passed (2.8m)`), `PORT_3000_FREE`.
+
+### Remediación de `VER-F05-11` (`dev-be-f05-r2`, 2026-11-29)
+
+- **Cambio:** [`modules/pagos/webhook.ts`](../../modules/pagos/webhook.ts) rechaza con HTTP `401` (`MP_FIRMA_INVALIDA`) si `queryDataId` y `bodyDataId` están ambos presentes y difieren (case-insensitive), y alinea `dataId = queryDataId ?? bodyDataId`; [`tests/f05-rpc.test.ts`](../../tests/f05-rpc.test.ts) cubre divergencia `401` y `queryDataId` sin `body.data.id` (`200`).
+- **Comprobación posterior (`dev-be-f05-r2`):** `npm run typecheck && npm run lint` → exit code `0`; `npx tsx tests/f05-rpc.test.ts` → exit code `0`.
+
+### Revisión independiente (`P-06`) de `T-009` — Ronda 2 (`verifier-f05-fix`, 2026-11-29)
+
+- **Rol SDD y responsable:** `Verifier` independiente — agente `verifier-f05-fix` (distinto de `dev-be-f05-fix` y `dev-be-f05-r2`; no editó archivos del repositorio).
+- **Cierre confirmado:** `VER-F05-05` (`DEC-14`), `VER-F05-06` (`sandbox-local/actions.ts`), `VER-F05-07` (`client.ts` `mpPreferenceId: null`), `VER-F05-08` y `VER-F05-11` (`modules/pagos/webhook.ts:71-86` y `tests/f05-rpc.test.ts`) **CERRADOS**.
+- **Comprobaciones ejecutadas personalmente en Ronda 2:**
+  1. `npm run typecheck && npm run lint && npm run build` → **exit code `0`**.
+  2. Prueba adversarial `procesarWebhookMercadoPago` (`queryDataId='12345'` firmado vs `body.data.id` forjado) → **exit code `0`** (`status: 401`, `code: "MP_FIRMA_INVALIDA"`).
+  3. `npx supabase db reset && npx tsx tests/f05-rpc.test.ts && npm run test:rls` → **exit code `0`**.
+  4. `npx supabase db reset && npx playwright test tests/e2e/f05.spec.ts --config=tests/e2e/playwright.config.ts` → **exit code `0`** (`1 passed (1.1m)`), `git checkout -- specs/F-01..F-05/artifacts` y puerto `3000` libre (`PORT_3000_FREE`). *(Además en Ronda 1 sobre el código base vigente corrieron con exit `0` `smoke-day0.ts`, `f02..f04-rpc.test.ts` y `npm run test:e2e` `9 passed (2.8m)`).*
+- **Observación menor no bloqueante:** `modules/pagos/webhook.ts:153` pasa `pago.mpPreferenceId ?? ''` (inserta `''` en `pagos.mp_preference_id` en `live`, sin afectar `order_id` ni la aceptación).
+- **Dictamen:** **`APROBADA`** (condicionada a re-revisión y merge de `@hemcaceres` en PR #15 conforme a `DEC-13`). Esta revisión técnica no concede autorización de commit, push, PR, merge ni despliegue.

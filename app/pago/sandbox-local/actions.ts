@@ -1,7 +1,6 @@
 'use server';
 
 import crypto from 'node:crypto';
-import { headers } from 'next/headers';
 import {
   construirStubPaymentId,
   firmarWebhookMp,
@@ -10,20 +9,7 @@ import {
 } from '@/integrations/mercadopago';
 import { err, ok, type Result } from '@/lib/result';
 import { obtenerEnvioParaSandboxLocal } from '@/modules/pagos/queries';
-
-async function resolveInternalOrigin(): Promise<string> {
-  const reqHeaders = await headers();
-  const host = reqHeaders.get('x-forwarded-host') ?? reqHeaders.get('host');
-  if (host) {
-    const proto = reqHeaders.get('x-forwarded-proto') ?? 'http';
-    return `${proto}://${host}`;
-  }
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (configured && (configured.startsWith('http://') || configured.startsWith('https://'))) {
-    return configured.replace(/\/$/, '');
-  }
-  return 'http://127.0.0.1:3000';
-}
+import { procesarWebhookMercadoPago } from '@/modules/pagos/webhook';
 
 export async function simularPagoSandboxAction(input: {
   envioId: string;
@@ -56,23 +42,17 @@ export async function simularPagoSandboxAction(input: {
     secret,
   });
 
-  const origin = await resolveInternalOrigin();
-  const response = await fetch(`${origin}/api/mercadopago`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'x-signature': firma.xSignature,
-      'x-request-id': firma.xRequestId,
-    },
-    body: JSON.stringify({
+  const result = await procesarWebhookMercadoPago({
+    xSignature: firma.xSignature,
+    xRequestId: firma.xRequestId,
+    rawBody: JSON.stringify({
       type: 'payment',
       action: 'payment.created',
       data: { id: mpPaymentId },
     }),
-    cache: 'no-store',
   });
 
-  if (!response.ok) {
+  if (!result.ok || result.status >= 400) {
     return err('MP_ERROR', 'No pudimos procesar la notificación de pago. Intentá otra vez.');
   }
 
