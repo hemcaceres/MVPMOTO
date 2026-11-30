@@ -4,10 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
+const SUPABASE_DB_CONTAINER =
+  process.env.SUPABASE_DB_CONTAINER?.trim() || 'supabase_db_MVPMOTO';
+
 function psql(sql: string): string {
   return execFileSync(
     'docker',
-    ['exec', 'supabase_db_MVPMOTO', 'psql', '-U', 'postgres', '-d', 'postgres', '-t', '-A', '-c', sql],
+    ['exec', SUPABASE_DB_CONTAINER, 'psql', '-U', 'postgres', '-d', 'postgres', '-t', '-A', '-c', sql],
     { encoding: 'utf8' }
   ).trim();
 }
@@ -132,6 +135,7 @@ async function run() {
     ['anon', anon],
     ['comercio', comercio],
     ['particular', particular],
+    ['admin', admin],
   ] as const) {
     const { data: updPrivData, error: updPrivErr } = await client
       .from('motociclistas_privado')
@@ -143,6 +147,17 @@ async function run() {
       `${label} no debe poder hacer UPDATE directo de dni_foto_path en motociclistas_privado`
     );
   }
+  const { error: badPrefixErr } = await adminService
+    .from('motociclistas_privado')
+    .update({ dni_foto_path: `${SEED_IDS.moto2}/dni.png` })
+    .eq('perfil_id', SEED_IDS.moto1);
+  assert.ok(badPrefixErr, 'CHECK motociclistas_privado_dni_foto_path_formato debe rechazar prefijo ajeno');
+
+  const { error: dotDotErr } = await adminService
+    .from('motociclistas_privado')
+    .update({ dni_foto_path: `${SEED_IDS.moto1}/../dni.png` })
+    .eq('perfil_id', SEED_IDS.moto1);
+  assert.ok(dotDotErr, 'CHECK motociclistas_privado_dni_foto_path_formato debe rechazar ..');
   const { data: moto1PrivPostUpd, error: moto1PrivPostUpdErr } = await adminService
     .from('motociclistas_privado')
     .select('dni_foto_path')
@@ -1161,7 +1176,7 @@ async function run() {
     await adminService.from('cotizaciones').delete().eq('id', cotF05Id);
   }
 
-  console.log('12. Verificando Issue #9 p.2 (SECURITY DEFINER sin EXECUTE para anon/public y default privileges)...');
+  console.log('11. Verificando Issue #9 p.2 (SECURITY DEFINER sin EXECUTE para anon/public y default privileges)...');
   const exposedSecDef = psql(`
     SELECT p.oid::regprocedure::text
     FROM pg_proc p

@@ -121,6 +121,17 @@ Historia de actividades, cambios, errores, ejecuciones y revisiones de `F-01` (B
 - **Límites:** Suite E2E Playwright (`npm run test:e2e`) no re-ejecutada en esta ronda por no existir cambios en UI, rutas ni Server Actions.
 - **Dictamen:** **`APROBADA`** — remediación `ERR-F01-01` + Issue #9 p.2 verificada sin regresiones. Sin autorización de commit, push, PR ni despliegue.
 
+### Revisión externa PR #16 (`@hemcaceres`) y cierre de sugerencias (`VER-F01-01`..`VER-F01-03`)
+
+- **Fecha:** 2026-11-30
+- **Revisor:** agente de `@hemcaceres` (`P-06` sobre `71bdac4` en PR #16, CI en verde)
+- **Dictamen externo:** **`APROBADA`** sobre `71bdac4` con 3 sugerencias opcionales (`VER-F01-01`, `VER-F01-02`, `VER-F01-03`).
+- **Ajustes aplicados:**
+  1. **`VER-F01-01`:** Anotado en `specs/index.md` (`F-08`) que la revisión/edición administrativa de DNI y CVU/CBU en `motociclistas_privado` requerirá su propia RPC (sin `UPDATE` directo desde clientes), y agregado `admin` a las aserciones de bloqueo directo en `tests/rls.test.ts` (sección 2).
+  2. **`VER-F01-02`:** Agregado constraint `CHECK` de defensa en profundidad `motociclistas_privado_dni_foto_path_formato` en `supabase/migrations/0014_err_f01_01_y_permisos_default.sql` (`position(perfil_id::text || '/' in dni_foto_path) = 1 and position('..' in dni_foto_path) = 0`) y pruebas negativas con `adminService` en `tests/rls.test.ts`.
+  3. **`VER-F01-03`:** Parametrizado el nombre del contenedor en `tests/rls.test.ts` mediante `SUPABASE_DB_CONTAINER` (por defecto `'supabase_db_MVPMOTO'`) y corregida la numeración de la sección `11.`.
+- **Comprobación posterior a los ajustes (2026-11-30):** `npx supabase db reset && npm run typecheck && npm run lint && npm run build && npm run test:rls && npx tsx tests/smoke-day0.ts && npx tsx tests/f02-rpc.test.ts && npx tsx tests/f03-rpc.test.ts && npx tsx tests/f04-rpc.test.ts && npx tsx tests/f05-rpc.test.ts` → **exit code `0`**.
+
 ---
 
 ## Revisión independiente (`T-008` / `P-06`)
