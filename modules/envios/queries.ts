@@ -214,7 +214,7 @@ export async function listarEnviosActivosCliente(): Promise<EnvioClienteResumen[
   const { data, error } = await supabase
     .from('envios')
     .select(
-      'id, tipo_cliente, estado, origen_direccion, destino_direccion, distancia_m, duracion_seg, descripcion_paquete, destinatario_nombre, destinatario_telefono, precio_base_centavos, recargo_centavos, precio_centavos, cargo_cancelacion_centavos, en_franja_critica, buscando_desde, creado_en, envio_pines(pin_visible)'
+      'id, tipo_cliente, estado, origen_direccion, destino_direccion, distancia_m, duracion_seg, descripcion_paquete, destinatario_nombre, precio_base_centavos, recargo_centavos, precio_centavos, cargo_cancelacion_centavos, en_franja_critica, buscando_desde, creado_en, envio_pines(pin_visible)'
     )
     .eq('cliente_id', user.id)
     .in('estado', ['buscando', 'aceptado', 'retirado'])
@@ -240,7 +240,7 @@ export async function listarEnviosActivosCliente(): Promise<EnvioClienteResumen[
       duracionSeg: row.duracion_seg,
       descripcionPaquete: row.descripcion_paquete,
       destinatarioNombre: row.destinatario_nombre,
-      destinatarioTelefono: row.destinatario_telefono,
+      destinatarioTelefono: null,
       precioBaseCentavos: row.precio_base_centavos,
       recargoCentavos: row.recargo_centavos,
       precioCentavos: row.precio_centavos,

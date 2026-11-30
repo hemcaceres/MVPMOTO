@@ -323,6 +323,8 @@ async function run() {
     console.log('5. Verificando suscripción Realtime Postgres Changes sobre envios y ubicaciones...');
     let envioRtEstado: string | null = null;
     let ubicacionRtRecibida = false;
+    let comercioPayloads: Array<Record<string, unknown>> = [];
+    let motoPayloads: Array<Record<string, unknown>> = [];
 
     for (let attempt = 1; attempt <= 3; attempt++) {
       await moto1.rpc('actualizar_disponibilidad_y_ubicacion', {
@@ -331,7 +333,7 @@ async function run() {
         p_lng: PUNTO_MOTO.lng,
       });
 
-      const { envioId: eRt } = await crearEnvioBuscando(
+      const { envioId: eRt, pinVisible: pinRt } = await crearEnvioBuscando(
         comercio,
         `Paquete F04 Realtime #${attempt}`,
         createdCotIds,
@@ -340,44 +342,71 @@ async function run() {
 
       envioRtEstado = null;
       ubicacionRtRecibida = false;
+      comercioPayloads = [];
+      motoPayloads = [];
 
       const channel = comercio.channel(`test-f04-rt-${Date.now()}-${attempt}`);
+      const motoChannel = moto1.channel(`test-f04-moto-rt-${Date.now()}-${attempt}`);
       try {
-        await new Promise<void>((resolve, reject) => {
-          const timeout = setTimeout(() => {
-            reject(new Error('Timeout esperando suscripción Realtime'));
-          }, 10_000);
+        await Promise.all([
+          new Promise<void>((resolve, reject) => {
+            const timeout = setTimeout(() => {
+              reject(new Error('Timeout esperando suscripción Realtime cliente'));
+            }, 10_000);
 
-          channel
-            .on(
-              'postgres_changes',
-              { event: 'UPDATE', schema: 'public', table: 'envios', filter: `id=eq.${eRt}` },
-              (payload) => {
-                const nuevo = payload.new as { estado?: string };
-                if (nuevo?.estado) {
-                  envioRtEstado = nuevo.estado;
+            channel
+              .on(
+                'postgres_changes',
+                { event: 'UPDATE', schema: 'public', table: 'envios', filter: `id=eq.${eRt}` },
+                (payload) => {
+                  const nuevo = (payload.new ?? {}) as Record<string, unknown>;
+                  comercioPayloads.push(nuevo);
+                  if (typeof nuevo.estado === 'string') {
+                    envioRtEstado = nuevo.estado;
+                  }
                 }
-              }
-            )
-            .on(
-              'postgres_changes',
-              {
-                event: '*',
-                schema: 'public',
-                table: 'ubicaciones',
-                filter: `motociclista_id=eq.${SEED_IDS.moto1}`,
-              },
-              () => {
-                ubicacionRtRecibida = true;
-              }
-            )
-            .subscribe((status) => {
-              if (status === 'SUBSCRIBED') {
-                clearTimeout(timeout);
-                resolve();
-              }
-            });
-        });
+              )
+              .on(
+                'postgres_changes',
+                {
+                  event: '*',
+                  schema: 'public',
+                  table: 'ubicaciones',
+                  filter: `motociclista_id=eq.${SEED_IDS.moto1}`,
+                },
+                () => {
+                  ubicacionRtRecibida = true;
+                }
+              )
+              .subscribe((status) => {
+                if (status === 'SUBSCRIBED') {
+                  clearTimeout(timeout);
+                  resolve();
+                }
+              });
+          }),
+          new Promise<void>((resolve, reject) => {
+            const timeout = setTimeout(() => {
+              reject(new Error('Timeout esperando suscripción Realtime moto'));
+            }, 10_000);
+
+            motoChannel
+              .on(
+                'postgres_changes',
+                { event: 'UPDATE', schema: 'public', table: 'envios', filter: `id=eq.${eRt}` },
+                (payload) => {
+                  const nuevo = (payload.new ?? {}) as Record<string, unknown>;
+                  motoPayloads.push(nuevo);
+                }
+              )
+              .subscribe((status) => {
+                if (status === 'SUBSCRIBED') {
+                  clearTimeout(timeout);
+                  resolve();
+                }
+              });
+          }),
+        ]);
 
         const { data: acpRt } = await moto1.rpc('aceptar_envio', { p_envio_id: eRt });
         assert.equal(acpRt.ok, true);
@@ -395,10 +424,36 @@ async function run() {
         }
 
         if (envioRtEstado === 'aceptado' && ubicacionRtRecibida) {
+          const { data: retRt } = await moto1.rpc('retirar_envio', { p_envio_id: eRt });
+          assert.equal(retRt.ok, true);
+
+          const deadlineRet = Date.now() + 10_000;
+          while (
+            Date.now() < deadlineRet &&
+            (!comercioPayloads.some((p) => p.estado === 'retirado') ||
+              !motoPayloads.some((p) => p.estado === 'retirado'))
+          ) {
+            await new Promise((r) => setTimeout(r, 150));
+          }
+
+          const { data: entRt } = await moto1.rpc('entregar_envio', {
+            p_envio_id: eRt,
+            p_pin: pinRt,
+          });
+          assert.equal(entRt.ok, true);
+
+          const deadlineEnt = Date.now() + 10_000;
+          while (
+            Date.now() < deadlineEnt &&
+            !comercioPayloads.some((p) => p.estado === 'entregado')
+          ) {
+            await new Promise((r) => setTimeout(r, 150));
+          }
           break;
         }
       } finally {
         await comercio.removeChannel(channel);
+        await moto1.removeChannel(motoChannel);
         // Liberar envío si quedó aceptado para permitir reintento limpio
         await adminService
           .from('envios')
@@ -413,13 +468,48 @@ async function run() {
       }
     }
 
-    assert.equal(envioRtEstado, 'aceptado', 'Realtime debe entregar UPDATE de envios al cliente');
+    assert.equal(
+      comercioPayloads.some((p) => p.estado === 'aceptado'),
+      true,
+      'Realtime debe entregar UPDATE aceptado de envios al cliente'
+    );
+    assert.equal(
+      comercioPayloads.some((p) => p.estado === 'retirado'),
+      true,
+      'Realtime debe entregar UPDATE retirado de envios al cliente'
+    );
+    assert.equal(
+      comercioPayloads.some((p) => p.estado === 'entregado'),
+      true,
+      'Realtime debe entregar UPDATE entregado de envios al cliente'
+    );
+    assert.equal(
+      motoPayloads.some((p) => p.estado === 'retirado'),
+      true,
+      'Realtime debe entregar UPDATE retirado de envios al motociclista'
+    );
     assert.equal(ubicacionRtRecibida, true, 'Realtime debe entregar evento de ubicaciones al cliente');
+
+    for (const payload of [...comercioPayloads, ...motoPayloads]) {
+      assert.equal(
+        'destinatario_telefono' in payload,
+        false,
+        'Issue #9 p.1: payload Realtime de envios NO debe incluir destinatario_telefono'
+      );
+      assert.equal(typeof payload.estado, 'string', 'payload Realtime debe incluir estado');
+      assert.equal(
+        typeof payload.cargo_cancelacion_centavos,
+        'number',
+        'payload Realtime debe incluir cargo_cancelacion_centavos'
+      );
+    }
 
     console.log('OK: Todas las aserciones RPC y Realtime de F-04 pasaron.');
   } finally {
     await comercio.removeAllChannels();
     await comercio.realtime.disconnect();
+    await moto1.removeAllChannels();
+    await moto1.realtime.disconnect();
     for (const id of createdEnvIds) {
       await adminService.from('envios').delete().eq('id', id);
     }
