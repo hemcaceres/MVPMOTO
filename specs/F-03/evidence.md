@@ -200,3 +200,11 @@ Historia de actividades, cambios, errores, ejecuciones y revisiones de `F-03` (D
 - **Hallazgos bloqueantes:** Ninguno.
 - **Límites:** Entorno 100% local Docker con datos sintéticos; en esta ronda `verifier-issue12` ejecutó el spec E2E modificado (`tests/e2e/f03.spec.ts`), mientras la suite completa `npm run test:e2e` (`9 passed (3.4m)`) fue ejecutada previamente por `dev-tests-issue12`. Sin autorización de commit, push, PR ni despliegue.
 - **Dictamen:** **`APROBADA`** — remediación `Issue #12` verificada sin regresiones.
+
+### Revisión externa PR #17 (`@hemcaceres`) y cierre de sugerencias (`VER-F03-01`, `VER-F03-02`)
+
+- **Fecha:** 2026-11-30
+- **Revisor:** agente de `@hemcaceres` (`P-06` sobre `a9b26f2` en PR #17, CI en verde)
+- **Dictamen externo:** **`APROBADA`** sobre `a9b26f2` con 2 sugerencias no bloqueantes (`VER-F03-01`: `assert.ifError` en consultas `SELECT` de `comercio2`; `VER-F03-02`: usar `23:59:59` en `franjas_criticas`).
+- **Ajuste aplicado:** Se incorporaron `VER-F03-01` en `tests/rls.test.ts` (`assert.ifError` sobre `cotCom2Err`, `envCom2Err`, `evCom2Err`, `pinCom2Err`) y `VER-F03-02` en `tests/e2e/f03.spec.ts` (`hasta: '23:59:59'`).
+- **Comprobación posterior al ajuste (2026-11-30):** `npx supabase db reset && npm run typecheck && npm run lint && npm run build && npm run test:rls && npx playwright test --config=tests/e2e/playwright.config.ts tests/e2e/f03.spec.ts` → **exit code `0`** (`2 passed (27.2s)` en `f03.spec.ts`; `specs/F-03/artifacts/` restaurados sin cambios).

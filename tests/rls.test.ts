@@ -362,22 +362,32 @@ async function run() {
       assert.equal(regCom2.ok, true);
 
       // comercio2 no ve cotizaciones, envios, envio_eventos ni envio_pines de comercio1
-      const { data: cotCom2 } = await comercio2.from('cotizaciones').select('id').eq('id', cotId);
+      const { data: cotCom2, error: cotCom2Err } = await comercio2
+        .from('cotizaciones')
+        .select('id')
+        .eq('id', cotId);
+      assert.ifError(cotCom2Err);
       assert.equal(cotCom2?.length ?? 0, 0, 'comercio2 no debe ver cotizaciones de comercio1');
 
-      const { data: envCom2 } = await comercio2.from('envios').select('id').eq('id', envId);
+      const { data: envCom2, error: envCom2Err } = await comercio2
+        .from('envios')
+        .select('id')
+        .eq('id', envId);
+      assert.ifError(envCom2Err);
       assert.equal(envCom2?.length ?? 0, 0, 'comercio2 no debe ver envios de comercio1');
 
-      const { data: evCom2 } = await comercio2
+      const { data: evCom2, error: evCom2Err } = await comercio2
         .from('envio_eventos')
         .select('id')
         .eq('envio_id', envId);
+      assert.ifError(evCom2Err);
       assert.equal(evCom2?.length ?? 0, 0, 'comercio2 no debe ver envio_eventos de comercio1');
 
-      const { data: pinCom2 } = await comercio2
+      const { data: pinCom2, error: pinCom2Err } = await comercio2
         .from('envio_pines')
         .select('pin_visible')
         .eq('envio_id', envId);
+      assert.ifError(pinCom2Err);
       assert.equal(pinCom2?.length ?? 0, 0, 'comercio2 no debe ver envio_pines de comercio1');
 
       // Lectura directa de public.perfiles (política perfiles_select_propio_o_admin)
