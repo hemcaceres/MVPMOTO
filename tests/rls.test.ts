@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+
+function psql(sql: string): string {
+  return execFileSync(
+    'docker',
+    ['exec', 'supabase_db_MVPMOTO', 'psql', '-U', 'postgres', '-d', 'postgres', '-t', '-A', '-c', sql],
+    { encoding: 'utf8' }
+  ).trim();
+}
 
 function loadEnvLocal() {
   const envPath = path.resolve(process.cwd(), '.env.local');
@@ -115,6 +124,36 @@ async function run() {
     .select('*');
   assert.ifError(adminPrivErr);
   assert.ok(adminPriv.length >= 2, 'admin debe poder leer motociclistas_privado');
+
+  // ERR-F01-01 (Issue #11 p.2): bloqueo de UPDATE directo en motociclistas_privado / dni_foto_path
+  const originalPath = moto1Priv[0].dni_foto_path as string;
+  for (const [label, client] of [
+    ['moto1', moto1],
+    ['anon', anon],
+    ['comercio', comercio],
+    ['particular', particular],
+  ] as const) {
+    const { data: updPrivData, error: updPrivErr } = await client
+      .from('motociclistas_privado')
+      .update({ dni_foto_path: `${SEED_IDS.moto2}/evil-${label}.png` })
+      .eq('perfil_id', SEED_IDS.moto1)
+      .select('dni_foto_path');
+    assert.ok(
+      updPrivErr || (updPrivData?.length ?? 0) === 0,
+      `${label} no debe poder hacer UPDATE directo de dni_foto_path en motociclistas_privado`
+    );
+  }
+  const { data: moto1PrivPostUpd, error: moto1PrivPostUpdErr } = await adminService
+    .from('motociclistas_privado')
+    .select('dni_foto_path')
+    .eq('perfil_id', SEED_IDS.moto1)
+    .single();
+  assert.ifError(moto1PrivPostUpdErr);
+  assert.equal(
+    moto1PrivPostUpd.dni_foto_path,
+    originalPath,
+    'dni_foto_path de moto1 debe permanecer intacto tras intentos de UPDATE directo'
+  );
 
   console.log('3. Verificando bucket privado dni-documentos...');
   const validPath = `${SEED_IDS.moto1}/test-rls-${Date.now()}.png`;
@@ -903,6 +942,43 @@ async function run() {
     await adminService.from('envios').delete().eq('id', envF05Id);
     await adminService.from('cotizaciones').delete().eq('id', cotF05Id);
   }
+
+  console.log('12. Verificando Issue #9 p.2 (SECURITY DEFINER sin EXECUTE para anon/public y default privileges)...');
+  const exposedSecDef = psql(`
+    SELECT p.oid::regprocedure::text
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.prokind = 'f'
+      AND p.prosecdef = true
+      AND (
+        has_function_privilege('public', p.oid, 'EXECUTE')
+        OR has_function_privilege('anon', p.oid, 'EXECUTE')
+      );
+  `);
+  assert.equal(
+    exposedSecDef,
+    '',
+    `Ninguna función SECURITY DEFINER en public debe ser ejecutable por public o anon: ${exposedSecDef}`
+  );
+
+  const defaultPrivCheck = psql(`
+    BEGIN;
+    CREATE FUNCTION public._tmp_default_priv_check() RETURNS void LANGUAGE sql AS $$ SELECT 1; $$;
+    SELECT
+      has_function_privilege('public', 'public._tmp_default_priv_check()'::regprocedure, 'EXECUTE')::text
+      || '|' ||
+      has_function_privilege('anon', 'public._tmp_default_priv_check()'::regprocedure, 'EXECUTE')::text
+      || '|' ||
+      has_function_privilege('authenticated', 'public._tmp_default_priv_check()'::regprocedure, 'EXECUTE')::text;
+    ROLLBACK;
+  `);
+  const privLines = defaultPrivCheck.split(/\r?\n/).filter(Boolean);
+  assert.equal(
+    privLines.includes('false|false|false'),
+    true,
+    `Las funciones nuevas en public no deben heredar EXECUTE por defecto (obtenido: ${defaultPrivCheck})`
+  );
 
   console.log('OK: Todas las aserciones RLS, Storage y anti-escalada pasaron.');
 }
