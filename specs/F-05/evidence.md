@@ -279,3 +279,16 @@ Se inspeccionaron visualmente las 10 capturas en `specs/F-05/artifacts/`:
   4. `npx supabase db reset && npx playwright test tests/e2e/f05.spec.ts --config=tests/e2e/playwright.config.ts` → **exit code `0`** (`1 passed (1.1m)`), `git checkout -- specs/F-01..F-05/artifacts` y puerto `3000` libre (`PORT_3000_FREE`). *(Además en Ronda 1 sobre el código base vigente corrieron con exit `0` `smoke-day0.ts`, `f02..f04-rpc.test.ts` y `npm run test:e2e` `9 passed (2.8m)`).*
 - **Observación menor no bloqueante:** `modules/pagos/webhook.ts:153` pasa `pago.mpPreferenceId ?? ''` (inserta `''` en `pagos.mp_preference_id` en `live`, sin afectar `order_id` ni la aceptación).
 - **Dictamen:** **`APROBADA`** (condicionada a re-revisión y merge de `@hemcaceres` en PR #15 conforme a `DEC-13`). Esta revisión técnica no concede autorización de commit, push, PR, merge ni despliegue.
+
+---
+
+## Re-revisión externa independiente (`P-06`) — PR #15 @ `29cef98` (ronda 3, 2026-11-29, `@hemcaceres`)
+
+- **Fecha:** 2026-11-29
+- **Rol SDD y responsable:** `Verifier` externo — agente de `@hemcaceres` (`P-06` en PR #15).
+- **Alcance revisado:** Diff `f182a9a..29cef98` (`route.ts`, `webhook.ts`, `sandbox-local/actions.ts`, `client.ts`, `DEC-14`, `tests/f05-rpc.test.ts`, `specs/F-05/evidence.md`, `specs/index.md`) e inspección del CI completo en verde sobre `29cef98` (sin conflictos, sin ejecución local por falta de Docker en su entorno).
+- **Cierre de hallazgos:**
+  - `VER-F05-05` (`DEC-14` + `500`), `VER-F05-06` (simulador directo sin `headers`/`fetch`), `VER-F05-07` (`mpPreferenceId: null` + `order_id` en `payloadResumen`), `VER-F05-08` (`data.id` de *query string*) y `VER-F05-11` (rechazo `401` ante divergencia `queryDataId` vs `body.data.id`): **todos cerrados**.
+  - `VER-F05-09` y `VER-F05-10`: notas diferidas a `F-06`/`F-07` y `F-09`.
+  - Observación menor no bloqueante (coincidente con `verifier-f05-fix`): `webhook.ts` pasa `pago.mpPreferenceId ?? ''` (inserta `''` en `pagos.mp_preference_id` en `live` en lugar de `NULL`; corregir junto con `F-06`/`F-07`).
+- **Dictamen externo:** **`APROBADA`** sobre `29cef98` (`T-008` completada; habilita paso de `F-05` a `Verificada` en `specs/index.md` y merge decidido por `@hemcaceres` bajo `DEC-13`, con autorización de `@joseferchamorro`).
