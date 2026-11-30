@@ -156,3 +156,47 @@ Historia de actividades, cambios, errores, ejecuciones y revisiones de `F-03` (D
 - **Hallazgos bloqueantes:** Ninguno.
 - **Límites:** Entorno 100% local Docker con datos sintéticos; esta revisión técnica no concede autorización de commit, push, PR ni despliegue.
 - **Dictamen:** **`APROBADA`** — cierre de `ERR-001` (`T-008`/`T-009`) verificado favorablemente; `F-03` y `F-02` quedan habilitadas para recuperar estado `Verificada` en `specs/index.md` y cerrar `T-009` en `specs/F-03/tasks.md` por `coordinator`.
+
+---
+
+## Error `ERR-F03-02` y remediación (`T-010` / `P-10`) — Issue #12 (`tests/e2e/f03.spec.ts` y `tests/rls.test.ts`)
+
+- **Fecha:** 2026-11-30
+- **Rol SDD:** Developer (Tests E2E y RLS) — `dev-tests-issue12`
+- **Origen:** Issue #12 (revisión de calidad de pruebas `tests/`).
+- **Síntoma / Hallazgos:**
+  1. [`tests/e2e/f03.spec.ts`](../../tests/e2e/f03.spec.ts): leía y actualizaba columnas inexistentes (`franja_critica_inicio` / `franja_critica_fin`) en `public.config` sin verificar `error`; el esquema real usa `franjas_criticas` (`jsonb`), por lo que el forzado de franja crítica fallaba en silencio y `AC-005` (`Plus +$`) dependía del horario/día de ejecución.
+  2. [`tests/rls.test.ts`](../../tests/rls.test.ts):
+     - En `envio_pines`, usaba `assert.ok(insPinErr || updPinErr)` en lugar de exigir fallo explícito de `INSERT` y fallo o `0` filas afectadas en `UPDATE` verificando `intentos_fallidos` intacto.
+     - En `VER-001` (`motociclistas`), tenía `assert.ok(updMotoSensibleErr || true)`, anulando la aserción.
+     - Faltaba cobertura de aislamiento entre dos comercios (`comercio2` vs `comercio1` para `F-02 AC-007`), lectura directa de `public.perfiles` por rol (`perfiles_select_propio_o_admin`) y bloqueo de `UPDATE`/`DELETE` directos en `cotizaciones`, `envios` y `envio_eventos` (incluyendo `moto1` asignado en `aceptado`).
+- **Cambio correctivo:**
+  1. [`tests/e2e/f03.spec.ts`](../../tests/e2e/f03.spec.ts): lectura, actualización a `[{"dias":[0,1,2,3,4,5,6],"desde":"00:00","hasta":"23:59"}]` y restauración en `finally` de `config.franjas_criticas` verificando `error` y lanzando excepción ante fallos.
+  2. [`tests/rls.test.ts`](../../tests/rls.test.ts):
+     - En `envio_pines`: `INSERT` exige `assert.ok(insPinErr)`, `UPDATE` con `.select('envio_id')` exige error o `0` filas, y se verifica `intentos_fallidos === 0` vía `adminService`.
+     - En `VER-001` (`motociclistas`): eliminado `|| true`; `.update(...).select('perfil_id')` exige error o `0` filas afectadas (con la política `motociclistas_update_solo_admin` vigente, Postgres RLS filtra la fila retornando `[]` sin error) y verifica columnas intactas vía `adminService`.
+     - Agregado usuario sintético temporal `comercio2` (creado con `adminService.auth.admin.createUser`, registrado vía `registrar_comercio` y eliminado en `finally`) verificando `0` acceso (`SELECT`/`UPDATE`/`DELETE`) sobre `cotizaciones`, `envios`, `envio_eventos` y `envio_pines` de `comercio1`.
+     - Verificada lectura directa de `public.perfiles` (`anon`: 0 filas; `comercio`, `comercio2`, `particular`, `moto1`: solo su propia fila; `admin`: todas).
+     - Verificado bloqueo de `UPDATE` y `DELETE` directos en `cotizaciones`, `envios` y `envio_eventos` para `anon`, `comercio`, `comercio2`, `particular` y `moto1`, y también para `moto1` asignado en estado `'aceptado'`.
+- **Comprobaciones ejecutadas tras la última edición en `tests/` (Supabase local Docker):**
+  1. `npx supabase db reset` → **exit code `0`** (`0001..0013` + `supabase/seed.sql`).
+  2. `npm run typecheck && npm run lint && npm run build` → **exit code `0`** (`tsc --noEmit`, `eslint` y `Next.js 16.4.6 (Turbopack)` limpios).
+  3. `npm run test:rls` → **exit code `0`** (`OK: Todas las aserciones RLS, Storage y anti-escalada pasaron.`).
+  4. `npx tsx tests/smoke-day0.ts && npx tsx tests/f02-rpc.test.ts && npx tsx tests/f03-rpc.test.ts && npx tsx tests/f04-rpc.test.ts && npx tsx tests/f05-rpc.test.ts` → **exit code `0`**.
+  5. `npm run test:e2e` → **exit code `0`** (`9 passed (3.4m)` en Chromium headless); capturas regeneradas en `specs/F-01..F-05/artifacts/` restauradas con `git checkout --` y puerto `3000` libre (`PORT 3000 FREE`).
+
+### Re-verificación independiente de remediación Issue #12 (`T-010` / `P-06`)
+
+- **Fecha:** 2026-11-30
+- **Rol SDD:** `Verifier` (revisión independiente `P-06`)
+- **Agente responsable:** `verifier-issue12` (distinto del implementador `dev-tests-issue12`; no modificó archivos)
+- **Alcance revisado:** `tests/e2e/f03.spec.ts`, `tests/rls.test.ts`, `specs/F-03/{spec,tasks,evidence}.md`, `specs/index.md`, `supabase/migrations/{0002,0005,0006}_*.sql` y `git diff` completo.
+- **Comprobaciones ejecutadas personalmente en entorno local Docker:**
+  1. `npx supabase db reset` → **exit code `0`** (`0001..0013` + `supabase/seed.sql`).
+  2. `npm run typecheck && npm run lint && npm run build` → **exit code `0`** (`tsc --noEmit`, `eslint`, `Next.js 16.4.6`).
+  3. `npm run test:rls` → **exit code `0`** (`OK: Todas las aserciones RLS, Storage y anti-escalada pasaron.`).
+  4. `npx tsx tests/smoke-day0.ts && npx tsx tests/f02-rpc.test.ts && npx tsx tests/f03-rpc.test.ts && npx tsx tests/f04-rpc.test.ts && npx tsx tests/f05-rpc.test.ts` → **exit code `0`**.
+  5. `npx playwright test --config=tests/e2e/playwright.config.ts tests/e2e/f03.spec.ts` → **exit code `0`** (`2 passed (27.9s)` en horario no pico ~10:48 ART, confirmando independencia del reloj para `Plus +$`); `specs/F-03/artifacts/` restaurados con `git checkout --` y puerto `3000` libre.
+- **Hallazgos bloqueantes:** Ninguno.
+- **Límites:** Entorno 100% local Docker con datos sintéticos; en esta ronda `verifier-issue12` ejecutó el spec E2E modificado (`tests/e2e/f03.spec.ts`), mientras la suite completa `npm run test:e2e` (`9 passed (3.4m)`) fue ejecutada previamente por `dev-tests-issue12`. Sin autorización de commit, push, PR ni despliegue.
+- **Dictamen:** **`APROBADA`** — remediación `Issue #12` verificada sin regresiones.

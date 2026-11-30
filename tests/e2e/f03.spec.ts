@@ -415,18 +415,26 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
       mockOsmTiles(pageMoto2),
     ]);
 
-    const { data: configOrig } = await admin
+    const { data: configOrig, error: configOrigErr } = await admin
       .from('config')
-      .select('franja_critica_inicio, franja_critica_fin')
+      .select('franjas_criticas')
       .eq('id', 1)
       .single();
+    if (configOrigErr) {
+      throw new Error(`No se pudo leer config.franjas_criticas: ${configOrigErr.message}`);
+    }
 
     try {
-      // Forzar franja crítica activa para garantizar Plus +$X en AC-005
-      await admin
+      // Forzar franja crítica activa 24/7 para garantizar Plus +$X en AC-005
+      const { error: updConfigErr } = await admin
         .from('config')
-        .update({ franja_critica_inicio: '00:00', franja_critica_fin: '23:59' })
+        .update({
+          franjas_criticas: [{ dias: [0, 1, 2, 3, 4, 5, 6], desde: '00:00', hasta: '23:59' }],
+        })
         .eq('id', 1);
+      if (updConfigErr) {
+        throw new Error(`No se pudo actualizar config.franjas_criticas: ${updConfigErr.message}`);
+      }
 
       await Promise.all([
         registrarComercioE2E(pageComercio, emailComercio),
@@ -661,13 +669,17 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
       });
     } finally {
       if (configOrig) {
-        await admin
+        const { error: restoreConfigErr } = await admin
           .from('config')
           .update({
-            franja_critica_inicio: configOrig.franja_critica_inicio,
-            franja_critica_fin: configOrig.franja_critica_fin,
+            franjas_criticas: configOrig.franjas_criticas,
           })
           .eq('id', 1);
+        if (restoreConfigErr) {
+          throw new Error(
+            `No se pudo restaurar config.franjas_criticas: ${restoreConfigErr.message}`
+          );
+        }
       }
       await Promise.all([ctxComercio.close(), ctxMoto1.close(), ctxMoto2.close()]);
     }
