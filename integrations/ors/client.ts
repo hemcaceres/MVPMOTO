@@ -2,6 +2,11 @@ import { OrsError, type LatLng, type ResultadoRuta, type SugerenciaDireccion } f
 
 const ORS_BASE_URL = 'https://api.openrouteservice.org';
 const IGUAZU_CENTER: LatLng = { lat: -25.5991, lng: -54.5735 };
+const ORS_TIMEOUT_MS = 8000;
+
+export type OrsClientOptions = {
+  timeoutMs?: number;
+};
 
 type GeocodeFeature = {
   properties?: {
@@ -29,7 +34,8 @@ type DirectionsFeature = {
 
 export async function autocompleteDireccionLive(
   query: string,
-  apiKey: string
+  apiKey: string,
+  options?: OrsClientOptions
 ): Promise<SugerenciaDireccion[]> {
   const params = new URLSearchParams({
     api_key: apiKey,
@@ -43,20 +49,32 @@ export async function autocompleteDireccionLive(
     size: '6',
   });
 
-  const res = await fetch(`${ORS_BASE_URL}/geocode/autocomplete?${params.toString()}`, {
-    method: 'GET',
-    headers: { Accept: 'application/json' },
-    cache: 'no-store',
-  });
+  const timeoutMs = options?.timeoutMs ?? ORS_TIMEOUT_MS;
+  let json: { features?: GeocodeFeature[] };
+  try {
+    const res = await fetch(`${ORS_BASE_URL}/geocode/autocomplete?${params.toString()}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
 
-  if (!res.ok) {
+    if (!res.ok) {
+      throw new OrsError(
+        'ORS_INDISPONIBLE',
+        'No pudimos buscar direcciones en este momento. Podés mover el pin en el mapa.'
+      );
+    }
+
+    json = (await res.json()) as { features?: GeocodeFeature[] };
+  } catch (error) {
+    if (error instanceof OrsError) throw error;
     throw new OrsError(
       'ORS_INDISPONIBLE',
       'No pudimos buscar direcciones en este momento. Podés mover el pin en el mapa.'
     );
   }
 
-  const json = (await res.json()) as { features?: GeocodeFeature[] };
   const features = json.features ?? [];
 
   return features
@@ -75,32 +93,45 @@ export async function autocompleteDireccionLive(
 export async function calcularRutaLive(
   origen: LatLng,
   destino: LatLng,
-  apiKey: string
+  apiKey: string,
+  options?: OrsClientOptions
 ): Promise<ResultadoRuta> {
-  const res = await fetch(`${ORS_BASE_URL}/v2/directions/driving-car/geojson`, {
-    method: 'POST',
-    headers: {
-      Authorization: apiKey,
-      'Content-Type': 'application/json',
-      Accept: 'application/json, application/geo+json',
-    },
-    body: JSON.stringify({
-      coordinates: [
-        [origen.lng, origen.lat],
-        [destino.lng, destino.lat],
-      ],
-    }),
-    cache: 'no-store',
-  });
+  const timeoutMs = options?.timeoutMs ?? ORS_TIMEOUT_MS;
+  let json: { features?: DirectionsFeature[] };
+  try {
+    const res = await fetch(`${ORS_BASE_URL}/v2/directions/driving-car/geojson`, {
+      method: 'POST',
+      headers: {
+        Authorization: apiKey,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, application/geo+json',
+      },
+      body: JSON.stringify({
+        coordinates: [
+          [origen.lng, origen.lat],
+          [destino.lng, destino.lat],
+        ],
+      }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
 
-  if (!res.ok) {
+    if (!res.ok) {
+      throw new OrsError(
+        'ORS_INDISPONIBLE',
+        'No pudimos calcular la ruta en este momento. Intentá otra vez.'
+      );
+    }
+
+    json = (await res.json()) as { features?: DirectionsFeature[] };
+  } catch (error) {
+    if (error instanceof OrsError) throw error;
     throw new OrsError(
       'ORS_INDISPONIBLE',
       'No pudimos calcular la ruta en este momento. Intentá otra vez.'
     );
   }
 
-  const json = (await res.json()) as { features?: DirectionsFeature[] };
   const feature = json.features?.[0];
   const distance = feature?.properties?.summary?.distance;
   const duration = feature?.properties?.summary?.duration;

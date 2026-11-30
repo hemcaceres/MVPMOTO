@@ -437,6 +437,92 @@ async function run() {
     assert.equal(err1x2.length, 1);
     assert.equal(err1x2[0].error.code, 'YA_TIENE_ENVIO_ACTIVO');
 
+    console.log('6. Verificando ERR-F03-01: obtener_ofertas_cercanas() valida elegibilidad antes de generar y acota a v_uid...');
+    const particular = await signInAs('particular@motomandado.test');
+    const motoNoEleg = await crearMotoTemporal(adminService, 'noeleg-f03-01');
+    tempUserIds.push(motoNoEleg.uid);
+
+    // Liberar envíos activos de moto1/moto2, desactivar motos temporales previas y ubicar a moto1/moto2 a ~2.6 km (PUNTO_MEDIO)
+    await adminService
+      .from('motociclistas')
+      .update({ disponible: false })
+      .in('perfil_id', tempUserIds);
+    await adminService
+      .from('envios')
+      .update({ estado: 'cancelado' })
+      .in('id', [envCarrera1, envA, envB]);
+
+    const { data: dM1Med } = await moto1.rpc('actualizar_disponibilidad_y_ubicacion', {
+      p_disponible: true,
+      p_lat: PUNTO_MEDIO.lat,
+      p_lng: PUNTO_MEDIO.lng,
+    });
+    assert.equal(dM1Med.ok, true);
+
+    const { data: dM2Med } = await moto2.rpc('actualizar_disponibilidad_y_ubicacion', {
+      p_disponible: true,
+      p_lat: PUNTO_MEDIO.lat,
+      p_lng: PUNTO_MEDIO.lng,
+    });
+    assert.equal(dM2Med.ok, true);
+
+    // Crear envío al min 0 (radio 2000 m): moto1 y moto2 están a ~2.6 km, por lo que aún no tienen ofertas
+    const envAislado = await crearEnvioBuscando(comercio, 'Paquete ERR-F03-01', createdCotIds, createdEnvIds);
+
+    // Adelantar buscando_desde > 3 min (radio 3000 m): ambos son elegibles y están en radio, pero aún sin filas en ofertas
+    await adminService
+      .from('envios')
+      .update({ buscando_desde: new Date(Date.now() - 4 * 60_000).toISOString() })
+      .eq('id', envAislado);
+
+    const { data: ofertasAntes, error: ofertasAntesErr } = await adminService
+      .from('ofertas')
+      .select('motociclista_id')
+      .eq('envio_id', envAislado);
+    assert.ifError(ofertasAntesErr);
+    assert.equal(ofertasAntes?.length ?? 0, 0, 'Precondición: no debe haber ofertas generadas aún');
+
+    // (a) comercio, particular y motociclista no elegible reciben [] y NO generan filas en public.ofertas
+    for (const [label, client] of [
+      ['comercio', comercio],
+      ['particular', particular],
+      ['moto_no_elegible', motoNoEleg.client],
+    ] as const) {
+      const { data: resNoEleg, error: errNoEleg } = await client.rpc('obtener_ofertas_cercanas');
+      assert.ifError(errNoEleg);
+      assert.deepEqual(resNoEleg, [], `${label} debe recibir []`);
+    }
+
+    const { data: ofertasTrasNoEleg, error: ofertasTrasNoElegErr } = await adminService
+      .from('ofertas')
+      .select('motociclista_id')
+      .eq('envio_id', envAislado);
+    assert.ifError(ofertasTrasNoElegErr);
+    assert.equal(
+      ofertasTrasNoEleg?.length ?? 0,
+      0,
+      'ERR-F03-01 (a): roles no autorizados o motociclistas no elegibles no deben generar ofertas para terceros'
+    );
+
+    // (b) moto1 (elegible) recibe su oferta acotada sin generar fila para moto2 (elegible que aún no consultó)
+    const { data: ofM1Aislada, error: ofM1AisladaErr } = await moto1.rpc('obtener_ofertas_cercanas');
+    assert.ifError(ofM1AisladaErr);
+    assert.ok(
+      ofM1Aislada.some((o: { envio_id: string }) => o.envio_id === envAislado),
+      'ERR-F03-01 (b): moto1 elegible debe recibir envAislado'
+    );
+
+    const { data: ofertasTrasM1, error: ofertasTrasM1Err } = await adminService
+      .from('ofertas')
+      .select('motociclista_id')
+      .eq('envio_id', envAislado);
+    assert.ifError(ofertasTrasM1Err);
+    assert.deepEqual(
+      ofertasTrasM1?.map((o) => o.motociclista_id),
+      [SEED_IDS.moto1],
+      'ERR-F03-01 (b): obtener_ofertas_cercanas() de moto1 solo debe generar oferta para moto1 y no para moto2'
+    );
+
     console.log('OK: Todas las aserciones RPC de F-03 pasaron.');
   } finally {
     for (const id of createdEnvIds) {

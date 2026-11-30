@@ -171,3 +171,41 @@ Historia de actividades, cambios, errores, ejecuciones y revisiones de `F-02` (C
 - **Observación menor (no bloqueante):** En `modules/envios/actions.ts`, `cotizarEnvioAction` llama `calcularRuta(...)` antes de validar el rol del usuario dentro de `cotizar_envio` (un `motociclista`/`admin` que invoque la Server Action recibe `NO_AUTORIZADO` sin crear cotización, aunque consumiría una llamada a ORS en `ORS_MODE=live`).
 - **Límites:** `ORS_MODE=live`, servicios remotos en nube (`F-09`) y runner CI remoto de GitHub Actions.
 - **Dictamen:** **`APROBADA`** — remediación `ERR-F02-02` verificada sin regresiones. Esta revisión técnica no concede autorización de commit, push, PR ni despliegue.
+
+---
+
+## Error `ERR-F02-03` — Llamadas a OpenRouteService sin timeout y sin validación previa de sesión, rol y zona (Issue #11 punto 3)
+
+- **Fecha de registro:** 2026-11-30
+- **Origen:** Auditoría / Issue #11 (punto 3).
+- **Síntoma / Reproducción:**
+  1. `integrations/ors/client.ts`: `autocompleteDireccionLive` y `calcularRutaLive` ejecutaban `fetch(...)` sin `AbortSignal.timeout`, pudiendo colgar la Server Action indefinidamente si ORS no responde.
+  2. `modules/envios/actions.ts`: `buscarDireccionesAction` no exigía sesión autenticada (`auth.getUser()`) antes de invocar `autocompleteDireccion`, y `cotizarEnvioAction` invocaba `calcularRuta` (ORS) antes de verificar que el usuario tuviera rol habilitado (`comercio`/`particular`) y que origen y destino estuvieran dentro de `zona_servicio` (`punto_en_zona_servicio` / `ST_Covers`), consumiendo cuota ORS innecesariamente.
+- **Esperado / Observado:**
+  - **Esperado:** `buscarDireccionesAction` sin sesión debe retornar `NO_AUTENTICADO` sin invocar ORS; `cotizarEnvioAction` debe validar rol (`NO_AUTORIZADO`) y `ST_Covers` en origen/destino (`ORIGEN_FUERA_DE_ZONA` / `DESTINO_FUERA_DE_ZONA`) antes de invocar ORS; cualquier timeout/abort en `fetch` de ORS debe lanzar `OrsError('ORS_INDISPONIBLE', ...)`.
+  - **Observado previo:** Sin timeout en `fetch` de ORS, `buscarDireccionesAction` accesible sin sesión y `cotizarEnvioAction` consumiendo ORS antes de validar rol y zona.
+- **Cambio correctivo (`T-010`, `dev-be-ors`, 2026-11-30):**
+  - [`integrations/ors/client.ts`](../../integrations/ors/client.ts): se agregó `AbortSignal.timeout(timeoutMs)` (por defecto `8000` ms, configurable vía `OrsClientOptions`) a `autocompleteDireccionLive` y `calcularRutaLive`, capturando errores de red/timeout/abort y lanzando `OrsError('ORS_INDISPONIBLE', ...)`.
+  - [`modules/envios/ors-actions-core.ts`](../../modules/envios/ors-actions-core.ts) y [`modules/envios/actions.ts`](../../modules/envios/actions.ts): `buscarDireccionesAction` exige `auth.getUser()` antes de llamar a `autocompleteDireccion`; `cotizarEnvioAction` valida rol `'comercio'`/`'particular'` en `perfiles` y `punto_en_zona_servicio` en origen y destino antes de llamar a `calcularRuta`. Siguiendo la observación menor de `verifier`, la lógica con dependencias inyectables opcionales se extrajo a `ors-actions-core.ts` (sin `'use server'`) y las Server Actions en `actions.ts` aceptan únicamente inputs serializables.
+  - [`tests/err-f02-03-ors.test.ts`](../../tests/err-f02-03-ors.test.ts) y [`.github/workflows/pr-checks.yml`](../../.github/workflows/pr-checks.yml): nueva prueba que falla sin el fix cubriendo sesión en `buscarDireccionesCore`, rol y zona previos a ORS en `cotizarEnvioCore` y `AbortSignal.timeout` -> `OrsError('ORS_INDISPONIBLE')` ante `fetch` colgado, integrada en el job `integracion` del CI.
+- **Comprobación posterior (autocontrol del implementador `dev-be-ors`, 2026-11-30):**
+  - `npm run typecheck` → **exit code `0`**.
+  - `npm run lint` → **exit code `0`**.
+  - `npx tsx tests/err-f02-03-ors.test.ts` → **exit code `0`** (`OK: Todas las aserciones de ERR-F02-03 (auth, rol, zona ST_Covers y timeout ORS) pasaron.`).
+- **Límites:** Pruebas de `actions.ts` y `client.ts` ejecutadas con dependencias inyectadas y `fetch` simulado para timeout; no se ejecutó `npm run build`, `npx supabase db reset` ni `ORS_MODE=live` en este tramo (reservados para integración/verificación posterior). Pendiente revisión independiente (`verifier`).
+
+
+### Verificación independiente `P-06` de `ERR-F02-03` (`T-010`)
+
+- **Fecha:** 2026-11-30
+- **Rol SDD:** `Verifier` (revisión independiente `P-06`)
+- **Agente responsable:** `verifier` (`gemini-4-neon-medium`, distinto de `dev-be-ors`; no editó código, migraciones ni tests)
+- **Ronda 1 (`#9`):**
+  - Revisión de `integrations/ors/client.ts`, `modules/envios/actions.ts`, `tests/err-f02-03-ors.test.ts`, `.github/workflows/pr-checks.yml`, `specs/F-02/{tasks,evidence}.md` y `rg -n "ORS_API_KEY|SUPABASE_SERVICE_ROLE_KEY" app components .next/static` (**0 coincidencias**).
+  - Suite completa ejecutada en Docker local (`exit code 0`): `npm run typecheck && npm run lint && npm run build`, `npx supabase db reset`, `npx tsx tests/smoke-day0.ts`, `f02-rpc`, `f03-rpc`, `f04-rpc`, `f05-rpc`, `err-f02-03-ors`, `npm run test:rls`, y `npx supabase db reset && npm run test:e2e` (`9 passed (3.6m)`, puerto `3000` libre, `specs/F-01..F-05/artifacts/` restaurados sin cambios).
+  - **Observación menor (no bloqueante):** extraer el parámetro `deps` fuera del borde `'use server'` de `modules/envios/actions.ts`.
+- **Ronda 2 tras cierre de observación menor (`#13`):**
+  - Inspección directa de `modules/envios/ors-actions-core.ts` (nuevo, sin `'use server'`), `modules/envios/actions.ts` (inputs serializables sin `deps`), `tests/err-f02-03-ors.test.ts` y `specs/F-02/evidence.md`.
+  - Comprobaciones ejecutadas personalmente tras el ajuste: `npm run typecheck && npm run lint && npm run build` (**exit code `0`**), `rg -n "ORS_API_KEY|SUPABASE_SERVICE_ROLE_KEY" app components .next/static` (**0 coincidencias**), `npx tsx tests/err-f02-03-ors.test.ts && npx tsx tests/f02-rpc.test.ts` (**exit code `0`**) y `npx supabase db reset && npx playwright test --config=tests/e2e/playwright.config.ts tests/e2e/f02.spec.ts` (**exit code `0`**, `2 passed (14.5s)`, puerto `3000` libre).
+- **Límites:** `ORS_MODE=live`, servicios remotos en nube (`F-09`) y runner CI remoto de GitHub Actions.
+- **Dictamen:** **`APROBADA`** (0 hallazgos bloqueantes, 0 observaciones menores abiertas). Esta revisión técnica no autoriza commit, push, PR, merge ni despliegue.

@@ -777,6 +777,11 @@ async function run() {
     });
     assertPermissionDenied(errGen, `${label}.generar_ofertas`);
 
+    const { error: errGenMoto } = await client.rpc('generar_ofertas_para_motociclista', {
+      p_motociclista_id: SEED_IDS.moto1,
+    });
+    assertPermissionDenied(errGenMoto, `${label}.generar_ofertas_para_motociclista`);
+
     const { error: errEleg } = await client.rpc('motociclista_elegible', {
       p_motociclista_id: SEED_IDS.moto1,
     });

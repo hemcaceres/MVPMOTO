@@ -208,3 +208,43 @@ Historia de actividades, cambios, errores, ejecuciones y revisiones de `F-03` (D
 - **Dictamen externo:** **`APROBADA`** sobre `a9b26f2` con 2 sugerencias no bloqueantes (`VER-F03-01`: `assert.ifError` en consultas `SELECT` de `comercio2`; `VER-F03-02`: usar `23:59:59` en `franjas_criticas`).
 - **Ajuste aplicado:** Se incorporaron `VER-F03-01` en `tests/rls.test.ts` (`assert.ifError` sobre `cotCom2Err`, `envCom2Err`, `evCom2Err`, `pinCom2Err`) y `VER-F03-02` en `tests/e2e/f03.spec.ts` (`hasta: '23:59:59'`).
 - **Comprobación posterior al ajuste (2026-11-30):** `npx supabase db reset && npm run typecheck && npm run lint && npm run build && npm run test:rls && npx playwright test --config=tests/e2e/playwright.config.ts tests/e2e/f03.spec.ts` → **exit code `0`** (`2 passed (27.2s)` en `f03.spec.ts`; `specs/F-03/artifacts/` restaurados sin cambios).
+
+---
+
+## Error `ERR-F03-01` y remediación (`T-011`) — Issue #11 punto 4 (`obtener_ofertas_cercanas`)
+
+- **Fecha:** 2026-11-30
+- **Rol SDD:** Developer (Backend) — `dev-be-ofertas`
+- **Origen:** Issue #11 punto 4.
+- **Síntoma / Hallazgos:**
+  - En `supabase/migrations/0007_asignacion_rpcs.sql`, `public.obtener_ofertas_cercanas()` ejecutaba `perform public.generar_ofertas(null);` **antes** de validar `v_uid is null or not public.motociclista_elegible(v_uid)`.
+  - Esperado: un caller `anon`, `comercio`, `particular` o motociclista no elegible recibe `[]` sin disparar generación ni escritura en `public.ofertas`; un motociclista elegible genera/recibe únicamente sus propias ofertas sin generar filas para otros motociclistas elegibles que aún no consultaron ni competir innecesariamente con `aceptar_envio`.
+  - Observado previo al fix: cualquier usuario autenticado (`comercio`, `particular` o motociclista no elegible) disparaba `generar_ofertas(null)` global sobre todos los motociclistas elegibles y envíos activos.
+- **Cambio correctivo:**
+  1. [`supabase/migrations/0016_err_f03_01_obtener_ofertas_cercanas.sql`](../../supabase/migrations/0016_err_f03_01_obtener_ofertas_cercanas.sql):
+     - Creada función interna `public.generar_ofertas_para_motociclista(p_motociclista_id uuid)` acotada a ese motociclista (expira sus propias ofertas vencidas e inserta ofertas nuevas únicamente para `p_motociclista_id`, conservando exclusión `DEC-09 #4`), con `REVOKE ALL/EXECUTE FROM PUBLIC, anon, authenticated`.
+     - Actualizada `public.obtener_ofertas_cercanas()` para validar `if v_uid is null or not public.motociclista_elegible(v_uid) then return '[]'::jsonb; end if;` **antes** de invocar `perform public.generar_ofertas_para_motociclista(v_uid);`, manteniendo `REVOKE ALL FROM PUBLIC, anon` + `GRANT EXECUTE TO authenticated`.
+     - Mantenida `public.generar_ofertas(p_envio_id uuid)` intacta para `_confirmar_envio_interno` y `pg_cron`.
+  2. [`tests/f03-rpc.test.ts`](../../tests/f03-rpc.test.ts): agregada sección 6 verificando que (a) `comercio`, `particular` y motociclista no elegible reciben `[]` sin generar filas en `public.ofertas`, y (b) `moto1` elegible recibe su oferta acotada sin generar filas para `moto2` elegible que aún no consultó.
+  3. [`tests/rls.test.ts`](../../tests/rls.test.ts): agregada aserción `42501 / permission denied` para `anon`, `moto1` y `comercio` sobre `generar_ofertas_para_motociclista`.
+- **Comprobaciones ejecutadas tras la última edición (Supabase local Docker):**
+  1. `npx supabase db reset` → **exit code `0`** (`Applying migration 0001..0016`, `Seeding data from supabase/seed.sql`).
+  2. `npx tsx tests/f03-rpc.test.ts` → **exit code `0`** (`OK: Todas las aserciones RPC de F-03 pasaron.`).
+  3. `npm run test:rls` → **exit code `0`** (`OK: Todas las aserciones RLS, Storage y anti-escalada pasaron.`).
+- **Límites:** Entorno 100% local Docker con datos sintéticos; ejecutado en paralelo sobre workspace compartido sin correr `npm run build` ni `git add/commit` (pendiente de integración y verificación independiente `P-06`).
+
+
+### Verificación independiente `P-06` de `ERR-F03-01` (`T-011`)
+
+- **Fecha:** 2026-11-30
+- **Rol SDD:** `Verifier` (revisión independiente `P-06`)
+- **Agente responsable:** `verifier` (`gemini-4-neon-medium`, distinto de `dev-be-ofertas`; no editó código, migraciones ni tests)
+- **Alcance revisado:** `supabase/migrations/0016_err_f03_01_obtener_ofertas_cercanas.sql`, `tests/f03-rpc.test.ts`, `tests/rls.test.ts`, `specs/F-03/{tasks,evidence}.md`, contrastados contra `specs/F-03/spec.md`, `DEC-07`, `DEC-09 #4` y Issue #11 punto 4.
+- **Comprobaciones ejecutadas personalmente (`#9`):**
+  1. Auditoría SQL en `supabase_db_MVPMOTO` (`pg_proc`, `has_function_privilege`, `cron.job`): `generar_ofertas(uuid)` y `generar_ofertas_para_motociclista(uuid)` con `prosecdef = t`, `search_path = public, extensions`, `pub_exec = f`, `anon_exec = f`, `auth_exec = f`, `svc_exec = t`; `obtener_ofertas_cercanas()` con `pub_exec = f`, `anon_exec = f`, `auth_exec = t`, `svc_exec = t`; job `generar_ofertas_cada_minuto` (`* * * * *`) intacto.
+  2. `npm run typecheck && npm run lint && npm run build` → **exit code `0`**.
+  3. `npx supabase db reset` (`0001..0016` + `seed.sql`) + `npx tsx tests/smoke-day0.ts && npx tsx tests/f02-rpc.test.ts && npx tsx tests/f03-rpc.test.ts && npx tsx tests/f04-rpc.test.ts && npx tsx tests/f05-rpc.test.ts && npx tsx tests/err-f02-03-ors.test.ts && npm run test:rls` → **exit code `0`**.
+  4. `npx supabase db reset && npm run test:e2e` → **exit code `0`** (`9 passed (3.6m)`, puerto `3000` libre, `specs/F-01..F-05/artifacts/` restaurados sin cambios).
+- **Hallazgos bloqueantes:** Ninguno (0 observaciones abiertas sobre `ERR-F03-01`).
+- **Límites:** Servicios remotos en nube (`F-09`) y runner CI remoto de GitHub Actions.
+- **Dictamen:** **`APROBADA`**. Esta revisión técnica no autoriza commit, push, PR, merge ni despliegue.
