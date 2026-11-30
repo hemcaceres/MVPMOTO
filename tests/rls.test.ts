@@ -347,22 +347,192 @@ async function run() {
       });
       assert.ok(insEnvErr, `${label} no debe poder insertar directamente en envios`);
 
-      const { error: updPinErr } = await client
+      const { data: updPinData, error: updPinErr } = await client
         .from('envio_pines')
         .update({ intentos_fallidos: 99 })
-        .eq('envio_id', envId);
+        .eq('envio_id', envId)
+        .select('envio_id');
+      if (!updPinErr) {
+        assert.equal(updPinData?.length ?? 0, 0, `${label} no debe poder actualizar envio_pines`);
+      }
       const { error: insPinErr } = await client.from('envio_pines').insert({
         envio_id: envId,
         pin_visible: '1234',
         pin_hash: 'hash',
       });
-      assert.ok(insPinErr || updPinErr, `${label} no debe poder escribir en envio_pines`);
+      assert.ok(insPinErr, `${label} no debe poder insertar directamente en envio_pines`);
 
       const { error: insEvErr } = await client.from('envio_eventos').insert({
         envio_id: envId,
         estado_nuevo: 'buscando',
       });
       assert.ok(insEvErr, `${label} no debe poder insertar en envio_eventos`);
+    }
+
+    const { data: pinIntacto, error: pinIntactoErr } = await adminService
+      .from('envio_pines')
+      .select('intentos_fallidos')
+      .eq('envio_id', envId)
+      .single();
+    assert.ifError(pinIntactoErr);
+    assert.equal(pinIntacto.intentos_fallidos, 0, 'intentos_fallidos en envio_pines no debe cambiar');
+
+    // Aislamiento entre dos comercios (F-02 AC-007), lectura directa de perfiles y UPDATE/DELETE bloqueados
+    const tempEmailComercio2 = `temp-comercio2-${Date.now()}@motomandado.test`;
+    const { data: uComercio2, error: uComercio2Err } = await adminService.auth.admin.createUser({
+      email: tempEmailComercio2,
+      password: TEST_PASSWORD,
+      email_confirm: true,
+    });
+    assert.ifError(uComercio2Err);
+    const comercio2Id = uComercio2.user.id;
+
+    try {
+      const comercio2 = await signInAs(tempEmailComercio2);
+      const { data: regCom2, error: regCom2Err } = await comercio2.rpc('registrar_comercio', {
+        p_nombre: 'Comercio Dos',
+        p_telefono: '+5493757000097',
+        p_nombre_comercio: 'Comercio Dos Test',
+        p_direccion: 'Av. Brasil 200, Puerto Iguazú',
+        p_cuit: '00000000000',
+        p_condicion_iva: 'Responsable Inscripto',
+      });
+      assert.ifError(regCom2Err);
+      assert.equal(regCom2.ok, true);
+
+      // comercio2 no ve cotizaciones, envios, envio_eventos ni envio_pines de comercio1
+      const { data: cotCom2, error: cotCom2Err } = await comercio2
+        .from('cotizaciones')
+        .select('id')
+        .eq('id', cotId);
+      assert.ifError(cotCom2Err);
+      assert.equal(cotCom2?.length ?? 0, 0, 'comercio2 no debe ver cotizaciones de comercio1');
+
+      const { data: envCom2, error: envCom2Err } = await comercio2
+        .from('envios')
+        .select('id')
+        .eq('id', envId);
+      assert.ifError(envCom2Err);
+      assert.equal(envCom2?.length ?? 0, 0, 'comercio2 no debe ver envios de comercio1');
+
+      const { data: evCom2, error: evCom2Err } = await comercio2
+        .from('envio_eventos')
+        .select('id')
+        .eq('envio_id', envId);
+      assert.ifError(evCom2Err);
+      assert.equal(evCom2?.length ?? 0, 0, 'comercio2 no debe ver envio_eventos de comercio1');
+
+      const { data: pinCom2, error: pinCom2Err } = await comercio2
+        .from('envio_pines')
+        .select('pin_visible')
+        .eq('envio_id', envId);
+      assert.ifError(pinCom2Err);
+      assert.equal(pinCom2?.length ?? 0, 0, 'comercio2 no debe ver envio_pines de comercio1');
+
+      // Lectura directa de public.perfiles (política perfiles_select_propio_o_admin)
+      const { data: perfAnon, error: perfAnonErr } = await anon.from('perfiles').select('id');
+      if (!perfAnonErr) {
+        assert.equal(perfAnon?.length ?? 0, 0, 'anon no debe leer perfiles');
+      }
+
+      for (const [label, client, ownId] of [
+        ['comercio', comercio, SEED_IDS.comercio],
+        ['comercio2', comercio2, comercio2Id],
+        ['particular', particular, SEED_IDS.particular],
+        ['moto1', moto1, SEED_IDS.moto1],
+      ] as const) {
+        const { data: perfOwn, error: perfOwnErr } = await client.from('perfiles').select('id');
+        assert.ifError(perfOwnErr);
+        assert.equal(perfOwn?.length, 1, `${label} solo debe ver su propio perfil`);
+        assert.equal(perfOwn?.[0]?.id, ownId, `${label} debe ver únicamente su id en perfiles`);
+      }
+
+      const { data: perfAdmin, error: perfAdminErr } = await admin
+        .from('perfiles')
+        .select('id')
+        .in('id', [SEED_IDS.admin, SEED_IDS.comercio, comercio2Id, SEED_IDS.particular, SEED_IDS.moto1]);
+      assert.ifError(perfAdminErr);
+      assert.equal(perfAdmin?.length, 5, 'admin debe poder leer todos los perfiles');
+
+      // UPDATE y DELETE directos bloqueados en cotizaciones, envios y envio_eventos (incluye comercio2)
+      for (const [label, client] of [
+        ['anon', anon],
+        ['comercio', comercio],
+        ['comercio2', comercio2],
+        ['particular', particular],
+        ['moto1', moto1],
+      ] as const) {
+        const { data: updCot, error: updCotErr } = await client
+          .from('cotizaciones')
+          .update({ precio_centavos: 1 })
+          .eq('id', cotId)
+          .select('id');
+        if (!updCotErr) {
+          assert.equal(updCot?.length ?? 0, 0, `${label} no debe actualizar cotizaciones`);
+        }
+        const { data: delCot, error: delCotErr } = await client
+          .from('cotizaciones')
+          .delete()
+          .eq('id', cotId)
+          .select('id');
+        if (!delCotErr) {
+          assert.equal(delCot?.length ?? 0, 0, `${label} no debe borrar cotizaciones`);
+        }
+
+        const { data: updEnv, error: updEnvErr } = await client
+          .from('envios')
+          .update({ estado: 'entregado' })
+          .eq('id', envId)
+          .select('id');
+        if (!updEnvErr) {
+          assert.equal(updEnv?.length ?? 0, 0, `${label} no debe actualizar envios`);
+        }
+        const { data: delEnv, error: delEnvErr } = await client
+          .from('envios')
+          .delete()
+          .eq('id', envId)
+          .select('id');
+        if (!delEnvErr) {
+          assert.equal(delEnv?.length ?? 0, 0, `${label} no debe borrar envios`);
+        }
+
+        const { data: updEv, error: updEvErr } = await client
+          .from('envio_eventos')
+          .update({ motivo: 'hack' })
+          .eq('envio_id', envId)
+          .select('id');
+        if (!updEvErr) {
+          assert.equal(updEv?.length ?? 0, 0, `${label} no debe actualizar envio_eventos`);
+        }
+        const { data: delEv, error: delEvErr } = await client
+          .from('envio_eventos')
+          .delete()
+          .eq('envio_id', envId)
+          .select('id');
+        if (!delEvErr) {
+          assert.equal(delEv?.length ?? 0, 0, `${label} no debe borrar envio_eventos`);
+        }
+      }
+
+      // comercio2 tampoco puede UPDATE/DELETE envio_pines de comercio1
+      const { data: updPinCom2, error: updPinCom2Err } = await comercio2
+        .from('envio_pines')
+        .update({ intentos_fallidos: 99 })
+        .eq('envio_id', envId)
+        .select('envio_id');
+      if (!updPinCom2Err) {
+        assert.equal(updPinCom2?.length ?? 0, 0, 'comercio2 no debe actualizar envio_pines ajeno');
+      }
+      const { data: delPinCom2, error: delPinCom2Err } = await comercio2
+        .from('envio_pines')
+        .delete()
+        .eq('envio_id', envId)
+        .select('envio_id');
+      if (!delPinCom2Err) {
+        assert.equal(delPinCom2?.length ?? 0, 0, 'comercio2 no debe borrar envio_pines ajeno');
+      }
+    } finally {
+      await adminService.auth.admin.deleteUser(comercio2Id);
     }
 
     // SELECT en envio_pines: ÚNICAMENTE Cliente dueño del envío
@@ -410,11 +580,18 @@ async function run() {
       .update({ datos_privados_completos: true, suspendido_admin: false, suspendido_hasta: null })
       .eq('perfil_id', SEED_IDS.moto1);
 
-    const { error: updMotoSensibleErr } = await moto1
+    const { data: updMotoSensibleData, error: updMotoSensibleErr } = await moto1
       .from('motociclistas')
       .update({ suspendido_admin: true, datos_privados_completos: false })
-      .eq('perfil_id', SEED_IDS.moto1);
-    assert.ok(updMotoSensibleErr || true);
+      .eq('perfil_id', SEED_IDS.moto1)
+      .select('perfil_id');
+    if (!updMotoSensibleErr) {
+      assert.equal(
+        updMotoSensibleData?.length ?? 0,
+        0,
+        'VER-001: moto1 no debe poder actualizar columnas sensibles en motociclistas'
+      );
+    }
 
     const { data: moto1PostUpd } = await adminService
       .from('motociclistas')
@@ -714,7 +891,7 @@ async function run() {
       .eq('motociclista_id', SEED_IDS.moto2);
     assert.equal(ubiMoto2Aceptado?.length ?? 0, 0, 'Cliente no debe ver ubicación de moto2');
 
-    // moto1 ve envío en aceptado pero nunca envio_pines
+    // moto1 ve envío en aceptado pero nunca envio_pines, ni puede UPDATE/DELETE directo en envios/envio_eventos
     const { data: envMotoAceptado } = await moto1.from('envios').select('id').eq('id', envF04Id);
     assert.equal(envMotoAceptado?.length, 1, 'moto1 debe ver su envío en aceptado');
     const { data: pinMotoAceptado } = await moto1
@@ -722,6 +899,47 @@ async function run() {
       .select('pin_visible')
       .eq('envio_id', envF04Id);
     assert.equal(pinMotoAceptado?.length ?? 0, 0, 'moto1 nunca debe ver envio_pines');
+
+    const { data: updEnvMoto, error: updEnvMotoErr } = await moto1
+      .from('envios')
+      .update({ estado: 'entregado' })
+      .eq('id', envF04Id)
+      .select('id');
+    if (!updEnvMotoErr) {
+      assert.equal(updEnvMoto?.length ?? 0, 0, 'moto1 asignado en aceptado no debe actualizar envios');
+    }
+    const { data: delEnvMoto, error: delEnvMotoErr } = await moto1
+      .from('envios')
+      .delete()
+      .eq('id', envF04Id)
+      .select('id');
+    if (!delEnvMotoErr) {
+      assert.equal(delEnvMoto?.length ?? 0, 0, 'moto1 asignado en aceptado no debe borrar envios');
+    }
+
+    const { data: updEvMoto, error: updEvMotoErr } = await moto1
+      .from('envio_eventos')
+      .update({ motivo: 'hack' })
+      .eq('envio_id', envF04Id)
+      .select('id');
+    if (!updEvMotoErr) {
+      assert.equal(updEvMoto?.length ?? 0, 0, 'moto1 asignado en aceptado no debe actualizar envio_eventos');
+    }
+    const { data: delEvMoto, error: delEvMotoErr } = await moto1
+      .from('envio_eventos')
+      .delete()
+      .eq('envio_id', envF04Id)
+      .select('id');
+    if (!delEvMotoErr) {
+      assert.equal(delEvMoto?.length ?? 0, 0, 'moto1 asignado en aceptado no debe borrar envio_eventos');
+    }
+
+    const { data: envPostMotoMut } = await adminService
+      .from('envios')
+      .select('estado')
+      .eq('id', envF04Id)
+      .single();
+    assert.equal(envPostMotoMut?.estado, 'aceptado', 'El envío debe seguir en aceptado');
 
     // Retirar y entregar
     const { data: retF04 } = await moto1.rpc('retirar_envio', { p_envio_id: envF04Id });
