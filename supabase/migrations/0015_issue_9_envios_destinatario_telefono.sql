@@ -5,6 +5,9 @@
 -- Así se impide lectura directa (SELECT * / SELECT destinatario_telefono) y su
 -- exposición en payloads Realtime para el motociclista en aceptado; las RPCs
 -- SECURITY DEFINER siguen devolviendo destinatario_telefono según estado.
+-- Nota para futuras migraciones (VER-F04-01): al tener SELECT por columna,
+-- cualquier ADD COLUMN sobre public.envios requiere agregar GRANT SELECT (<col>)
+-- TO authenticated si debe ser legible por clientes (verificado en tests/rls.test.ts).
 
 revoke select on table public.envios from public, anon, authenticated;
 

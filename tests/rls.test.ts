@@ -922,6 +922,45 @@ async function run() {
     assert.ifError(envComercioAceptadoErr);
     assert.equal(envComercioAceptado?.length, 1, 'comercio debe poder leer id de su envío');
 
+    // VER-F04-01: verificar que todas las columnas de public.envios salvo destinatario_telefono tengan GRANT SELECT para authenticated
+    const enviosColPrivs = psql(`
+      SELECT a.attname
+      FROM pg_attribute a
+      JOIN pg_class c ON c.oid = a.attrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public'
+        AND c.relname = 'envios'
+        AND a.attnum > 0
+        AND NOT a.attisdropped
+        AND NOT has_column_privilege('authenticated', c.oid, a.attname, 'SELECT')
+      ORDER BY a.attname;
+    `);
+    assert.equal(
+      enviosColPrivs,
+      'destinatario_telefono',
+      `Todas las columnas de public.envios excepto destinatario_telefono deben tener SELECT para authenticated (sin permiso: ${enviosColPrivs || 'ninguna'})`
+    );
+
+    const enviosAnonCols = psql(`
+      SELECT a.attname
+      FROM pg_attribute a
+      JOIN pg_class c ON c.oid = a.attrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public'
+        AND c.relname = 'envios'
+        AND a.attnum > 0
+        AND NOT a.attisdropped
+        AND (
+          has_column_privilege('public', c.oid, a.attname, 'SELECT')
+          OR has_column_privilege('anon', c.oid, a.attname, 'SELECT')
+        );
+    `);
+    assert.equal(
+      enviosAnonCols,
+      '',
+      `Ninguna columna de public.envios debe ser legible por public o anon: ${enviosAnonCols}`
+    );
+
     // Issue #9 p.1: SELECT destinatario_telefono o SELECT * directo en public.envios debe fallar con permission denied
     for (const [label, client] of [
       ['moto1', moto1],

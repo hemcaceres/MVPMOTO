@@ -218,3 +218,13 @@ Historia de actividades, cambios, hallazgos, ejecuciones y revisiones de `F-04` 
 - **Hallazgos:** Sin bloqueantes. Observación menor sobre colisión de ID `ERR-F04-01` resuelta renombrando esta entrada a `ERR-F04-02`.
 - **Límites:** Entorno local Docker con datos sintéticos; `f01..f03.spec.ts` ejecutados por `dev-be-issue9` en la corrida completa `9 passed (3.6m)`, no re-ejecutados en la ronda puntual de `verifier-issue9`. Sin autorización de commit, push, PR ni despliegue.
 - **Dictamen:** **`APROBADA`** — remediación Issue #9 p.1 verificada sin regresiones.
+
+### Revisión externa PR #18 (`@hemcaceres`) y cierre de sugerencias (`VER-F04-01`, `VER-F04-02`)
+
+- **Fecha:** 2026-11-30
+- **Revisor:** agente de `@hemcaceres` (`P-06` sobre `f14d42f` en PR #18, CI en verde)
+- **Dictamen externo:** **`APROBADA`** sobre `f14d42f` con 2 sugerencias opcionales (`VER-F04-01`, `VER-F04-02`).
+- **Ajustes aplicados:**
+  1. **`VER-F04-01`:** Agregada aserción automática en `tests/rls.test.ts` (sección 9) que verifica vía `pg_attribute` + `has_column_privilege` que todas las columnas de `public.envios` excepto `destinatario_telefono` tengan `SELECT` para `authenticated` (y ninguna para `public`/`anon`), más nota en `supabase/migrations/0015_issue_9_envios_destinatario_telefono.sql` y en `DEC-07` (`docs/decisions.md`).
+  2. **`VER-F04-02`:** Anotado en `specs/index.md` (`F-08`) que el panel Administrador requerirá RPC propia para leer teléfonos de `envios` (al igual que `motociclistas_privado` en `VER-F01-01`).
+- **Comprobación posterior a los ajustes (2026-11-30):** `npx supabase db reset && npm run typecheck && npm run lint && npm run build && npm run test:rls && npx tsx tests/smoke-day0.ts && npx tsx tests/f02-rpc.test.ts && npx tsx tests/f03-rpc.test.ts && npx tsx tests/f04-rpc.test.ts && npx tsx tests/f05-rpc.test.ts` → **exit code `0`**.
