@@ -25,6 +25,7 @@ async function testBuscarDireccionesRequiereSesion() {
 
   const resSinSesion = await buscarDireccionesCore('Av. Victoria', {
     getUser: async () => ({ user: null, error: null }),
+    getUserRole: async () => ({ rol: 'comercio', error: null }),
     autocompleteDireccion: async () => {
       orsCalls += 1;
       return [];
@@ -37,16 +38,44 @@ async function testBuscarDireccionesRequiereSesion() {
   }
   assert.equal(orsCalls, 0, 'No debe llamar a ORS sin sesión autenticada');
 
-  const resConSesion = await buscarDireccionesCore('Av. Victoria', {
+  const resRolInvalido = await buscarDireccionesCore('Av. Victoria', {
+    getUser: async () => ({ user: { id: 'moto-1' }, error: null }),
+    getUserRole: async () => ({ rol: 'motociclista', error: null }),
+    autocompleteDireccion: async () => {
+      orsCalls += 1;
+      return [];
+    },
+  });
+
+  assert.equal(resRolInvalido.ok, false);
+  if (!resRolInvalido.ok) {
+    assert.equal(resRolInvalido.error.code, 'NO_AUTORIZADO');
+  }
+  assert.equal(orsCalls, 0, 'No debe llamar a ORS si el rol no es comercio/particular');
+
+  const resConSesionComercio = await buscarDireccionesCore('Av. Victoria', {
     getUser: async () => ({ user: { id: 'user-1' }, error: null }),
+    getUserRole: async () => ({ rol: 'comercio', error: null }),
     autocompleteDireccion: async (q) => {
       orsCalls += 1;
       return [{ id: '1', label: q, lat: ORIGEN_VALIDO.lat, lng: ORIGEN_VALIDO.lng }];
     },
   });
 
-  assert.equal(resConSesion.ok, true);
-  assert.equal(orsCalls, 1, 'Debe llamar a ORS cuando hay sesión autenticada');
+  assert.equal(resConSesionComercio.ok, true);
+  assert.equal(orsCalls, 1, 'Debe llamar a ORS cuando hay sesión y rol comercio');
+
+  const resConSesionParticular = await buscarDireccionesCore('Av. Brasil', {
+    getUser: async () => ({ user: { id: 'user-2' }, error: null }),
+    getUserRole: async () => ({ rol: 'particular', error: null }),
+    autocompleteDireccion: async (q) => {
+      orsCalls += 1;
+      return [{ id: '2', label: q, lat: DESTINO_VALIDO.lat, lng: DESTINO_VALIDO.lng }];
+    },
+  });
+
+  assert.equal(resConSesionParticular.ok, true);
+  assert.equal(orsCalls, 2, 'Debe llamar a ORS cuando hay sesión y rol particular');
 }
 
 async function testCotizarEnvioValidaRolYZonaAntesDeOrs() {

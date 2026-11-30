@@ -209,3 +209,16 @@ Historia de actividades, cambios, errores, ejecuciones y revisiones de `F-02` (C
   - Comprobaciones ejecutadas personalmente tras el ajuste: `npm run typecheck && npm run lint && npm run build` (**exit code `0`**), `rg -n "ORS_API_KEY|SUPABASE_SERVICE_ROLE_KEY" app components .next/static` (**0 coincidencias**), `npx tsx tests/err-f02-03-ors.test.ts && npx tsx tests/f02-rpc.test.ts` (**exit code `0`**) y `npx supabase db reset && npx playwright test --config=tests/e2e/playwright.config.ts tests/e2e/f02.spec.ts` (**exit code `0`**, `2 passed (14.5s)`, puerto `3000` libre).
 - **Límites:** `ORS_MODE=live`, servicios remotos en nube (`F-09`) y runner CI remoto de GitHub Actions.
 - **Dictamen:** **`APROBADA`** (0 hallazgos bloqueantes, 0 observaciones menores abiertas). Esta revisión técnica no autoriza commit, push, PR, merge ni despliegue.
+
+
+### Revisión externa PR #19 (`@hemcaceres`) y cierre de sugerencia `VER-F02-01`
+
+- **Fecha:** 2026-11-30
+- **Revisor:** agente de `@hemcaceres` (`P-06` sobre `a3caedf` en PR #19, CI en verde)
+- **Dictamen externo:** **`APROBADA @ a3caedf`** (0 bloqueantes, 0 menores, 1 sugerencia opcional para `F-02`: `VER-F02-01` exigir rol `'comercio'`/`'particular'` también en `buscarDireccionesCore`).
+- **Ajuste aplicado (`dev-be-ors`, 2026-11-30):** en [`modules/envios/ors-actions-core.ts`](../../modules/envios/ors-actions-core.ts) se extrajo el helper compartido `verificarRolCliente` para exigir rol `'comercio'`/`'particular'` antes de invocar `autocompleteDireccion` (retornando `NO_AUTORIZADO`), y en [`tests/err-f02-03-ors.test.ts`](../../tests/err-f02-03-ors.test.ts) se agregó verificación para `'motociclista'`, `'comercio'` y `'particular'`.
+- **Revalidación independiente `P-06` (`verifier`, `#20`, 2026-11-30):**
+  - `npm run typecheck && npm run lint && npm run build` → **exit code `0`** (`Next.js 16.4.6` Turbopack).
+  - `npx tsx tests/err-f02-03-ors.test.ts && npx tsx tests/f02-rpc.test.ts` → **exit code `0`**.
+  - `npx supabase db reset && npx playwright test --config=tests/e2e/playwright.config.ts tests/e2e/f02.spec.ts` → **exit code `0`** (`2 passed (15.6s)`, `specs/F-02/artifacts` restaurado limpio, puerto `3000` libre).
+  - **Dictamen:** **`APROBADA`** sobre `VER-F02-01` (0 bloqueantes). `F-02` recupera estado **`Verificada`** en `specs/index.md` previo al merge de PR #19 (`DEC-13`).

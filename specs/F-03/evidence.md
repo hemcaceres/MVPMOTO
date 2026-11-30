@@ -248,3 +248,12 @@ Historia de actividades, cambios, errores, ejecuciones y revisiones de `F-03` (D
 - **Hallazgos bloqueantes:** Ninguno (0 observaciones abiertas sobre `ERR-F03-01`).
 - **Límites:** Servicios remotos en nube (`F-09`) y runner CI remoto de GitHub Actions.
 - **Dictamen:** **`APROBADA`**. Esta revisión técnica no autoriza commit, push, PR, merge ni despliegue.
+
+
+### Revisión externa PR #19 (`@hemcaceres`) y cierre de sugerencia `VER-F03-01`
+
+- **Fecha:** 2026-11-30
+- **Revisor:** agente de `@hemcaceres` (`P-06` sobre `a3caedf` en PR #19, CI en verde)
+- **Dictamen externo:** **`APROBADA @ a3caedf`** (0 bloqueantes, 0 menores, 1 sugerencia opcional para `F-03`: `VER-F03-01` aclarar en `specs/F-03/spec.md` el uso de `generar_ofertas` vs `generar_ofertas_para_motociclista(v_uid)`).
+- **Ajuste aplicado (2026-11-30):** actualizadas las líneas 22 y 90 de [`specs/F-03/spec.md`](spec.md) precisando que `generar_ofertas` se invoca en `_confirmar_envio_interno`, conexión (`actualizar_disponibilidad_y_ubicacion` en `0007`) y job `pg_cron` (`* * * * *`), mientras `generar_ofertas_para_motociclista(v_uid)` se invoca de forma acotada al consultar `obtener_ofertas_cercanas` (`0016`), siguiendo la observación documental de `verifier` (`#20`). Sin cambios de código ni migraciones respecto de `a3caedf`.
+- **Cierre:** `F-03` recupera estado **`Verificada`** en `specs/index.md` previo al merge de PR #19 (`DEC-13`).

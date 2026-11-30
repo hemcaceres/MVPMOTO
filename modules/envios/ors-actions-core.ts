@@ -8,8 +8,38 @@ import type { CotizacionEnvio, LatLng, RutaGeoJson, SugerenciaDireccion } from '
 
 export type BuscarDireccionesDeps = {
   getUser?: () => Promise<{ user: { id: string } | null; error: unknown }>;
+  getUserRole?: (userId: string) => Promise<{ rol: string | null; error: unknown }>;
   autocompleteDireccion?: (query: string) => Promise<SugerenciaDireccion[]>;
 };
+
+async function verificarRolCliente(
+  supabase: Awaited<ReturnType<typeof createClient>> | null,
+  userId: string,
+  getUserRole: ((userId: string) => Promise<{ rol: string | null; error: unknown }>) | undefined,
+  unauthorizedMessage: string
+): Promise<Result<true>> {
+  const roleResult = getUserRole
+    ? await getUserRole(userId)
+    : await supabase!
+        .from('perfiles')
+        .select('rol')
+        .eq('id', userId)
+        .maybeSingle()
+        .then(({ data, error }) => ({
+          rol: data?.rol ?? null,
+          error,
+        }));
+
+  if (roleResult.error) {
+    return err('RPC_ERROR', 'No pudimos validar tu perfil. Intentá otra vez.');
+  }
+
+  if (roleResult.rol !== 'comercio' && roleResult.rol !== 'particular') {
+    return err('NO_AUTORIZADO', unauthorizedMessage);
+  }
+
+  return ok(true);
+}
 
 export type CotizarEnvioInput = {
   origenDireccion: string;
@@ -68,15 +98,28 @@ export async function buscarDireccionesCore(
   deps?: BuscarDireccionesDeps
 ): Promise<Result<SugerenciaDireccion[]>> {
   try {
+    const needsSupabase = !deps?.getUser || !deps?.getUserRole;
+    const supabase = needsSupabase ? await createClient() : null;
+
     const authResult = deps?.getUser
       ? await deps.getUser()
-      : await (await createClient()).auth.getUser().then(({ data, error }) => ({
+      : await supabase!.auth.getUser().then(({ data, error }) => ({
           user: data.user,
           error,
         }));
 
     if (authResult.error || !authResult.user) {
       return err('NO_AUTENTICADO', 'Tenés que ingresar para buscar direcciones.');
+    }
+
+    const rolCheck = await verificarRolCliente(
+      supabase,
+      authResult.user.id,
+      deps?.getUserRole,
+      'Solo comercios y particulares pueden buscar direcciones.'
+    );
+    if (!rolCheck.ok) {
+      return err(rolCheck.error.code, rolCheck.error.message);
     }
 
     const trimmed = query.trim();
@@ -133,24 +176,14 @@ export async function cotizarEnvioCore(
 
   const user = authResult.user;
 
-  const roleResult = deps?.getUserRole
-    ? await deps.getUserRole(user.id)
-    : await supabase!
-        .from('perfiles')
-        .select('rol')
-        .eq('id', user.id)
-        .maybeSingle()
-        .then(({ data, error }) => ({
-          rol: data?.rol ?? null,
-          error,
-        }));
-
-  if (roleResult.error) {
-    return err('RPC_ERROR', 'No pudimos validar tu perfil. Intentá otra vez.');
-  }
-
-  if (roleResult.rol !== 'comercio' && roleResult.rol !== 'particular') {
-    return err('NO_AUTORIZADO', 'Solo comercios y particulares pueden cotizar envíos.');
+  const rolCheck = await verificarRolCliente(
+    supabase,
+    user.id,
+    deps?.getUserRole,
+    'Solo comercios y particulares pueden cotizar envíos.'
+  );
+  if (!rolCheck.ok) {
+    return err(rolCheck.error.code, rolCheck.error.message);
   }
 
   const checkZona =
