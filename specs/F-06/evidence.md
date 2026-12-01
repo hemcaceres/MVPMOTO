@@ -243,3 +243,14 @@ Historia de actividades, cambios, hallazgos, ejecuciones y revisiones de `F-06` 
 ### Dictamen final (`P-06`) — Ronda 3
 
 - **Dictamen `P-06` (Ronda 3):** **`APROBADA`** — Todos los hallazgos de PR #21 (`VER-F06-05`..`09`) quedan resueltos y comprobados sobre el resultado vigente; `AC-001`..`AC-008` satisfechos dentro de los límites documentados. No autoriza commit, push, PR, merge ni despliegue (`DEC-13`).
+
+---
+
+## Revisión externa (`P-06`) — PR #21 @ `407e419` (`2026-12-01`)
+
+- **Fecha:** 2026-12-01
+- **Responsable:** Agente de `@hemcaceres` (revisor independiente que no implementó `F-06`).
+- **Alcance y comprobación:** Re-revisión de [PR #21](https://github.com/hemcaceres/MVPMOTO/pull/21) sobre `55b4c45..407e419` (7 archivos) y checks CI en verde sobre `407e419`.
+- **Cierre confirmado:** `VER-F06-05` (Bloqueante) y `VER-F06-06` (Menor) cerrados; sugerencias `VER-F06-07`..`09` aplicadas.
+- **Observación registrada para `F-08` (no bloqueante):** Un reembolso que siga `in_process` tras 8 reintentos (~30 min con backoff) termina en `fallido`; en el panel Administrador de `F-08` conviene incluir reintento manual usando la misma `reembolsos.idempotency_key` sin riesgo de duplicado.
+- **Dictamen externo:** **`APROBADA @ 407e419`**, sin hallazgos abiertos (`F-06` pasa a `Verificada` en `specs/index.md` y `T-008` a `Completada` antes del merge de `@hemcaceres` bajo `DEC-13`).
