@@ -1,7 +1,9 @@
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
-import { SignOutButton } from '@/components/sign-out-button';
+import { AvisosCuentaCard } from '@/components/notificaciones/avisos-cuenta-card';
+import { SignOutPushButton } from '@/components/notificaciones/sign-out-push-button';
 import { formatearHoraSuspensionBsAs } from '@/modules/asignacion/errors';
 import { obtenerDatosMotociclista, obtenerEstadoCuenta } from '@/modules/cuentas/queries';
+import { obtenerEstadoPushUsuarioAction } from '@/modules/notificaciones/actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,10 +12,15 @@ async function obtenerAhoraMs(): Promise<number> {
 }
 
 export default async function MotociclistaCuentaPage() {
-  const [estado, ahoraMs] = await Promise.all([obtenerEstadoCuenta(), obtenerAhoraMs()]);
+  const [estado, ahoraMs, estadoPush] = await Promise.all([
+    obtenerEstadoCuenta(),
+    obtenerAhoraMs(),
+    obtenerEstadoPushUsuarioAction(),
+  ]);
   if (!estado.autenticado || !estado.perfil) return null;
 
   const { motociclista, privado } = await obtenerDatosMotociclista(estado.userId);
+  const pushActivo = estadoPush.ok ? estadoPush.data.activa : false;
   const datosCompletos = motociclista?.datos_privados_completos ?? false;
   const suspendidoAdmin = motociclista?.suspendido_admin ?? false;
   const suspendidoHasta = motociclista?.suspendido_hasta ?? null;
@@ -105,7 +112,9 @@ export default async function MotociclistaCuentaPage() {
         )}
       </div>
 
-      <SignOutButton tall />
+      <AvisosCuentaCard initialActivo={pushActivo} riderMode />
+
+      <SignOutPushButton tall />
     </section>
   );
 }

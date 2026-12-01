@@ -6,6 +6,8 @@ import { AlertTriangle, MapPinOff, Navigation, WifiOff } from 'lucide-react';
 import { MapaEnvioDynamic } from '@/components/mapa-envio-dynamic';
 import { formatArsFromCents } from '@/lib/format';
 import type { LatLng } from '@/lib/geo';
+import { activarAvisosPush } from '@/lib/notificaciones/push-client';
+import { alertarNuevaOferta, desbloquearAudio } from '@/lib/notificaciones/sonido';
 import { createClient } from '@/lib/supabase/client';
 import {
   aceptarEnvioAction,
@@ -398,6 +400,7 @@ export function MotociclistaHomeClient({
     }
 
     // Solicitar geolocalización SOLO al tocar Disponible
+    void desbloquearAudio();
     setTogglePending(true);
     try {
       const pos = await obtenerPosicionActual();
@@ -422,6 +425,7 @@ export function MotociclistaHomeClient({
         lat: res.data.lat ?? pos.lat,
         lng: res.data.lng ?? pos.lng,
       });
+      void activarAvisosPush({ solicitarPermiso: true }).catch(() => undefined);
       await refrescarOfertas();
     } catch {
       setDisponible(false);
@@ -475,6 +479,15 @@ export function MotociclistaHomeClient({
 
   const ofertaActual =
     !envioActivo && !cierrePendiente && disponible && ofertas.length > 0 ? ofertas[0] : null;
+  const ofertasAlertadasRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const ofertaId = ofertaActual?.ofertaId;
+    if (!ofertaId) return;
+    if (ofertasAlertadasRef.current.has(ofertaId)) return;
+    ofertasAlertadasRef.current.add(ofertaId);
+    alertarNuevaOferta();
+  }, [ofertaActual?.ofertaId]);
 
   if (cierrePendiente) {
     return (

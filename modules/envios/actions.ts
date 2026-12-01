@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { dispararDespachoInmediato } from '@/lib/despacho/trigger';
 import { err, ok, type Result } from '@/lib/result';
 import { createClient } from '@/lib/supabase/server';
 import { parsearRespuestaEnvioRpc } from './errors';
@@ -127,6 +128,10 @@ export async function crearEnvioAction(input: {
   const d = parsed.data;
   revalidatePath('/cliente');
 
+  if (d.estado === 'buscando') {
+    dispararDespachoInmediato('crear_envio');
+  }
+
   return ok({
     envioId: String(d.envio_id),
     estado: d.estado as EstadoEnvio,
@@ -167,6 +172,7 @@ export async function retirarEnvioAction(
   const d = parsed.data;
   revalidatePath('/motociclista');
   revalidatePath(`/cliente/envios/${id}`);
+  dispararDespachoInmediato('retirar_envio');
 
   return ok({
     envioId: String(d.envio_id ?? id),
@@ -222,6 +228,9 @@ export async function entregarEnvioAction(input: {
     if (pinEstado) {
       revalidatePath('/motociclista');
       revalidatePath(`/cliente/envios/${envioId}`);
+      if (pinEstado.pinBloqueado) {
+        dispararDespachoInmediato('pin_bloqueado');
+      }
     }
 
     return {
@@ -233,6 +242,7 @@ export async function entregarEnvioAction(input: {
   const d = parsed.data;
   revalidatePath('/motociclista');
   revalidatePath(`/cliente/envios/${envioId}`);
+  dispararDespachoInmediato('entregar_envio');
 
   return ok({
     envioId: String(d.envio_id ?? envioId),
@@ -278,6 +288,7 @@ export async function noEntregarEnvioAction(input: {
   const d = parsed.data;
   revalidatePath('/motociclista');
   revalidatePath(`/cliente/envios/${envioId}`);
+  dispararDespachoInmediato('no_entregar_envio');
 
   return ok({
     envioId: String(d.envio_id ?? envioId),

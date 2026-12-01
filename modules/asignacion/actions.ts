@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { dispararDespachoInmediato } from '@/lib/despacho/trigger';
 import { err, ok, type Result } from '@/lib/result';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
@@ -179,6 +180,7 @@ export async function aceptarEnvioAction(
 
   revalidatePath('/motociclista');
   revalidatePath(`/cliente/envios/${envioId}`);
+  dispararDespachoInmediato('aceptar_envio');
 
   return ok({
     envioId: String(parsed.data.envio_id ?? envioId),

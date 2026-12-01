@@ -275,6 +275,64 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"suscripciones_push": {
+                  Row: {
+                    "activa": boolean,"actualizado_en": string,"auth": string,"creado_en": string,"endpoint": string,"fallos_consecutivos": number,"id": string,"p256dh": string,"perfil_id": string,"ultimo_envio_en": string | null,"user_agent": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activa"?: boolean,"actualizado_en"?: string,"auth": string,"creado_en"?: string,"endpoint": string,"fallos_consecutivos"?: number,"id"?: string,"p256dh": string,"perfil_id": string,"ultimo_envio_en"?: string | null,"user_agent"?: string | null
+                  }
+                  Update: {
+                    "activa"?: boolean,"actualizado_en"?: string,"auth"?: string,"creado_en"?: string,"endpoint"?: string,"fallos_consecutivos"?: number,"id"?: string,"p256dh"?: string,"perfil_id"?: string,"ultimo_envio_en"?: string | null,"user_agent"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "suscripciones_push_perfil_id_fkey"
+      columns: ["perfil_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"tareas_salientes": {
+                  Row: {
+                    "actualizado_en": string,"bloqueada_hasta": string | null,"clave_idempotencia": string,"creado_en": string,"destinatario_id": string | null,"disponible_en": string,"envio_id": string | null,"estado": string,"id": string,"intentos": number,"max_intentos": number,"oferta_id": string | null,"payload": NonNullable<Json>,"procesada_en": string | null,"reembolso_id": string | null,"tipo": string,"ultimo_error": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"bloqueada_hasta"?: string | null,"clave_idempotencia": string,"creado_en"?: string,"destinatario_id"?: string | null,"disponible_en"?: string,"envio_id"?: string | null,"estado"?: string,"id"?: string,"intentos"?: number,"max_intentos"?: number,"oferta_id"?: string | null,"payload"?: NonNullable<Json>,"procesada_en"?: string | null,"reembolso_id"?: string | null,"tipo": string,"ultimo_error"?: string | null
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"bloqueada_hasta"?: string | null,"clave_idempotencia"?: string,"creado_en"?: string,"destinatario_id"?: string | null,"disponible_en"?: string,"envio_id"?: string | null,"estado"?: string,"id"?: string,"intentos"?: number,"max_intentos"?: number,"oferta_id"?: string | null,"payload"?: NonNullable<Json>,"procesada_en"?: string | null,"reembolso_id"?: string | null,"tipo"?: string,"ultimo_error"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tareas_salientes_destinatario_id_fkey"
+      columns: ["destinatario_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tareas_salientes_envio_id_fkey"
+      columns: ["envio_id"]
+isOneToOne: false
+      referencedRelation: "envios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tareas_salientes_oferta_id_fkey"
+      columns: ["oferta_id"]
+isOneToOne: false
+      referencedRelation: "ofertas"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tareas_salientes_reembolso_id_fkey"
+      columns: ["reembolso_id"]
+isOneToOne: false
+      referencedRelation: "reembolsos"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"ubicaciones": {
                   Row: {
                     "actualizado_en": string,"motociclista_id": string,"punto": unknown,"rumbo": number | null
@@ -304,6 +362,9 @@ isOneToOne: true
             "_confirmar_envio_interno":
 { Args: { "p_actor_id": string,"p_actor_rol": Database["public"]['Enums']["rol_usuario"],"p_envio_id": string,"p_estado_anterior"?: Database["public"]['Enums']["estado_envio"] }; Returns: string
                            },
+"_encolar_tarea_saliente":
+{ Args: { "p_clave_idempotencia": string,"p_destinatario_id": string,"p_envio_id": string,"p_max_intentos"?: number,"p_oferta_id": string,"p_payload": Json,"p_reembolso_id": string,"p_tipo": string }; Returns: string
+                           },
 "aceptar_envio":
 { Args: { "p_envio_id": string }; Returns: Json
                            },
@@ -322,11 +383,23 @@ isOneToOne: true
 "cancelar_envio_motociclista":
 { Args: { "p_envio_id": string,"p_motivo"?: string }; Returns: Json
                            },
+"completar_tarea_saliente":
+{ Args: { "p_tarea_id": string }; Returns: boolean
+                           },
+"configurar_despacho_interno":
+{ Args: { "p_dispatch_secret": string,"p_dispatch_url": string }; Returns: boolean
+                           },
 "cotizar_envio":
 { Args: { "p_cliente_id": string,"p_destino_direccion": string,"p_destino_lat": number,"p_destino_lng": number,"p_distancia_m": number,"p_duracion_seg": number,"p_origen_direccion": string,"p_origen_lat": number,"p_origen_lng": number,"p_ruta_geojson": Json }; Returns: Json
                            },
 "crear_envio":
 { Args: { "p_cotizacion_id": string,"p_descripcion_paquete": string,"p_destinatario_nombre": string,"p_destinatario_telefono": string }; Returns: Json
+                           },
+"disparar_despachador_outbox":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"eliminar_suscripcion_push":
+{ Args: { "p_endpoint"?: string }; Returns: Json
                            },
 "entregar_envio":
 { Args: { "p_envio_id": string,"p_pin": string }; Returns: Json
@@ -340,8 +413,20 @@ isOneToOne: true
 "expirar_envios":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"fallar_tarea_saliente":
+{ Args: { "p_error": string,"p_reintentable"?: boolean,"p_tarea_id": string }; Returns: Json
+                           },
 "generar_ofertas":
 { Args: { "p_envio_id"?: string }; Returns: number
+                           },
+"generar_ofertas_para_motociclista":
+{ Args: { "p_motociclista_id": string }; Returns: number
+                           },
+"invalidar_suscripcion_push":
+{ Args: { "p_suscripcion_id": string }; Returns: boolean
+                           },
+"liberar_tareas_salientes":
+{ Args: { "p_tarea_ids": (string)[] }; Returns: number
                            },
 "motociclista_elegible":
 { Args: { "p_motociclista_id": string }; Returns: boolean
@@ -359,6 +444,9 @@ isOneToOne: true
 { Args: { "p_envio_id": string }; Returns: Json
                            },
 "obtener_estado_motociclista":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"obtener_estado_push_usuario":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "obtener_ofertas_cercanas":
@@ -382,6 +470,9 @@ isOneToOne: true
 "radio_busqueda_vigente_m":
 { Args: { "p_buscando_desde": string,"p_momento"?: string }; Returns: number
                            },
+"reconciliar_reembolso_despacho":
+{ Args: { "p_error_detalle"?: string,"p_estado": string,"p_mp_refund_id"?: string,"p_reembolso_id": string,"p_reintentable"?: boolean,"p_tarea_id": string }; Returns: Json
+                           },
 "registrar_comercio":
 { Args: { "p_condicion_iva": string,"p_cuit": string,"p_direccion": string,"p_nombre": string,"p_nombre_comercio": string,"p_telefono": string }; Returns: Json
                            },
@@ -391,12 +482,41 @@ isOneToOne: true
 "registrar_particular":
 { Args: { "p_nombre": string,"p_telefono": string }; Returns: Json
                            },
+"registrar_suscripcion_push":
+{ Args: { "p_auth": string,"p_endpoint": string,"p_p256dh": string,"p_user_agent"?: string }; Returns: Json
+                           },
 "reportar_ubicacion_motociclista":
 { Args: { "p_lat": number,"p_lng": number,"p_rumbo"?: number }; Returns: Json
                            },
 "retirar_envio":
 { Args: { "p_envio_id": string }; Returns: Json
-                           }
+                           },
+"tomar_tareas_salientes":
+{ Args: { "p_lease_segundos"?: number,"p_limite"?: number }; Returns: {
+              "actualizado_en": string,
+"bloqueada_hasta": string | null,
+"clave_idempotencia": string,
+"creado_en": string,
+"destinatario_id": string | null,
+"disponible_en": string,
+"envio_id": string | null,
+"estado": string,
+"id": string,
+"intentos": number,
+"max_intentos": number,
+"oferta_id": string | null,
+"payload": NonNullable<Json>,
+"procesada_en": string | null,
+"reembolso_id": string | null,
+"tipo": string,
+"ultimo_error": string | null
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "tareas_salientes"
+        isOneToOne: false
+        isSetofReturn: true
+      } }
           }
           Enums: {
             "estado_envio": "pendiente_pago"|"buscando"|"aceptado"|"retirado"|"entregado"|"no_entregado"|"cancelado","rol_usuario": "comercio"|"particular"|"motociclista"|"admin"

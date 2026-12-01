@@ -46,6 +46,11 @@ jobs:
       MP_MODE: stub
       MP_ALLOW_STUB: 'true'
       MP_WEBHOOK_SECRET: ci-mp-webhook-secret
+      WEBPUSH_MODE: stub
+      WEBPUSH_ALLOW_STUB: 'true'
+      NEXT_PUBLIC_VAPID_PUBLIC_KEY: BStubPublicKeyForCIOnly0000000000000000000000000000000000000000000000000000000000000000
+      VAPID_PRIVATE_KEY: ci-stub-vapid-private-key
+      VAPID_SUBJECT: mailto:soporte@motomandado.test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -73,6 +78,11 @@ jobs:
             echo "MP_MODE=${MP_MODE}"
             echo "MP_ALLOW_STUB=${MP_ALLOW_STUB}"
             echo "MP_WEBHOOK_SECRET=${MP_WEBHOOK_SECRET}"
+            echo "WEBPUSH_MODE=${WEBPUSH_MODE}"
+            echo "WEBPUSH_ALLOW_STUB=${WEBPUSH_ALLOW_STUB}"
+            echo "NEXT_PUBLIC_VAPID_PUBLIC_KEY=${NEXT_PUBLIC_VAPID_PUBLIC_KEY}"
+            echo "VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY}"
+            echo "VAPID_SUBJECT=${VAPID_SUBJECT}"
           } > .env.local
           echo "::add-mask::${SERVICE_ROLE_KEY}"
           cut -d= -f1 .env.local
@@ -98,6 +108,9 @@ jobs:
 
       - name: Suite RPC F-05
         run: npx tsx tests/f05-rpc.test.ts
+
+      - name: Suite Outbox y Web Push F-06
+        run: npx tsx tests/f06-outbox.test.ts
 
       - name: Suite RLS / Storage
         run: |
