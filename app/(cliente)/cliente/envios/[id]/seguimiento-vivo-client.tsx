@@ -686,12 +686,20 @@ export function SeguimientoVivoClient({
                   Tu paquete ya fue entregado en destino.
                 </p>
               </div>
-              <Link
-                href="/cliente"
-                className="mt-1 flex min-h-[48px] w-full items-center justify-center rounded-[12px] bg-action-primary px-4 text-base font-semibold text-on-action-primary transition-opacity hover:opacity-90"
-              >
-                Listo
-              </Link>
+              <div className="mt-1 flex w-full flex-col gap-2">
+                <Link
+                  href={`/cliente/envios/${initialEnvio.id}/comprobante`}
+                  className="flex min-h-[48px] w-full items-center justify-center rounded-[12px] border border-border-hairline bg-surface-base px-4 text-base font-semibold text-ink-primary transition-colors hover:border-ink-secondary"
+                >
+                  Ver comprobante
+                </Link>
+                <Link
+                  href="/cliente"
+                  className="flex min-h-[48px] w-full items-center justify-center rounded-[12px] bg-action-primary px-4 text-base font-semibold text-on-action-primary transition-opacity hover:opacity-90"
+                >
+                  Listo
+                </Link>
+              </div>
             </div>
           )}
 
@@ -705,12 +713,20 @@ export function SeguimientoVivoClient({
                   El motociclista está regresando al origen para devolverte el paquete.
                 </p>
               </div>
-              <Link
-                href="/cliente"
-                className="flex min-h-[48px] w-full items-center justify-center rounded-[12px] bg-action-primary px-4 text-base font-semibold text-on-action-primary transition-opacity hover:opacity-90"
-              >
-                Listo
-              </Link>
+              <div className="flex flex-col gap-2">
+                <Link
+                  href={`/cliente/envios/${initialEnvio.id}/comprobante`}
+                  className="flex min-h-[48px] w-full items-center justify-center rounded-[12px] border border-border-hairline bg-surface-base px-4 text-base font-semibold text-ink-primary transition-colors hover:border-ink-secondary"
+                >
+                  Ver comprobante
+                </Link>
+                <Link
+                  href="/cliente"
+                  className="flex min-h-[48px] w-full items-center justify-center rounded-[12px] bg-action-primary px-4 text-base font-semibold text-on-action-primary transition-opacity hover:opacity-90"
+                >
+                  Listo
+                </Link>
+              </div>
             </div>
           )}
           {estado === 'cancelado' && (
@@ -757,12 +773,22 @@ export function SeguimientoVivoClient({
                   </p>
                 )}
               </div>
-              <Link
-                href="/cliente"
-                className="flex min-h-[48px] w-full items-center justify-center rounded-[12px] bg-action-primary px-4 text-base font-semibold text-on-action-primary transition-opacity hover:opacity-90"
-              >
-                Volver a pedir
-              </Link>
+              <div className="flex flex-col gap-2">
+                {esCanceladoConCargo && cargoCancelacionCentavos > 0 && (
+                  <Link
+                    href={`/cliente/envios/${initialEnvio.id}/comprobante`}
+                    className="flex min-h-[48px] w-full items-center justify-center rounded-[12px] border border-border-hairline bg-surface-base px-4 text-base font-semibold text-ink-primary transition-colors hover:border-ink-secondary"
+                  >
+                    Ver comprobante
+                  </Link>
+                )}
+                <Link
+                  href="/cliente"
+                  className="flex min-h-[48px] w-full items-center justify-center rounded-[12px] bg-action-primary px-4 text-base font-semibold text-on-action-primary transition-opacity hover:opacity-90"
+                >
+                  Volver a pedir
+                </Link>
+              </div>
             </div>
           )}
 
