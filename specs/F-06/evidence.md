@@ -188,6 +188,8 @@ Historia de actividades, cambios, hallazgos, ejecuciones y revisiones de `F-06` 
 
 ## Ajuste de sincronización en E2E para CI (`2026-12-01`, `DEC-12`)
 
-- **Causa en CI (`PR #21` @ `ced9bab`):** En el runner de GitHub Actions, `tests/e2e/f06.spec.ts` consultó `public.suscripciones_push` en una lectura única inmediata tras activar **Disponible** (antes de que completara el disparo asíncrono `activarAvisosPush` en `motociclista-home-client.tsx`).
-- **Corrección (`tests/e2e/f06.spec.ts` L513-530 y L599-616):** Reemplazadas ambas lecturas puntuales de `suscripciones_push` (Motociclista y Cliente) por `expect.poll(..., { timeout: 15_000 })` manteniendo exactamente la misma aserción (`endpoint` y `activa: true`), sin tocar código de producto ni relajar criterios.
+- **Causa en CI (`PR #21` @ `ced9bab` y `d16b509`):**
+  1. En `tests/e2e/f06.spec.ts`, las verificaciones de `public.suscripciones_push` usaban lectura puntual inmediata tras activar **Disponible** / **Activar avisos**, antes de que completara `activarAvisosPush` en segundo plano.
+  2. En `.github/workflows/pr-checks.yml` L51, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` de prueba tenía 85 caracteres (`85 % 4 === 1`, Base64 inválido que lanzaba excepción en `window.atob()` dentro de `urlBase64ToUint8Array`).
+- **Corrección (`tests/e2e/f06.spec.ts` L513-530 y L599-616, `.github/workflows/pr-checks.yml` L51):** Reemplazadas ambas lecturas puntuales por `expect.poll(..., { timeout: 15_000 })` manteniendo exactamente la misma aserción (`endpoint` y `activa: true`), y corregida `NEXT_PUBLIC_VAPID_PUBLIC_KEY` en CI a 87 caracteres Base64URL válidos (`65` bytes), sin tocar código de producto ni relajar criterios.
 - **Comprobación posterior:** `npm run typecheck`, `npm run lint`, `npx supabase db reset` y `npx playwright test --config=tests/e2e/playwright.config.ts tests/e2e/f06.spec.ts` → **exit code `0`** (`1 passed (35.6s)`).
