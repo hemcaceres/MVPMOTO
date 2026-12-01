@@ -260,12 +260,12 @@ async function run() {
     const { data: estadoPostNoEnt } = await moto1.rpc('obtener_estado_motociclista');
     assert.equal(estadoPostNoEnt.disponible, true);
 
-    // No crea movimientos (F-07)
+    // F-07: no_entregar_envio liquida 3 asientos (ganancia_motociclista, comision, cargo_cuenta_corriente)
     const { data: movsNoEnt } = await adminService
       .from('movimientos')
       .select('id')
       .eq('envio_id', e1);
-    assert.equal(movsNoEnt?.length ?? 0, 0);
+    assert.equal(movsNoEnt?.length ?? 0, 3);
 
     // Cliente ve datos sensibles ocultos tras cierre
     const { data: segPostNoEnt } = await comercio.rpc('obtener_seguimiento_vivo_cliente', {
@@ -306,11 +306,12 @@ async function run() {
     assert.ok(ent2.data.finalizado_en);
     assert.ok(ent2.data.ganancia_motociclista_centavos > 0);
 
+    // F-07: entregar_envio liquida 3 asientos (ganancia_motociclista, comision, cargo_cuenta_corriente)
     const { data: movsEnt2 } = await adminService
       .from('movimientos')
       .select('id')
       .eq('envio_id', e2);
-    assert.equal(movsEnt2?.length ?? 0, 0);
+    assert.equal(movsEnt2?.length ?? 0, 3);
 
     // Sin disponible ni envío activo, reportar_ubicacion_motociclista rechaza
     const { data: repInactivo } = await moto1.rpc('reportar_ubicacion_motociclista', {

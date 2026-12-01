@@ -1440,6 +1440,219 @@ async function run() {
   const { error: anonEstPushErr } = await anon.rpc('obtener_estado_push_usuario');
   assertPermissionDenied(anonEstPushErr, 'anon.obtener_estado_push_usuario');
 
+  console.log('13. Verificando aislamiento RLS, append-only y grants F-07 (movimientos, liquidaciones, RPCs)...');
+  // Crear un envío entregado con usuario sintético dedicado para verificar movimientos y liquidaciones
+  const tsF07 = Date.now();
+  const comF07Email = `rls-f07-com-${tsF07}@motomandado.test`;
+  const motoF07Email = `rls-f07-moto-${tsF07}@motomandado.test`;
+
+  const { data: uComF07, error: uComF07Err } = await adminService.auth.admin.createUser({
+    email: comF07Email,
+    password: TEST_PASSWORD,
+    email_confirm: true,
+  });
+  assert.ifError(uComF07Err);
+  const { data: uMotoF07, error: uMotoF07Err } = await adminService.auth.admin.createUser({
+    email: motoF07Email,
+    password: TEST_PASSWORD,
+    email_confirm: true,
+  });
+  assert.ifError(uMotoF07Err);
+
+  const comF07Client = await signInAs(comF07Email);
+  const motoF07Client = await signInAs(motoF07Email);
+
+  await comF07Client.rpc('registrar_comercio', {
+    p_nombre: 'RLS F07 Com',
+    p_telefono: '3757411111',
+    p_nombre_comercio: 'RLS F07 Kiosco',
+    p_direccion: 'Av. Victoria Aguirre 100, Puerto Iguazú',
+    p_cuit: '20111222334',
+    p_condicion_iva: 'Monotributo',
+  });
+  await motoF07Client.rpc('registrar_motociclista', {
+    p_nombre: 'RLS F07 Moto',
+    p_telefono: '3757411112',
+    p_dni_numero: '32111222',
+    p_dni_foto_path: `${uMotoF07.user!.id}/dni.png`,
+    p_cvu_cbu: '0000003100000000000003',
+  });
+  await motoF07Client.rpc('actualizar_disponibilidad_y_ubicacion', {
+    p_disponible: true,
+    p_lat: -25.602,
+    p_lng: -54.574,
+    p_rumbo: 90,
+  });
+
+  const { data: cotF07Res } = await adminService.rpc('cotizar_envio', {
+    p_cliente_id: uComF07.user!.id,
+    p_origen_direccion: 'Av. Victoria Aguirre 100, Puerto Iguazú',
+    p_origen_lat: -25.5991,
+    p_origen_lng: -54.5735,
+    p_destino_direccion: 'Av. Tres Fronteras 550, Puerto Iguazú',
+    p_destino_lat: -25.5935,
+    p_destino_lng: -54.5855,
+    p_distancia_m: 1400,
+    p_duracion_seg: 240,
+    p_ruta_geojson: {
+      type: 'LineString',
+      coordinates: [
+        [-54.5735, -25.5991],
+        [-54.5855, -25.5935],
+      ],
+    },
+  });
+  const { data: envF07Res } = await comF07Client.rpc('crear_envio', {
+    p_cotizacion_id: cotF07Res.data.cotizacion_id,
+    p_descripcion_paquete: 'Paquete RLS F07',
+    p_destinatario_nombre: 'Destinatario RLS',
+    p_destinatario_telefono: '3757499999',
+  });
+  const envF07Id = envF07Res.data.envio_id as string;
+  await motoF07Client.rpc('aceptar_envio', { p_envio_id: envF07Id });
+  await motoF07Client.rpc('retirar_envio', { p_envio_id: envF07Id });
+  await motoF07Client.rpc('entregar_envio', {
+    p_envio_id: envF07Id,
+    p_pin: envF07Res.data.pin_visible,
+  });
+  await motoF07Client.rpc('actualizar_disponibilidad_y_ubicacion', {
+    p_disponible: false,
+    p_lat: -25.602,
+    p_lng: -54.574,
+    p_rumbo: 90,
+  });
+
+  // Insertar una liquidación de prueba para verificar SELECT RLS
+  const { data: liqRlsRow, error: liqRlsErr } = await adminService
+    .from('liquidaciones')
+    .insert({
+      perfil_id: uMotoF07.user!.id,
+      tipo: 'motociclista',
+      periodo: '[2026-08-03,2026-08-10)',
+      monto_centavos: 100000,
+      transferido_en: '2026-08-10T03:00:00Z',
+    })
+    .select('id')
+    .single();
+  assert.ifError(liqRlsErr);
+
+  // SELECT movimientos: cada actor ve solo lo propio, nadie no-admin ve comision (perfil_id IS NULL)
+  const { data: movComF07 } = await comF07Client.from('movimientos').select('*').eq('envio_id', envF07Id);
+  assert.equal(movComF07?.length, 1);
+  assert.equal(movComF07![0].tipo, 'cargo_cuenta_corriente');
+
+  const { data: movMotoF07 } = await motoF07Client.from('movimientos').select('*').eq('envio_id', envF07Id);
+  assert.equal(movMotoF07?.length, 1);
+  assert.equal(movMotoF07![0].tipo, 'ganancia_motociclista');
+
+  const { data: movAdminF07 } = await admin.from('movimientos').select('*').eq('envio_id', envF07Id);
+  assert.equal(movAdminF07?.length, 3, 'admin debe ver los 3 asientos incluida comision');
+
+  for (const [label, client] of [
+    ['anon', anon],
+    ['particular', particular],
+    ['moto1', moto1],
+  ] as const) {
+    const { data: movAjeno } = await client.from('movimientos').select('id').eq('envio_id', envF07Id);
+    assert.equal(movAjeno?.length ?? 0, 0, `${label} no debe ver movimientos ajenos ni comisiones`);
+  }
+
+  // Escritura directa bloqueada en movimientos y liquidaciones para anon, usuarios y admin
+  for (const [label, client] of [
+    ['anon', anon],
+    ['comercio', comF07Client],
+    ['moto', motoF07Client],
+    ['admin', admin],
+  ] as const) {
+    const { error: insMovErr } = await client.from('movimientos').insert({
+      perfil_id: uMotoF07.user!.id,
+      tipo: 'ajuste',
+      sentido: 'haber',
+      monto_centavos: 1000,
+      nota: `hack-${label}`,
+    });
+    assert.ok(insMovErr, `${label} no debe poder insertar directamente en movimientos`);
+
+    const { error: insLiqErr } = await client.from('liquidaciones').insert({
+      perfil_id: uMotoF07.user!.id,
+      tipo: 'motociclista',
+      periodo: '[2026-07-06,2026-07-13)',
+      monto_centavos: 1000,
+    });
+    assert.ok(insLiqErr, `${label} no debe poder insertar directamente en liquidaciones`);
+  }
+
+  // SELECT liquidaciones: solo propio o admin
+  const { data: liqMotoOwn } = await motoF07Client.from('liquidaciones').select('id').eq('id', liqRlsRow.id);
+  assert.equal(liqMotoOwn?.length, 1);
+  const { data: liqAdminOwn } = await admin.from('liquidaciones').select('id').eq('id', liqRlsRow.id);
+  assert.equal(liqAdminOwn?.length, 1);
+  const { data: liqComOther } = await comF07Client.from('liquidaciones').select('id').eq('id', liqRlsRow.id);
+  assert.equal(liqComOther?.length ?? 0, 0, 'comercio no debe ver liquidación ajena');
+
+  // Trigger append-only BEFORE UPDATE OR DELETE en movimientos (incluso como postgres) -> ERRCODE 42501
+  const movIdTarget = movAdminF07![0].id as string;
+  let triggerBlockedUpdate = false;
+  try {
+    psql(`UPDATE public.movimientos SET monto_centavos = 999 WHERE id = '${movIdTarget}';`);
+  } catch (err: unknown) {
+    triggerBlockedUpdate = true;
+    const msg = err instanceof Error ? err.message : String(err);
+    assert.match(msg, /append-only/i);
+  }
+  assert.equal(triggerBlockedUpdate, true, 'Trigger debe bloquear UPDATE en movimientos incluso como postgres');
+
+  let triggerBlockedDelete = false;
+  try {
+    psql(`DELETE FROM public.movimientos WHERE id = '${movIdTarget}';`);
+  } catch (err: unknown) {
+    triggerBlockedDelete = true;
+    const msg = err instanceof Error ? err.message : String(err);
+    assert.match(msg, /append-only/i);
+  }
+  assert.equal(triggerBlockedDelete, true, 'Trigger debe bloquear DELETE en movimientos incluso como postgres');
+
+  // Grants 0014: liquidar_envio solo service_role; 4 RPCs lectura rechazadas para anon
+  for (const [label, client] of [
+    ['anon', anon],
+    ['comercio', comF07Client],
+    ['particular', particular],
+    ['moto', motoF07Client],
+    ['admin', admin],
+  ] as const) {
+    const { error: liqRpcErr } = await client.rpc('liquidar_envio', { p_envio_id: envF07Id });
+    assertPermissionDenied(liqRpcErr, `${label}.liquidar_envio`);
+  }
+
+  for (const [fnName, args] of [
+    ['obtener_historial_cliente', { p_limite: 10, p_offset: 0 }],
+    ['obtener_comprobante_envio', { p_envio_id: envF07Id }],
+    ['obtener_gasto_mensual_comercio', {}],
+    ['obtener_ganancias_motociclista', { p_limite_viajes: 10, p_offset_viajes: 0 }],
+  ] as const) {
+    const { error: anonReadErr } = await anon.rpc(fnName, args);
+    assertPermissionDenied(anonReadErr, `anon.${fnName}`);
+  }
+
+  // Auditoría has_function_privilege de funciones F-07
+  const f07PrivCheck = psql(`
+    SELECT
+      has_function_privilege('anon', 'public.liquidar_envio(uuid)', 'EXECUTE')::text || '|' ||
+      has_function_privilege('authenticated', 'public.liquidar_envio(uuid)', 'EXECUTE')::text || '|' ||
+      has_function_privilege('service_role', 'public.liquidar_envio(uuid)', 'EXECUTE')::text || '|' ||
+      has_function_privilege('authenticated', 'public.bloquear_mutacion_movimientos()', 'EXECUTE')::text || '|' ||
+      has_function_privilege('authenticated', 'public.validar_y_actualizar_liquidacion()', 'EXECUTE')::text || '|' ||
+      has_function_privilege('authenticated', 'public.obtener_historial_cliente(integer, integer)', 'EXECUTE')::text || '|' ||
+      has_function_privilege('authenticated', 'public.obtener_comprobante_envio(uuid)', 'EXECUTE')::text || '|' ||
+      has_function_privilege('authenticated', 'public.obtener_gasto_mensual_comercio()', 'EXECUTE')::text || '|' ||
+      has_function_privilege('authenticated', 'public.obtener_ganancias_motociclista(integer, integer)', 'EXECUTE')::text;
+  `);
+  assert.equal(
+    f07PrivCheck,
+    'false|false|true|false|false|true|true|true|true',
+    `Privilegios F-07 inválidos: ${f07PrivCheck}`
+  );
+
   console.log('OK: Todas las aserciones RLS, Storage y anti-escalada pasaron.');
 }
 

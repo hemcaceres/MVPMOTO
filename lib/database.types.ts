@@ -149,6 +149,26 @@ isOneToOne: false
       referencedColumns: ["perfil_id"]
     }
                   ]
+                },"liquidaciones": {
+                  Row: {
+                    "actualizado_en": string,"creado_en": string,"facturado_en": string | null,"id": string,"monto_centavos": number,"nota": string | null,"pagado_en": string | null,"perfil_id": string,"periodo": unknown,"referencia": string | null,"tipo": string,"transferido_en": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"creado_en"?: string,"facturado_en"?: string | null,"id"?: string,"monto_centavos": number,"nota"?: string | null,"pagado_en"?: string | null,"perfil_id": string,"periodo": unknown,"referencia"?: string | null,"tipo": string,"transferido_en"?: string | null
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"creado_en"?: string,"facturado_en"?: string | null,"id"?: string,"monto_centavos"?: number,"nota"?: string | null,"pagado_en"?: string | null,"perfil_id"?: string,"periodo"?: unknown,"referencia"?: string | null,"tipo"?: string,"transferido_en"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "liquidaciones_perfil_id_fkey"
+      columns: ["perfil_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"motociclistas": {
                   Row: {
                     "actualizado_en": string,"creado_en": string,"datos_privados_completos": boolean,"disponible": boolean,"perfil_id": string,"suspendido_admin": boolean,"suspendido_hasta": string | null,"ultima_suspension_fin": string | null
@@ -187,6 +207,32 @@ isOneToOne: true
 isOneToOne: true
       referencedRelation: "motociclistas"
       referencedColumns: ["perfil_id"]
+    }
+                  ]
+                },"movimientos": {
+                  Row: {
+                    "creado_en": string,"envio_id": string | null,"id": string,"monto_centavos": number,"nota": string | null,"perfil_id": string | null,"sentido": string,"tipo": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "creado_en"?: string,"envio_id"?: string | null,"id"?: string,"monto_centavos": number,"nota"?: string | null,"perfil_id"?: string | null,"sentido": string,"tipo": string
+                  }
+                  Update: {
+                    "creado_en"?: string,"envio_id"?: string | null,"id"?: string,"monto_centavos"?: number,"nota"?: string | null,"perfil_id"?: string | null,"sentido"?: string,"tipo"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "movimientos_envio_id_fkey"
+      columns: ["envio_id"]
+isOneToOne: false
+      referencedRelation: "envios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "movimientos_perfil_id_fkey"
+      columns: ["perfil_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
     }
                   ]
                 },"ofertas": {
@@ -428,11 +474,17 @@ isOneToOne: true
 "liberar_tareas_salientes":
 { Args: { "p_tarea_ids": (string)[] }; Returns: number
                            },
+"liquidar_envio":
+{ Args: { "p_envio_id": string }; Returns: Json
+                           },
 "motociclista_elegible":
 { Args: { "p_motociclista_id": string }; Returns: boolean
                            },
 "no_entregar_envio":
 { Args: { "p_envio_id": string,"p_motivo"?: string }; Returns: Json
+                           },
+"obtener_comprobante_envio":
+{ Args: { "p_envio_id": string }; Returns: Json
                            },
 "obtener_destinos_recientes_cliente":
 { Args: { "p_limite"?: number }; Returns: Json
@@ -448,6 +500,15 @@ isOneToOne: true
                            },
 "obtener_estado_push_usuario":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"obtener_ganancias_motociclista":
+{ Args: { "p_limite_viajes"?: number,"p_offset_viajes"?: number }; Returns: Json
+                           },
+"obtener_gasto_mensual_comercio":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"obtener_historial_cliente":
+{ Args: { "p_limite"?: number,"p_offset"?: number }; Returns: Json
                            },
 "obtener_ofertas_cercanas":
 { Args: Record<PropertyKey, never>; Returns: Json
