@@ -1327,6 +1327,119 @@ async function run() {
     `Las funciones nuevas en public no deben heredar EXECUTE por defecto (obtenido: ${defaultPrivCheck})`
   );
 
+  console.log('12. Verificando aislamiento RLS y grants F-06 (tareas_salientes, suscripciones_push, private.despacho_config)...');
+  for (const [label, client] of [
+    ['anon', anon],
+    ['comercio', comercio],
+    ['particular', particular],
+    ['moto1', moto1],
+  ] as const) {
+    const { data: tareasData } = await client.from('tareas_salientes').select('id');
+    assert.equal(tareasData?.length ?? 0, 0, `${label} no debe leer tareas_salientes`);
+
+    const { error: tareasInsErr } = await client.from('tareas_salientes').insert({
+      tipo: 'push_cliente',
+      clave_idempotencia: `rls-test-${label}-${Date.now()}`,
+      payload: { titulo: 'x', cuerpo: 'y', url: '/' },
+    });
+    assert.ok(tareasInsErr, `${label} no debe insertar en tareas_salientes`);
+  }
+
+  // admin puede hacer SELECT en tareas_salientes pero no escribir
+  const { error: adminTareasSelErr } = await admin.from('tareas_salientes').select('id').limit(1);
+  assert.ifError(adminTareasSelErr);
+  const { error: adminTareasInsErr } = await admin.from('tareas_salientes').insert({
+    tipo: 'push_cliente',
+    clave_idempotencia: `rls-test-admin-${Date.now()}`,
+    payload: { titulo: 'x', cuerpo: 'y', url: '/' },
+  });
+  assert.ok(adminTareasInsErr, 'admin no debe insertar directamente en tareas_salientes');
+
+  // suscripciones_push: REVOKE ALL para anon y authenticated (incluyendo admin)
+  for (const [label, client] of [
+    ['anon', anon],
+    ['comercio', comercio],
+    ['particular', particular],
+    ['moto1', moto1],
+    ['admin', admin],
+  ] as const) {
+    const { error: subSelErr } = await client.from('suscripciones_push').select('id');
+    assertPermissionDenied(subSelErr, `${label}.suscripciones_push.select`);
+  }
+
+  // private.despacho_config inaccesible para anon y authenticated
+  const privPrivCheck = psql(`
+    SELECT
+      has_schema_privilege('anon', 'private', 'USAGE')::text || '|' ||
+      has_schema_privilege('authenticated', 'private', 'USAGE')::text || '|' ||
+      has_table_privilege('anon', 'private.despacho_config', 'SELECT')::text || '|' ||
+      has_table_privilege('authenticated', 'private.despacho_config', 'SELECT')::text;
+  `);
+  assert.equal(privPrivCheck, 'false|false|false|false', `private.despacho_config no debe ser accesible: ${privPrivCheck}`);
+
+  // RPCs service_role-only F-06 rechazadas para anon y authenticated (incluyendo admin)
+  const dummyUuid = '00000000-0000-4000-8000-000000000099';
+  for (const [label, client] of [
+    ['anon', anon],
+    ['particular', particular],
+    ['moto1', moto1],
+    ['admin', admin],
+  ] as const) {
+    const { error: tomErr } = await client.rpc('tomar_tareas_salientes');
+    assertPermissionDenied(tomErr, `${label}.tomar_tareas_salientes`);
+
+    const { error: compErr } = await client.rpc('completar_tarea_saliente', { p_tarea_id: dummyUuid });
+    assertPermissionDenied(compErr, `${label}.completar_tarea_saliente`);
+
+    const { error: fallErr } = await client.rpc('fallar_tarea_saliente', {
+      p_tarea_id: dummyUuid,
+      p_error: 'x',
+    });
+    assertPermissionDenied(fallErr, `${label}.fallar_tarea_saliente`);
+
+    const { error: libErr } = await client.rpc('liberar_tareas_salientes', {
+      p_tarea_ids: [dummyUuid],
+    });
+    assertPermissionDenied(libErr, `${label}.liberar_tareas_salientes`);
+
+    const { error: invErr } = await client.rpc('invalidar_suscripcion_push', {
+      p_suscripcion_id: dummyUuid,
+    });
+    assertPermissionDenied(invErr, `${label}.invalidar_suscripcion_push`);
+
+    const { error: recErr } = await client.rpc('reconciliar_reembolso_despacho', {
+      p_reembolso_id: dummyUuid,
+      p_tarea_id: dummyUuid,
+      p_estado: 'aprobado',
+    });
+    assertPermissionDenied(recErr, `${label}.reconciliar_reembolso_despacho`);
+
+    const { error: cfgDespErr } = await client.rpc('configurar_despacho_interno', {
+      p_dispatch_url: 'http://127.0.0.1:3000/api/tareas/despachar',
+      p_dispatch_secret: 'nope',
+    });
+    assertPermissionDenied(cfgDespErr, `${label}.configurar_despacho_interno`);
+
+    const { error: dispCronErr } = await client.rpc('disparar_despachador_outbox');
+    assertPermissionDenied(dispCronErr, `${label}.disparar_despachador_outbox`);
+  }
+
+  // RPCs authenticated de suscripciones_push rechazadas para anon
+  const { error: anonRegPushErr } = await anon.rpc('registrar_suscripcion_push', {
+    p_endpoint: 'https://push.stub.motomandado.test/ok/anon',
+    p_p256dh: 'k1',
+    p_auth: 'a1',
+  });
+  assertPermissionDenied(anonRegPushErr, 'anon.registrar_suscripcion_push');
+
+  const { error: anonDelPushErr } = await anon.rpc('eliminar_suscripcion_push', {
+    p_endpoint: 'https://push.stub.motomandado.test/ok/anon',
+  });
+  assertPermissionDenied(anonDelPushErr, 'anon.eliminar_suscripcion_push');
+
+  const { error: anonEstPushErr } = await anon.rpc('obtener_estado_push_usuario');
+  assertPermissionDenied(anonEstPushErr, 'anon.obtener_estado_push_usuario');
+
   console.log('OK: Todas las aserciones RLS, Storage y anti-escalada pasaron.');
 }
 

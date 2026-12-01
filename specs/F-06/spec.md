@@ -106,5 +106,5 @@ Acordadas por `@joseferchamorro` en conversación de discovery:
 
 ## Aprobación
 
-- **Estado:** Aprobada por `@joseferchamorro` (2026-12-01, en conversación); pendiente aprobación de `@hemcaceres` y merge del PR de spec hacia `main` (`DEC-13`).
-- **Rama de implementación prevista:** `feat/f-06-outbox-web-push` (recién tras merge del PR de spec en `main`).
+- **Estado:** Aprobada por `@joseferchamorro` y `@hemcaceres` el `2026-12-01` en [PR #20](https://github.com/hemcaceres/MVPMOTO/pull/20) (`d813dfc`, mergeada en `main` en `817a65d`, `DEC-13`).
+- **Rama de implementación:** `feat/f-06-outbox-web-push`.

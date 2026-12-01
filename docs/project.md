@@ -55,10 +55,11 @@ Acordado por el usuario el 2026-11-28:
   - `ORS_MODE=stub` (opcional; por defecto usa stub determinista local sin red, o `live` con `ORS_API_KEY`)
   - `MP_MODE=stub` y `MP_ALLOW_STUB=true` (doble candado fail-closed: exige `'stub'` o `'live'` explícito, `MP_ALLOW_STUB=true` para simular y bloquea `'stub'` en `VERCEL_ENV=production`)
   - `MP_WEBHOOK_SECRET=<secreto_webhook_mp_local>`
+  - `WEBPUSH_MODE=stub` y `WEBPUSH_ALLOW_STUB=true` (doble candado fail-closed análogo para Web Push; en `live` requiere `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT`)
 - **Comandos de arranque desde la raíz:**
   1. `npm install`
   2. `npx supabase start` (inicia los contenedores Docker locales; Mailpit queda en `http://127.0.0.1:54324`).
-  3. `npx supabase db reset` (aplica migraciones `supabase/migrations/0001..0012` y `supabase/seed.sql` con datos 100% sintéticos).
+  3. `npx supabase db reset` (aplica migraciones `supabase/migrations/0001..0018` y `supabase/seed.sql` con datos 100% sintéticos).
   4. `npm run build && npm run start` (o `npm run dev` en desarrollo; la app queda en `http://127.0.0.1:3000`).
 
 ## Ejecutar comprobaciones
@@ -79,6 +80,8 @@ Todos los comandos se ejecutan desde la raíz del repositorio con Docker Desktop
   - `npx tsx tests/f04-rpc.test.ts`
 - **Suite de RPCs de pago Mercado Pago, expiración 10 min, cancelaciones y cola de reembolsos (`F-05`):**
   - `npx tsx tests/f05-rpc.test.ts`
+- **Suite de Outbox `tareas_salientes`, despachador, Web Push y reembolsos (`F-06`):**
+  - `npx tsx tests/f06-outbox.test.ts`
 - **Suite de aislamiento RLS, Storage privado y anti-escalada de rol:**
   - `npm run test:rls`
 - **Suite E2E en navegador real (Playwright + Chromium + Mailpit local):**

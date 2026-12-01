@@ -6,6 +6,7 @@ import {
   verificarWebhookMp,
 } from '@/integrations/mercadopago';
 import type { Json } from '@/lib/database.types';
+import { dispararDespachoInmediato } from '@/lib/despacho/trigger';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { parsearRespuestaPagoRpc } from './errors';
 import type { ProcesarWebhookMpResult } from './types';
@@ -189,16 +190,24 @@ export async function procesarWebhookMercadoPago(input: {
   }
 
   const d = parsed.data;
+  const idempotente = Boolean(d.idempotente);
+  const resultado = String(d.resultado ?? '');
+  const reembolsoId = typeof d.reembolso_id === 'string' ? d.reembolso_id : null;
+
+  if (!idempotente && (resultado === 'confirmado' || reembolsoId !== null)) {
+    dispararDespachoInmediato('webhook-mercadopago');
+  }
+
   return {
     status: 200,
     ok: true,
     data: {
       envioId: String(d.envio_id ?? pago.envioId),
       pagoId: String(d.pago_id ?? ''),
-      idempotente: Boolean(d.idempotente),
+      idempotente,
       estadoEnvio: String(d.estado_envio ?? ''),
-      resultado: String(d.resultado ?? ''),
-      reembolsoId: typeof d.reembolso_id === 'string' ? d.reembolso_id : null,
+      resultado,
+      reembolsoId,
     },
   };
 }

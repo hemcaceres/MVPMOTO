@@ -3,10 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, ArrowLeft, Phone, WifiOff } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Bell, Phone, WifiOff } from 'lucide-react';
 import { CoatiIllustration } from '@/components/coati-illustration';
 import { MapaEnvioDynamic } from '@/components/mapa-envio-dynamic';
 import { formatArsFromCents, formatTimeAr, sanitizeTelHref } from '@/lib/format';
+import {
+  activarAvisosPush,
+  obtenerPermisoNotificaciones,
+  obtenerSuscripcionActual,
+  soportaWebPush,
+} from '@/lib/notificaciones/push-client';
+import { desbloquearAudio, reproducirTonoSuaveCliente } from '@/lib/notificaciones/sonido';
 import { createClient } from '@/lib/supabase/client';
 import {
   obtenerEnvioClienteAction,
@@ -112,7 +119,12 @@ export function SeguimientoVivoClient({
   const [cancelarConCargo, setCancelarConCargo] = useState(false);
   const [cancelarPending, setCancelarPending] = useState(false);
   const [accionError, setAccionError] = useState<string | null>(null);
+  const [mostrarTarjetaAvisos, setMostrarTarjetaAvisos] = useState(false);
+  const [tienePushActivo, setTienePushActivo] = useState(false);
+  const [activandoAvisos, setActivandoAvisos] = useState(false);
+  const [avisoPushFeedback, setAvisoPushFeedback] = useState<string | null>(null);
   const prevEstadoRef = useRef<EstadoEnvio>(initialEnvio.estado);
+  const ultimoEstadoSonidoRef = useRef<EstadoEnvio>(initialEnvio.estado);
 
   const esSeguimientoActivo =
     estado === 'pendiente_pago' ||
@@ -194,6 +206,42 @@ export function SeguimientoVivoClient({
       setSinConexion(true);
     }
   }, [initialEnvio.id, pinVisible]);
+
+  // Verificar estado de Web Push sin pedir permiso al abrir
+  useEffect(() => {
+    let cancelado = false;
+    async function verificarPush() {
+      if (!soportaWebPush()) {
+        if (!cancelado) {
+          setTienePushActivo(false);
+          setMostrarTarjetaAvisos(false);
+        }
+        return;
+      }
+
+      const permiso = obtenerPermisoNotificaciones();
+      const sub = await obtenerSuscripcionActual();
+      if (cancelado) return;
+      const activo = permiso === 'granted' && Boolean(sub);
+      setTienePushActivo(activo);
+      setMostrarTarjetaAvisos(permiso === 'default' && !sub);
+    }
+
+    void verificarPush();
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
+  // Tono suave in-app ante cambio de estado cuando no hay push activo (FR-17)
+  useEffect(() => {
+    if (estado !== ultimoEstadoSonidoRef.current) {
+      ultimoEstadoSonidoRef.current = estado;
+      if (!tienePushActivo) {
+        reproducirTonoSuaveCliente();
+      }
+    }
+  }, [estado, tienePushActivo]);
 
   // Conectividad online/offline
   useEffect(() => {
@@ -350,6 +398,28 @@ export function SeguimientoVivoClient({
     (reembolsoMotivo === 'cancelacion_aceptado' ||
       cancelacionEstadoAnterior === 'aceptado' ||
       Boolean(motociclistaNombre));
+
+  async function handleActivarAvisos() {
+    if (activandoAvisos) return;
+    setActivandoAvisos(true);
+    setAvisoPushFeedback(null);
+    void desbloquearAudio();
+
+    try {
+      const res = await activarAvisosPush({ solicitarPermiso: true });
+      if (res.ok) {
+        setTienePushActivo(true);
+        setMostrarTarjetaAvisos(false);
+      } else {
+        setAvisoPushFeedback(res.mensaje);
+        if (res.motivo === 'permiso_denegado') {
+          setMostrarTarjetaAvisos(false);
+        }
+      }
+    } finally {
+      setActivandoAvisos(false);
+    }
+  }
 
   async function handleReintentarPago() {
     if (reintentarPending) return;
@@ -651,7 +721,9 @@ export function SeguimientoVivoClient({
                     ? initialEnvio.tipoCliente === 'particular'
                       ? reembolsoEstado === 'aprobado'
                         ? 'No encontramos moto. Te devolvimos la plata.'
-                        : 'No encontramos moto. Te vamos a devolver la plata.'
+                        : reembolsoEstado === 'fallido' || reembolsoEstado === 'rechazado'
+                          ? 'No encontramos moto. Tuvimos una demora con la devolución; nuestro equipo la está revisando.'
+                          : 'No encontramos moto. Te vamos a devolver la plata.'
                       : 'No encontramos moto. No se cobró nada.'
                     : esExpiradoPendientePago
                       ? 'El tiempo para pagar venció. No se cobró nada.'
@@ -664,16 +736,23 @@ export function SeguimientoVivoClient({
                     {esCanceladoConCargo
                       ? `Se aplicó un cargo de cancelación de ${formatArsFromCents(cargoCancelacionCentavos)}.${
                           initialEnvio.tipoCliente === 'particular' &&
-                          typeof reembolsoMontoCentavos === 'number' &&
-                          reembolsoMontoCentavos > 0
-                            ? ` Te devolvemos ${formatArsFromCents(reembolsoMontoCentavos)}.`
-                            : ''
+                          (reembolsoEstado === 'fallido' || reembolsoEstado === 'rechazado')
+                            ? ' Tuvimos una demora con la devolución; nuestro equipo la está revisando.'
+                            : initialEnvio.tipoCliente === 'particular' &&
+                                typeof reembolsoMontoCentavos === 'number' &&
+                                reembolsoMontoCentavos > 0
+                              ? reembolsoEstado === 'aprobado'
+                                ? ` Te devolvimos ${formatArsFromCents(reembolsoMontoCentavos)}.`
+                                : ` Te devolvemos ${formatArsFromCents(reembolsoMontoCentavos)}.`
+                              : ''
                         }`
                       : initialEnvio.tipoCliente === 'particular' &&
                           reembolsoMotivo === 'cancelacion_buscando'
                         ? reembolsoEstado === 'aprobado'
                           ? 'Te devolvimos la plata.'
-                          : 'Te vamos a devolver la plata.'
+                          : reembolsoEstado === 'fallido' || reembolsoEstado === 'rechazado'
+                            ? 'Tuvimos una demora con la devolución; nuestro equipo la está revisando.'
+                            : 'Te vamos a devolver la plata.'
                         : 'No se cobró nada.'}
                   </p>
                 )}
@@ -686,6 +765,36 @@ export function SeguimientoVivoClient({
               </Link>
             </div>
           )}
+
+          {mostrarTarjetaAvisos &&
+            (estado === 'pendiente_pago' || estado === 'buscando' || estado === 'aceptado') && (
+              <div className="flex flex-col gap-2.5 rounded-[12px] border border-border-hairline bg-surface-raised p-3.5">
+                <div className="flex items-start gap-2.5">
+                  <Bell className="mt-0.5 h-5 w-5 shrink-0 text-ink-primary" aria-hidden="true" />
+                  <div>
+                    <p className="text-sm font-semibold text-ink-primary">
+                      ¿Querés recibir avisos de tu envío?
+                    </p>
+                    <p className="mt-0.5 text-xs text-ink-secondary">
+                      Te avisamos en tu celular si toma la moto, retira o entrega el paquete.
+                    </p>
+                  </div>
+                </div>
+                {avisoPushFeedback && (
+                  <p role="status" className="text-xs font-medium text-ink-secondary">
+                    {avisoPushFeedback}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  disabled={activandoAvisos}
+                  onClick={() => void handleActivarAvisos()}
+                  className="flex min-h-[48px] w-full items-center justify-center rounded-[12px] bg-action-primary px-4 text-base font-semibold text-on-action-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {activandoAvisos ? 'Activando avisos…' : 'Activar avisos'}
+                </button>
+              </div>
+            )}
 
           {accionError && (
             <div

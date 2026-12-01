@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { crearPreferenciaMp, MpError } from '@/integrations/mercadopago';
+import { dispararDespachoInmediato } from '@/lib/despacho/trigger';
 import { err, ok, type Result } from '@/lib/result';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
@@ -156,6 +157,7 @@ export async function cancelarEnvioClienteAction(input: {
   revalidatePath('/cliente');
   revalidatePath(`/cliente/envios/${envioId}`);
   revalidatePath('/motociclista');
+  dispararDespachoInmediato('cancelar_envio_cliente');
 
   return ok({
     envioId: String(d.envio_id ?? envioId),
@@ -193,6 +195,7 @@ export async function cancelarEnvioMotociclistaAction(input: {
   const d = parsed.data;
   revalidatePath('/motociclista');
   revalidatePath(`/cliente/envios/${envioId}`);
+  dispararDespachoInmediato('cancelar_envio_motociclista');
 
   return ok({
     envioId: String(d.envio_id ?? envioId),

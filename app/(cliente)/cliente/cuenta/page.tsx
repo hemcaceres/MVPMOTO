@@ -1,14 +1,20 @@
-import { SignOutButton } from '@/components/sign-out-button';
+import { AvisosCuentaCard } from '@/components/notificaciones/avisos-cuenta-card';
+import { SignOutPushButton } from '@/components/notificaciones/sign-out-push-button';
 import { obtenerDatosComercio, obtenerEstadoCuenta } from '@/modules/cuentas/queries';
+import { obtenerEstadoPushUsuarioAction } from '@/modules/notificaciones/actions';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ClienteCuentaPage() {
-  const estado = await obtenerEstadoCuenta();
+  const [estado, estadoPush] = await Promise.all([
+    obtenerEstadoCuenta(),
+    obtenerEstadoPushUsuarioAction(),
+  ]);
   if (!estado.autenticado || !estado.perfil) return null;
 
   const comercio =
     estado.perfil.rol === 'comercio' ? await obtenerDatosComercio(estado.userId) : null;
+  const pushActivo = estadoPush.ok ? estadoPush.data.activa : false;
 
   return (
     <section className="flex flex-col gap-6">
@@ -63,7 +69,9 @@ export default async function ClienteCuentaPage() {
         )}
       </div>
 
-      <SignOutButton />
+      <AvisosCuentaCard initialActivo={pushActivo} />
+
+      <SignOutPushButton />
     </section>
   );
 }

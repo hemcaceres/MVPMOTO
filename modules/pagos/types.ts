@@ -1,6 +1,6 @@
 import type { MpMode } from '@/integrations/mercadopago';
 
-export type EstadoReembolso = 'pendiente' | 'procesando' | 'aprobado' | 'rechazado';
+export type EstadoReembolso = 'pendiente' | 'procesando' | 'aprobado' | 'rechazado' | 'fallido';
 
 export type MotivoReembolso =
   | 'expiracion'

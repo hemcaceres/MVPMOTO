@@ -69,6 +69,28 @@ export function obtenerPagoMpStub(mpPaymentId: string): PagoMpDetalle {
 }
 
 export function ejecutarReembolsoMpStub(input: EjecutarReembolsoMpInput): EjecutarReembolsoMpResult {
+  if (input.mpPaymentId.includes('__refund_transient__')) {
+    throw new MpError(
+      'MP_TRANSITORIO',
+      'Error transitorio simulado al ejecutar reembolso en Mercado Pago.',
+      true
+    );
+  }
+  if (input.mpPaymentId.includes('__refund_rejected__')) {
+    throw new MpError(
+      'MP_RECHAZADO',
+      'Reembolso rechazado por Mercado Pago (simulado).',
+      false
+    );
+  }
+  if (input.mpPaymentId.includes('__refund_fail__')) {
+    throw new MpError(
+      'MP_ERROR',
+      'Error definitivo simulado al ejecutar reembolso en Mercado Pago.',
+      false
+    );
+  }
+
   return {
     mpRefundId: `stub_ref_${input.mpPaymentId}_${input.idempotencyKey.slice(-8)}`,
     estado: 'approved',
