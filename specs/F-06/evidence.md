@@ -183,3 +183,11 @@ Historia de actividades, cambios, hallazgos, ejecuciones y revisiones de `F-06` 
 ### Dictamen final (`P-06`)
 
 - **Dictamen `P-06` (Ronda 2):** **`APROBADA`** — Todos los hallazgos de Ronda 1 (`VER-F06-01`..`04`) quedan resueltos y comprobados sobre el resultado vigente; `AC-001`..`AC-008` satisfechos dentro de los límites documentados. No autoriza commit, push, PR, merge ni despliegue (`DEC-13`: pendiente revisión/merge de `@hemcaceres` en PR hacia `main`).
+
+---
+
+## Ajuste de sincronización en E2E para CI (`2026-12-01`, `DEC-12`)
+
+- **Causa en CI (`PR #21` @ `ced9bab`):** En el runner de GitHub Actions, `tests/e2e/f06.spec.ts` consultó `public.suscripciones_push` en una lectura única inmediata tras activar **Disponible** (antes de que completara el disparo asíncrono `activarAvisosPush` en `motociclista-home-client.tsx`).
+- **Corrección (`tests/e2e/f06.spec.ts` L513-530 y L599-616):** Reemplazadas ambas lecturas puntuales de `suscripciones_push` (Motociclista y Cliente) por `expect.poll(..., { timeout: 15_000 })` manteniendo exactamente la misma aserción (`endpoint` y `activa: true`), sin tocar código de producto ni relajar criterios.
+- **Comprobación posterior:** `npm run typecheck`, `npm run lint`, `npx supabase db reset` y `npx playwright test --config=tests/e2e/playwright.config.ts tests/e2e/f06.spec.ts` → **exit code `0`** (`1 passed (35.6s)`).

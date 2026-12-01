@@ -510,12 +510,23 @@ test.describe('F-06 — Outbox, Web Push VAPID, /sw.js, sonido/vibración y reem
       })
       .toBe(true);
 
-    const { data: subsMoto } = await admin
-      .from('suscripciones_push')
-      .select('endpoint, activa')
-      .eq('endpoint', `https://push.stub.motomandado.test/ok/moto-ok-${ts}`);
-    expect(subsMoto).toHaveLength(1);
-    expect(subsMoto![0].activa).toBe(true);
+    await expect
+      .poll(
+        async () => {
+          const { data } = await admin
+            .from('suscripciones_push')
+            .select('endpoint, activa')
+            .eq('endpoint', `https://push.stub.motomandado.test/ok/moto-ok-${ts}`);
+          return data ?? [];
+        },
+        { timeout: 15_000 }
+      )
+      .toEqual([
+        {
+          endpoint: `https://push.stub.motomandado.test/ok/moto-ok-${ts}`,
+          activa: true,
+        },
+      ]);
 
     // Generar oferta para el envío de Particular y esperar Hoja de Oferta
     await admin.rpc('generar_ofertas', { p_envio_id: envioPartId1 });
@@ -585,12 +596,23 @@ test.describe('F-06 — Outbox, Web Push VAPID, /sw.js, sonido/vibración y reem
     await expect(pagePart.getByText('Avisos activados en este dispositivo.')).toBeVisible();
     await expect(pagePart.getByRole('button', { name: 'Desactivar avisos' })).toBeVisible();
 
-    const { data: subsCliente } = await admin
-      .from('suscripciones_push')
-      .select('endpoint, activa')
-      .eq('endpoint', `https://push.stub.motomandado.test/ok/cliente-${ts}`);
-    expect(subsCliente).toHaveLength(1);
-    expect(subsCliente![0].activa).toBe(true);
+    await expect
+      .poll(
+        async () => {
+          const { data } = await admin
+            .from('suscripciones_push')
+            .select('endpoint, activa')
+            .eq('endpoint', `https://push.stub.motomandado.test/ok/cliente-${ts}`);
+          return data ?? [];
+        },
+        { timeout: 15_000 }
+      )
+      .toEqual([
+        {
+          endpoint: `https://push.stub.motomandado.test/ok/cliente-${ts}`,
+          activa: true,
+        },
+      ]);
 
     await pagePart.screenshot({
       path: path.join(ARTIFACTS_DIR, 'AC-005-cuenta-notificaciones-mobile.png'),
