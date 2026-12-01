@@ -169,25 +169,65 @@ async function procesarReembolso(
     await options.onBeforeReconciliarReembolso(reembolso.id);
   }
 
-  const estadoMp = mpRes.estado.toLowerCase();
-  if (estadoMp === 'rejected') {
+  const estadoMp = mpRes.estado.trim().toLowerCase();
+  if (estadoMp === 'rejected' || estadoMp === 'cancelled') {
     await admin.rpc('reconciliar_reembolso_despacho', {
       p_reembolso_id: reembolso.id,
       p_tarea_id: tarea.id,
       p_estado: 'rechazado',
-      p_error_detalle: 'Mercado Pago rechazó el reembolso.',
+      p_error_detalle: `Mercado Pago devolvió estado terminal de rechazo (${estadoMp}).`,
       p_reintentable: false,
     });
     resumen.fallidas += 1;
     return;
   }
 
-  await admin.rpc('reconciliar_reembolso_despacho', {
+  if (estadoMp !== 'approved') {
+    const detalleTransitorio = estadoMp
+      ? `Reembolso en estado transitorio en Mercado Pago (${estadoMp}).`
+      : 'Mercado Pago devolvió un estado vacío para el reembolso.';
+    const { data: recData } = await admin.rpc('reconciliar_reembolso_despacho', {
+      p_reembolso_id: reembolso.id,
+      p_tarea_id: tarea.id,
+      p_estado: 'pendiente',
+      p_error_detalle: detalleTransitorio,
+      p_reintentable: true,
+    });
+    const tareaEstado =
+      recData && typeof recData === 'object' && 'tarea_estado' in recData
+        ? String((recData as { tarea_estado?: unknown }).tarea_estado)
+        : 'pendiente';
+    if (tareaEstado === 'pendiente') {
+      resumen.reintentadas += 1;
+    } else {
+      resumen.fallidas += 1;
+    }
+    return;
+  }
+
+  const { data: recData, error: recErr } = await admin.rpc('reconciliar_reembolso_despacho', {
     p_reembolso_id: reembolso.id,
     p_tarea_id: tarea.id,
     p_estado: 'aprobado',
     p_mp_refund_id: mpRes.mpRefundId,
   });
+  const recOk =
+    !recErr &&
+    !(recData && typeof recData === 'object' && 'ok' in recData && (recData as { ok?: unknown }).ok === false);
+  if (!recOk) {
+    const recErrMsg =
+      recErr?.message ??
+      (recData && typeof recData === 'object' && 'error' in recData
+        ? String((recData as { error?: unknown }).error)
+        : 'Error al reconciliar reembolso aprobado.');
+    await admin.rpc('fallar_tarea_saliente', {
+      p_tarea_id: tarea.id,
+      p_error: recErrMsg,
+      p_reintentable: true,
+    });
+    resumen.reintentadas += 1;
+    return;
+  }
   resumen.completadas += 1;
 }
 

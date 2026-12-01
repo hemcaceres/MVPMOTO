@@ -1955,6 +1955,16 @@ begin
     return jsonb_build_object('ok', false, 'error', 'REEMBOLSO_NO_ENCONTRADO');
   end if;
 
+  if v_reembolso.estado = 'aprobado' and p_estado <> 'aprobado' then
+    perform public.completar_tarea_saliente(p_tarea_id);
+    return jsonb_build_object(
+      'ok', false,
+      'error', 'REEMBOLSO_YA_APROBADO',
+      'reembolso_estado', 'aprobado',
+      'tarea_estado', 'hecha'
+    );
+  end if;
+
   if p_estado = 'aprobado' then
     update public.reembolsos
     set estado = 'aprobado',
@@ -1999,7 +2009,8 @@ begin
         error_detalle = v_error,
         intentos = intentos + 1,
         actualizado_en = v_ahora
-    where id = p_reembolso_id;
+    where id = p_reembolso_id
+      and estado <> 'aprobado';
 
     v_fallo_res := public.fallar_tarea_saliente(p_tarea_id, v_error, false);
 
@@ -2019,7 +2030,8 @@ begin
       error_detalle = v_error,
       intentos = intentos + 1,
       actualizado_en = v_ahora
-  where id = p_reembolso_id;
+  where id = p_reembolso_id
+    and estado <> 'aprobado';
 
   return jsonb_build_object(
     'ok', true,
@@ -2042,7 +2054,11 @@ declare
   v_url text := trim(coalesce(p_dispatch_url, ''));
   v_secret text := trim(coalesce(p_dispatch_secret, ''));
 begin
-  if v_url !~ '^https?://' or char_length(v_secret) = 0 then
+  if char_length(v_secret) = 0
+     or (
+       v_url !~ '^https://'
+       and v_url !~* '^http://(127\.0\.0\.1|localhost|host\.docker\.internal|kong)(:[0-9]+)?(/|$)'
+     ) then
     raise exception 'Configuración de despacho inválida.'
       using errcode = '22023';
   end if;
@@ -2093,6 +2109,8 @@ begin
     );
   end if;
 
+  -- Defensa en profundidad en SQL; la barrera anti-SSRF autoritativa en live es
+  -- validarEndpointWebPushLive (allowlist de hosts en integrations/webpush/client.ts).
   v_host := lower(substring(v_endpoint from '^https://([^/:]+)'));
   if v_host is null
      or v_host in ('localhost', '0.0.0.0', '[::1]', '::1')

@@ -148,7 +148,7 @@ export async function ejecutarReembolsoMpLive(
 
     return {
       mpRefundId: String(res.id ?? ''),
-      estado: String(res.status ?? 'approved'),
+      estado: typeof res.status === 'string' ? res.status.trim() : '',
       montoCentavos:
         typeof res.amount === 'number' ? Math.round(res.amount * 100) : (input.montoCentavos ?? null),
     };

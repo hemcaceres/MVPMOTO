@@ -193,3 +193,53 @@ Historia de actividades, cambios, hallazgos, ejecuciones y revisiones de `F-06` 
   2. En `.github/workflows/pr-checks.yml` L51, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` de prueba tenía 85 caracteres (`85 % 4 === 1`, Base64 inválido que lanzaba excepción en `window.atob()` dentro de `urlBase64ToUint8Array`).
 - **Corrección (`tests/e2e/f06.spec.ts` L513-530 y L599-616, `.github/workflows/pr-checks.yml` L51):** Reemplazadas ambas lecturas puntuales por `expect.poll(..., { timeout: 15_000 })` manteniendo exactamente la misma aserción (`endpoint` y `activa: true`), y corregida `NEXT_PUBLIC_VAPID_PUBLIC_KEY` en CI a 87 caracteres Base64URL válidos (`65` bytes), sin tocar código de producto ni relajar criterios.
 - **Comprobación posterior:** `npm run typecheck`, `npm run lint`, `npx supabase db reset` y `npx playwright test --config=tests/e2e/playwright.config.ts tests/e2e/f06.spec.ts` → **exit code `0`** (`1 passed (35.6s)`).
+
+---
+
+## Remediación de hallazgos PR #21 (`P-07`, `VER-F06-05`..`09`) — `2026-12-01`
+
+- **Fecha:** 2026-12-01
+- **Responsable:** `dev-fix2-f06` (Rol SDD: Developer).
+- **Cambios aplicados:**
+  1. **`VER-F06-05` [Bloqueante] (`integrations/mercadopago/client.ts`, `integrations/mercadopago/stub.ts`, `modules/despacho/index.ts`, `tests/f06-outbox.test.ts`):**
+     - `ejecutarReembolsoMpLive` (`integrations/mercadopago/client.ts`) ya no usa `'approved'` como fallback por defecto: devuelve `typeof res.status === 'string' ? res.status.trim() : ''`.
+     - `procesarReembolso` (`modules/despacho/index.ts`) mapea exclusivamente `'approved'` a `'aprobado'`, `'rejected'`/`'cancelled'` a `'rechazado'` (`p_reintentable: false`), y cualquier otro estado (`'in_process'`, `'pending'`, `'authorized'`, vacío u otro) a transitorio (`p_estado: 'pendiente'`, `p_reintentable: true`), nunca `'aprobado'`.
+     - `ejecutarReembolsoMpStub` (`integrations/mercadopago/stub.ts`) incorpora casos deterministas `__refund_in_process__`, `__refund_cancelled__` y `__refund_empty_status__`, cubiertos en `tests/f06-outbox.test.ts` (verificando `0` aprobados, reintentos para `in_process`/vacío y `'rechazado'` para `cancelled`).
+  2. **`VER-F06-06` [Menor] (`supabase/migrations/0018_outbox_y_push_rpcs.sql`, `tests/f06-outbox.test.ts`):** `reconciliar_reembolso_despacho` protege reembolsos ya `'aprobado'` cuando `p_estado <> 'aprobado'` (completa la tarea y retorna `ok: false, error: 'REEMBOLSO_YA_APROBADO'`) y agrega `and estado <> 'aprobado'` en los `UPDATE` de rechazo/fallo/transitorio. Cubierto en `tests/f06-outbox.test.ts`.
+  3. **`VER-F06-07` [Sugerencia] (`supabase/migrations/0018_outbox_y_push_rpcs.sql`, `tests/f06-outbox.test.ts`):** `configurar_despacho_interno` exige `https://` salvo hosts locales (`127.0.0.1`, `localhost`, `host.docker.internal`, `kong`). Cubierto en `tests/f06-outbox.test.ts`.
+  4. **`VER-F06-08` [Sugerencia] (`supabase/migrations/0018_outbox_y_push_rpcs.sql`):** Documentado en `registrar_suscripcion_push` que la barrera anti-SSRF autoritativa en modo `live` es `validarEndpointWebPushLive` (allowlist de hosts en `integrations/webpush/client.ts`).
+  5. **`VER-F06-09` [Sugerencia] (`modules/despacho/index.ts`):** En `procesarReembolso` (rama `'approved'`), se revisan `recErr` y `recData?.ok === false` de `reconciliar_reembolso_despacho`; si falla, invoca `fallar_tarea_saliente(..., true)` y suma `resumen.reintentadas += 1` en lugar de `completadas += 1`.
+- **Comprobaciones ejecutadas tras los cambios (todas exit code `0`):**
+  1. `npm run typecheck && npm run lint && npm run build` → **exit code `0`** (`tsc --noEmit`, `eslint`, `Next.js 16.4.6 (Turbopack)`). Tras el último ajuste en `tests/f06-outbox.test.ts`, re-ejecutados `npm run typecheck && npm run lint` → **exit code `0`**.
+  2. `npx supabase db reset && npx tsx tests/smoke-day0.ts && npx tsx tests/f02-rpc.test.ts && npx tsx tests/f03-rpc.test.ts && npx tsx tests/f04-rpc.test.ts && npx tsx tests/f05-rpc.test.ts` → **exit code `0`** (todas en verde).
+  3. `npx supabase db reset && npx tsx tests/f06-outbox.test.ts` → **exit code `0`** (`OK: Todas las aserciones de tests/f06-outbox.test.ts pasaron.`, incluyendo `VER-F06-05`..`07`).
+  4. `npx supabase db reset && npm run test:rls` → **exit code `0`** (`OK: Todas las aserciones RLS, Storage y anti-escalada pasaron.`, secciones `1..12`).
+  5. `npx supabase db reset && npx playwright test --config=tests/e2e/playwright.config.ts tests/e2e/f06.spec.ts` → **exit code `0`** (`1 passed (39.4s)`).
+  6. `git checkout -- specs/F-06/artifacts` (pantallas sin cambios) y chequeo de puerto `3000` → **`PORT_3000_FREE`**.
+- **Estado posterior:** Listo para re-verificación de `verifier` (`P-06`).
+
+---
+
+## Revisión independiente (`P-06`) — Ronda 3 (`2026-12-01`)
+
+- **Fecha:** 2026-12-01
+- **Responsable:** `verifier` (revisión independiente; confirmo que no implementé F-06 ni las remediaciones `P-07` de `dev-fix-f06` y `dev-fix2-f06`).
+- **Alcance revisado:** Cierre de hallazgos de PR #21 (`VER-F06-05`..`09`) en `integrations/mercadopago/{client,stub}.ts`, `modules/despacho/index.ts`, `supabase/migrations/0018_outbox_y_push_rpcs.sql`, `tests/f06-outbox.test.ts` y `specs/F-06/evidence.md`.
+- **Confirmación de cierre por hallazgo:**
+  - **`VER-F06-05` [Cerrado]:** Inspeccionado `integrations/mercadopago/client.ts:151` (`estado: typeof res.status === 'string' ? res.status.trim() : ''`, sin fallback `'approved'`), `modules/despacho/index.ts:172-206` (solo `'approved'` reconcilia `'aprobado'`; `'rejected'`/`'cancelled'` reconcilian `'rechazado'` no reintentable; cualquier otro estado/vacío reconcilia `'pendiente'` reintentable) y `integrations/mercadopago/stub.ts:93-113` + `tests/f06-outbox.test.ts:526-593` (`__refund_in_process__`, `__refund_empty_status__`, `__refund_cancelled__`).
+  - **`VER-F06-06` [Cerrado]:** Inspeccionado `supabase/migrations/0018_outbox_y_push_rpcs.sql:1958-1966, 2013, 2034` (`reconciliar_reembolso_despacho` protege reembolsos ya `'aprobado'` cerrando la tarea y devolviendo `ok: false, error: 'REEMBOLSO_YA_APROBADO'`, con guardia `and estado <> 'aprobado'`) y prueba en `tests/f06-outbox.test.ts:595-631`.
+  - **`VER-F06-07` [Cerrado]:** Inspeccionado `supabase/migrations/0018_outbox_y_push_rpcs.sql:2057-2064` (`configurar_despacho_interno` exige `https://` salvo `127.0.0.1`, `localhost`, `host.docker.internal`, `kong`) y pruebas en `tests/f06-outbox.test.ts:650-672`.
+  - **`VER-F06-08` [Cerrado]:** Inspeccionado comentario en `supabase/migrations/0018_outbox_y_push_rpcs.sql:2112-2113` sobre `validarEndpointWebPushLive`.
+  - **`VER-F06-09` [Cerrado]:** Inspeccionado `modules/despacho/index.ts:208-231` (verifica `recErr` y `recData?.ok === false` en rama `'approved'`, llamando `fallar_tarea_saliente(..., true)` y sumando `resumen.reintentadas += 1`).
+- **Qué ejecuté personalmente en Ronda 3:**
+  1. `npm run typecheck && npm run lint` → **exit code `0`**.
+  2. `npx supabase db reset && npx tsx tests/f06-outbox.test.ts` → **exit code `0`** (`OK: Todas las aserciones de tests/f06-outbox.test.ts pasaron.`).
+  3. `npx supabase db reset && npm run test:rls` → **exit code `0`** (`OK: Todas las aserciones RLS, Storage y anti-escalada pasaron.`, secciones `1..12`).
+  4. Verificación de puerto `3000` libre (`PORT_3000_FREE`) y `specs/F-01..F-06/artifacts` intactos.
+- **Qué solo leí en Ronda 3:** `npm run build`, `smoke-day0`, `f02-rpc`..`f05-rpc` y `playwright f06.spec.ts` reportados por `dev-fix2-f06` (sin cambios de UI respecto de Ronda 2).
+- **Límites vigentes:** Mismos límites del entorno local (`WEBPUSH_MODE=stub`, `MP_MODE=stub`, sin HTTPS VAPID real en Android ni sandbox público MP — diferido a `F-09`).
+- **Hallazgos nuevos:** Sin hallazgos bloqueantes ni nuevos defectos.
+
+### Dictamen final (`P-06`) — Ronda 3
+
+- **Dictamen `P-06` (Ronda 3):** **`APROBADA`** — Todos los hallazgos de PR #21 (`VER-F06-05`..`09`) quedan resueltos y comprobados sobre el resultado vigente; `AC-001`..`AC-008` satisfechos dentro de los límites documentados. No autoriza commit, push, PR, merge ni despliegue (`DEC-13`).

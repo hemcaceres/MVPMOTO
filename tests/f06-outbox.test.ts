@@ -523,6 +523,113 @@ async function run() {
   assert.equal(remFail?.estado, 'fallido');
   assert.ok(remFail?.error_detalle);
 
+  // VER-F06-05: Estados no-aprobados de MP (__refund_in_process__, __refund_empty_status__, __refund_cancelled__)
+  const helperReembolso = async (suffix: string) => {
+    const env = await crearEnvioParticular(particular, adminService);
+    const payId = `stub_pay__${env.envioId}__approved__${env.precioCentavos}__${suffix}__1`;
+    await adminService.rpc('procesar_pago_mercadopago', {
+      p_envio_id: env.envioId,
+      p_mp_payment_id: payId,
+      p_mp_preference_id: `stub_pref_${env.envioId}`,
+      p_estado: 'approved',
+      p_estado_detalle: 'accredited',
+      p_monto_centavos: env.precioCentavos,
+    });
+    await particular.rpc('cancelar_envio_cliente', { p_envio_id: env.envioId });
+    return env.envioId;
+  };
+
+  const envInProcess = await helperReembolso('refund_in_process');
+  const envEmptyStatus = await helperReembolso('refund_empty_status');
+  const envCancelled = await helperReembolso('refund_cancelled');
+
+  // Limpiar tareas push encoladas por pago/oferta para aislar la aserción a las 3 tareas de reembolso
+  await adminService.from('tareas_salientes').delete().neq('tipo', 'reembolso');
+
+  const resEstados = await despacharOutbox();
+  assert.equal(resEstados.completadas, 0, 'Ningún estado no-approved debe completarse como aprobado');
+  assert.equal(resEstados.reintentadas, 2, 'in_process y status vacío deben reintentarse');
+  assert.equal(resEstados.fallidas, 1, 'cancelled debe quedar como falla terminal (rechazado)');
+
+  const { data: remInProcess } = await adminService
+    .from('reembolsos')
+    .select('id, estado')
+    .eq('envio_id', envInProcess)
+    .single();
+  assert.equal(remInProcess?.estado, 'pendiente', 'in_process debe seguir pendiente');
+  const { data: tareaInProcess } = await adminService
+    .from('tareas_salientes')
+    .select('estado, intentos')
+    .eq('reembolso_id', remInProcess!.id)
+    .single();
+  assert.equal(tareaInProcess?.estado, 'pendiente');
+  assert.equal(tareaInProcess?.intentos, 1);
+
+  const { data: remEmpty } = await adminService
+    .from('reembolsos')
+    .select('id, estado')
+    .eq('envio_id', envEmptyStatus)
+    .single();
+  assert.equal(remEmpty?.estado, 'pendiente', 'status vacío debe seguir pendiente');
+  const { data: tareaEmpty } = await adminService
+    .from('tareas_salientes')
+    .select('estado, intentos')
+    .eq('reembolso_id', remEmpty!.id)
+    .single();
+  assert.equal(tareaEmpty?.estado, 'pendiente');
+  assert.equal(tareaEmpty?.intentos, 1);
+
+  const { data: remCancelled } = await adminService
+    .from('reembolsos')
+    .select('id, estado')
+    .eq('envio_id', envCancelled)
+    .single();
+  assert.equal(remCancelled?.estado, 'rechazado', 'cancelled debe quedar rechazado');
+  const { data: tareaCancelled } = await adminService
+    .from('tareas_salientes')
+    .select('estado')
+    .eq('reembolso_id', remCancelled!.id)
+    .single();
+  assert.equal(tareaCancelled?.estado, 'fallida');
+
+  // VER-F06-06: reconciliar_reembolso_despacho no debe pisar un reembolso ya 'aprobado'
+  const { data: tareaDup } = await adminService
+    .from('tareas_salientes')
+    .insert({
+      tipo: 'reembolso',
+      reembolso_id: remA1!.id,
+      clave_idempotencia: `test-ya-aprobado-${Date.now()}`,
+      estado: 'procesando',
+      payload: {},
+    })
+    .select('id')
+    .single();
+
+  const { data: recYaAprobado, error: recYaErr } = await adminService.rpc('reconciliar_reembolso_despacho', {
+    p_reembolso_id: remA1!.id,
+    p_tarea_id: tareaDup!.id,
+    p_estado: 'fallido',
+    p_error_detalle: 'Intento tardío no debe pisar aprobado',
+    p_reintentable: false,
+  });
+  assert.ifError(recYaErr);
+  assert.equal((recYaAprobado as { ok: boolean; error: string }).ok, false);
+  assert.equal((recYaAprobado as { error: string }).error, 'REEMBOLSO_YA_APROBADO');
+
+  const { data: remA3 } = await adminService
+    .from('reembolsos')
+    .select('estado')
+    .eq('id', remA1!.id)
+    .single();
+  assert.equal(remA3?.estado, 'aprobado', 'El reembolso ya aprobado no debe ser pisado');
+
+  const { data: tareaDupPost } = await adminService
+    .from('tareas_salientes')
+    .select('estado')
+    .eq('id', tareaDup!.id)
+    .single();
+  assert.equal(tareaDupPost?.estado, 'hecha', 'La tarea duplicada debe cerrarse como hecha');
+
   console.log('7. Validando AC-004 (pg_cron generar_ofertas_cada_minuto -> pg_net -> /api/tareas/despachar)...');
   const cronCmd = psql("select command from cron.job where jobname = 'generar_ofertas_cada_minuto';");
   assert.ok(cronCmd.includes('disparar_despachador_outbox()'), 'cron.job debe incluir disparar_despachador_outbox()');
@@ -539,6 +646,25 @@ async function run() {
     })
     .select('id')
     .single();
+
+  // VER-F06-07: configurar_despacho_interno exige https:// salvo hosts locales permitidos
+  const { error: badHttpUrlErr } = await adminService.rpc('configurar_despacho_interno', {
+    p_dispatch_url: 'http://ejemplo.com/api/tareas/despachar',
+    p_dispatch_secret: DISPATCH_SECRET!,
+  });
+  assert.ok(badHttpUrlErr, 'configurar_despacho_interno debe rechazar http:// en host no local');
+
+  const { error: badLanUrlErr } = await adminService.rpc('configurar_despacho_interno', {
+    p_dispatch_url: 'http://10.0.0.5:3000/api/tareas/despachar',
+    p_dispatch_secret: DISPATCH_SECRET!,
+  });
+  assert.ok(badLanUrlErr, 'configurar_despacho_interno debe rechazar http:// en IP LAN');
+
+  const { error: okHttpsErr } = await adminService.rpc('configurar_despacho_interno', {
+    p_dispatch_url: 'https://app.ejemplo.com/api/tareas/despachar',
+    p_dispatch_secret: DISPATCH_SECRET!,
+  });
+  assert.ifError(okHttpsErr);
 
   await adminService.rpc('configurar_despacho_interno', {
     p_dispatch_url: 'http://host.docker.internal:3000/api/tareas/despachar',
