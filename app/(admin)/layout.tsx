@@ -24,7 +24,11 @@ export default async function AdminLayout({
   }
 
   const navItems: NavItem[] = [
-    { href: '/admin', label: 'Resumen', icon: 'truck' },
+    { href: '/admin', label: 'Resumen', icon: 'home' },
+    { href: '/admin/envios', label: 'Envíos', icon: 'truck' },
+    { href: '/admin/motociclistas', label: 'Motociclistas', icon: 'users' },
+    { href: '/admin/liquidaciones', label: 'Liquidaciones', icon: 'wallet' },
+    { href: '/admin/configuracion', label: 'Configuración', icon: 'settings' },
     { href: '/admin/cuenta', label: 'Cuenta', icon: 'user' },
   ];
 
