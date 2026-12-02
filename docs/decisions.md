@@ -64,10 +64,10 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
   4. Cancelación de Motociclista (`FR-12`): reinicia la ventana de 10 min de `buscando_desde` (`AD-7`) y no re-ofrece el mismo Envío al Motociclista que lo canceló (`AD-11`).
 
 ## DEC-10 — Editor de Zona de servicio (FR-15) y comprobante no fiscal (FR-14)
-- **Fecha:** 2026-11-28
-- **Estado:** Propuesta técnica vigente (detalle en F-07/F-08)
-- **Quién decide:** Técnico (comprobante) / Usuario al especificar F-08 (editor mapa)
-- **Resolución:** Comprobante no fiscal como vista HTML imprimible/exportable vía navegador (`window.print()`). Zona de servicio con polígono GeoJSON pre-cargado en `config` y editor en panel Admin a detallar en `F-08`.
+- **Fecha:** 2026-11-28 (actualizada 2026-12-02 para F-08)
+- **Estado:** Aprobada
+- **Quién decide:** Técnico (comprobante en F-07) / Usuario (`@joseferchamorro` en conversación 2026-12-02 para editor de Zona de servicio en F-08)
+- **Resolución:** Comprobante no fiscal como vista HTML imprimible/exportable vía navegador (`window.print()`). Zona de servicio con polígono GeoJSON `Polygon` pre-cargado en `config` y editor interactivo en panel Administrador (`/admin/configuracion`) construido directamente sobre `leaflet ^1.9.4` sin nuevas dependencias (vértices arrastrables, inserción intermedia, eliminación con mínimo 3, restaurar polígono, probador de punto e importar/exportar GeoJSON).
 
 ## DEC-11 — Invariantes técnicos de integridad y bootstrap del primer Administrador
 - **Fecha:** 2026-11-28
