@@ -112,6 +112,9 @@ jobs:
       - name: Suite Outbox y Web Push F-06
         run: npx tsx tests/f06-outbox.test.ts
 
+      - name: Suite Liquidación e Historial F-07
+        run: npx tsx tests/f07-liquidacion.test.ts
+
       - name: Suite RLS / Storage
         run: |
           supabase db reset

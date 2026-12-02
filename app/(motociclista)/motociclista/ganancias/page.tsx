@@ -119,8 +119,8 @@ export default async function MotociclistaGananciasPage() {
                       </p>
                       <p className="text-xs text-ink-secondary">
                         {dia.cantidadViajes === 1
-                          ? '1 movimiento'
-                          : `${dia.cantidadViajes} movimientos`}
+                          ? '1 viaje'
+                          : `${dia.cantidadViajes} viajes`}
                       </p>
                     </div>
                     <div className="text-right">
@@ -158,8 +158,8 @@ export default async function MotociclistaGananciasPage() {
                       </p>
                       <p className="text-xs text-ink-secondary">
                         {sem.cantidadViajes === 1
-                          ? '1 movimiento'
-                          : `${sem.cantidadViajes} movimientos`}
+                          ? '1 viaje'
+                          : `${sem.cantidadViajes} viajes`}
                       </p>
                     </div>
                     <div className="text-right">

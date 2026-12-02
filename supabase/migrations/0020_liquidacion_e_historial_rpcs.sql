@@ -792,6 +792,7 @@ begin
           e.estado = 'cancelado'
           and e.motociclista_id is not null
           and coalesce(ev_canc.estado_anterior = 'aceptado', false)
+          and e.cargo_cancelacion_centavos > 0
         )
       ) as tiene_comprobante,
       case
@@ -921,7 +922,9 @@ begin
 
   if v_envio.estado in ('entregado', 'no_entregado') then
     v_habilitado := true;
-  elsif v_envio.estado = 'cancelado' and v_envio.motociclista_id is not null then
+  elsif v_envio.estado = 'cancelado'
+    and v_envio.motociclista_id is not null
+    and v_envio.cargo_cancelacion_centavos > 0 then
     select ev.estado_anterior into v_ultimo_estado_anterior
     from public.envio_eventos ev
     where ev.envio_id = p_envio_id

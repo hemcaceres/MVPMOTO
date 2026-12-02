@@ -95,7 +95,7 @@ export default async function ClienteEnviosPage() {
               const badge = ESTADO_BADGE[envio.estado];
               const fechaMostrar = formatDateTimeAr(envio.finalizadoEn ?? envio.creadoEn);
               const esCanceladoConCargo =
-                envio.estado === 'cancelado' && envio.cargoCancelacionCentavos > 0;
+                envio.estado === 'cancelado' && envio.importeCentavos > 0;
               const esCanceladoSinCargo =
                 envio.estado === 'cancelado' && envio.importeCentavos === 0;
 

@@ -55,7 +55,11 @@ export default async function ClienteGastoPage() {
   const res = await obtenerGastoMensualComercio();
 
   if (!res.ok) {
-    if (res.error.code === 'FORBIDDEN' || res.error.code === 'ROL_NO_AUTORIZADO') {
+    if (
+      res.error.code === 'FORBIDDEN' ||
+      res.error.code === 'ROL_NO_AUTORIZADO' ||
+      res.error.code === 'NO_AUTORIZADO'
+    ) {
       redirect('/cliente');
     }
 
