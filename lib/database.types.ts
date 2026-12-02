@@ -23,7 +23,27 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "comercios": {
+            "admin_auditoria": {
+                  Row: {
+                    "accion": string,"admin_id": string,"creado_en": string,"detalle": NonNullable<Json>,"entidad": string,"entidad_id": string | null,"id": string,"motivo": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accion": string,"admin_id": string,"creado_en"?: string,"detalle"?: NonNullable<Json>,"entidad": string,"entidad_id"?: string | null,"id"?: string,"motivo"?: string | null
+                  }
+                  Update: {
+                    "accion"?: string,"admin_id"?: string,"creado_en"?: string,"detalle"?: NonNullable<Json>,"entidad"?: string,"entidad_id"?: string | null,"id"?: string,"motivo"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "admin_auditoria_admin_id_fkey"
+      columns: ["admin_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"comercios": {
                   Row: {
                     "actualizado_en": string,"condicion_iva": string,"creado_en": string,"cuit": string,"direccion": string,"nombre_comercio": string,"origen_punto": unknown,"perfil_id": string
                   }
@@ -411,6 +431,9 @@ isOneToOne: true
 "_encolar_tarea_saliente":
 { Args: { "p_clave_idempotencia": string,"p_destinatario_id": string,"p_envio_id": string,"p_max_intentos"?: number,"p_oferta_id": string,"p_payload": Json,"p_reembolso_id": string,"p_tipo": string }; Returns: string
                            },
+"_registrar_admin_auditoria":
+{ Args: { "p_accion": string,"p_admin_id": string,"p_detalle"?: Json,"p_entidad": string,"p_entidad_id"?: string,"p_motivo"?: string }; Returns: undefined
+                           },
 "aceptar_envio":
 { Args: { "p_envio_id": string }; Returns: Json
                            },
@@ -419,6 +442,60 @@ isOneToOne: true
                            },
 "actualizar_origen_comercio":
 { Args: { "p_direccion": string,"p_lat": number,"p_lng": number }; Returns: Json
+                           },
+"admin_actualizar_config":
+{ Args: { "p_cargo_cancelacion_centavos": number,"p_expiracion_buscando_minutos": number,"p_expiracion_pendiente_pago_minutos": number,"p_franjas_criticas": Json,"p_max_intentos_pin": number,"p_porcentaje_comision": number,"p_precio_minimo_centavos": number,"p_radio_inicial_m": number,"p_radio_paso_m": number,"p_radio_paso_minutos": number,"p_recargo_franja_centavos": number,"p_suspension_duracion_horas": number,"p_suspension_umbral_cancelaciones": number,"p_suspension_ventana_dias": number,"p_tarifa_por_km_centavos": number,"p_ubicacion_frescura_seg": number }; Returns: Json
+                           },
+"admin_actualizar_liquidacion_comercio":
+{ Args: { "p_accion": string,"p_mes_inicio": string,"p_nota"?: string,"p_perfil_id": string,"p_referencia"?: string }; Returns: Json
+                           },
+"admin_actualizar_suspension_motociclista":
+{ Args: { "p_levantar_suspension_temporal"?: boolean,"p_motivo"?: string,"p_perfil_id": string,"p_suspendido_admin": boolean }; Returns: Json
+                           },
+"admin_actualizar_zona_servicio":
+{ Args: { "p_geojson": Json }; Returns: Json
+                           },
+"admin_crear_ajuste_movimiento":
+{ Args: { "p_envio_id"?: string,"p_monto_centavos": number,"p_nota": string,"p_perfil_id": string,"p_sentido": string }; Returns: Json
+                           },
+"admin_listar_cuentas_corrientes_comercios":
+{ Args: { "p_estado"?: string,"p_mes_inicio"?: string }; Returns: Json
+                           },
+"admin_listar_envios":
+{ Args: { "p_busqueda"?: string,"p_estado"?: Database["public"]['Enums']["estado_envio"],"p_limite"?: number,"p_offset"?: number,"p_solo_incidencias"?: boolean }; Returns: Json
+                           },
+"admin_listar_liquidaciones_motociclistas":
+{ Args: { "p_periodo_desde"?: string,"p_periodo_hasta"?: string,"p_solo_pendientes"?: boolean }; Returns: Json
+                           },
+"admin_listar_motociclistas":
+{ Args: { "p_busqueda"?: string,"p_filtro"?: string,"p_limite"?: number,"p_offset"?: number }; Returns: Json
+                           },
+"admin_listar_movimientos":
+{ Args: { "p_limite"?: number,"p_offset"?: number,"p_perfil_id"?: string,"p_tipo"?: string }; Returns: Json
+                           },
+"admin_listar_reembolsos":
+{ Args: { "p_estado"?: string,"p_limite"?: number,"p_offset"?: number }; Returns: Json
+                           },
+"admin_marcar_liquidacion_motociclista_transferida":
+{ Args: { "p_nota"?: string,"p_perfil_id": string,"p_periodo_desde": string,"p_periodo_hasta": string,"p_referencia"?: string }; Returns: Json
+                           },
+"admin_obtener_config":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_obtener_detalle_envio":
+{ Args: { "p_envio_id": string }; Returns: Json
+                           },
+"admin_obtener_motociclista_detalle":
+{ Args: { "p_perfil_id": string }; Returns: Json
+                           },
+"admin_obtener_resumen_operativo":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_registrar_lectura_dni":
+{ Args: { "p_perfil_id": string }; Returns: Json
+                           },
+"admin_reintentar_reembolso":
+{ Args: { "p_motivo"?: string,"p_reembolso_id": string }; Returns: Json
                            },
 "calcular_precio":
 { Args: { "p_distancia_m": number,"p_momento"?: string }; Returns: Json
@@ -461,6 +538,9 @@ isOneToOne: true
                            },
 "fallar_tarea_saliente":
 { Args: { "p_error": string,"p_reintentable"?: boolean,"p_tarea_id": string }; Returns: Json
+                           },
+"forzar_estado_admin":
+{ Args: { "p_envio_id": string,"p_estado_destino": Database["public"]['Enums']["estado_envio"],"p_liquidar": boolean,"p_motivo": string,"p_reembolsar": boolean }; Returns: Json
                            },
 "generar_ofertas":
 { Args: { "p_envio_id"?: string }; Returns: number
