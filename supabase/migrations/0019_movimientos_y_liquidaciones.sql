@@ -64,6 +64,12 @@ create trigger trg_movimientos_append_only
   for each row
   execute function public.bloquear_mutacion_movimientos();
 
+drop trigger if exists trg_movimientos_no_truncate on public.movimientos;
+create trigger trg_movimientos_no_truncate
+  before truncate on public.movimientos
+  for each statement
+  execute function public.bloquear_mutacion_movimientos();
+
 revoke all on table public.movimientos from public, anon, authenticated;
 grant select on table public.movimientos to authenticated;
 

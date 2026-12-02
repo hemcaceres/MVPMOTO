@@ -1095,7 +1095,15 @@ async function run() {
     const { data: envMotoFinal } = await moto1.from('envios').select('id').eq('id', envF04Id);
     assert.equal(envMotoFinal?.length ?? 0, 0, 'moto1 no debe leer envios tras estado final (DEC-07)');
   } finally {
-    await adminService.from('envios').delete().eq('id', envF04Id);
+    const { data: movsF04, error: movsF04Err } = await adminService
+      .from('movimientos')
+      .select('envio_id')
+      .eq('envio_id', envF04Id);
+    assert.ifError(movsF04Err);
+    if (!movsF04 || movsF04.length === 0) {
+      const { error: delF04Err } = await adminService.from('envios').delete().eq('id', envF04Id);
+      assert.ifError(delF04Err);
+    }
     await adminService.from('cotizaciones').delete().eq('id', cotF04Id);
   }
 
@@ -1286,7 +1294,15 @@ async function run() {
     });
     assertPermissionDenied(anonCancMotoErr, 'anon.cancelar_envio_motociclista');
   } finally {
-    await adminService.from('envios').delete().eq('id', envF05Id);
+    const { data: movsF05, error: movsF05Err } = await adminService
+      .from('movimientos')
+      .select('envio_id')
+      .eq('envio_id', envF05Id);
+    assert.ifError(movsF05Err);
+    if (!movsF05 || movsF05.length === 0) {
+      const { error: delF05Err } = await adminService.from('envios').delete().eq('id', envF05Id);
+      assert.ifError(delF05Err);
+    }
     await adminService.from('cotizaciones').delete().eq('id', cotF05Id);
   }
 
@@ -1611,6 +1627,18 @@ async function run() {
     assert.match(msg, /append-only/i);
   }
   assert.equal(triggerBlockedDelete, true, 'Trigger debe bloquear DELETE en movimientos incluso como postgres');
+
+  // VER-F07-11: Trigger BEFORE TRUNCATE en movimientos (incluso como postgres) -> ERRCODE 42501
+  let triggerBlockedTruncate = false;
+  try {
+    psql(`DO $$ BEGIN TRUNCATE public.movimientos; EXCEPTION WHEN insufficient_privilege THEN RAISE EXCEPTION 'ERRCODE_42501: %', SQLERRM; END $$;`);
+  } catch (err: unknown) {
+    triggerBlockedTruncate = true;
+    const msg = err instanceof Error ? err.message : String(err);
+    assert.match(msg, /append-only/i);
+    assert.match(msg, /ERRCODE_42501/);
+  }
+  assert.equal(triggerBlockedTruncate, true, 'Trigger debe bloquear TRUNCATE en movimientos incluso como postgres');
 
   // Grants 0014: liquidar_envio solo service_role; 4 RPCs lectura rechazadas para anon
   for (const [label, client] of [

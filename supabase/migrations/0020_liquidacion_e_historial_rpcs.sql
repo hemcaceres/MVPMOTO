@@ -139,6 +139,7 @@ declare
   v_restantes integer;
   v_ahora timestamptz := now();
   v_evento_id uuid;
+  v_liq jsonb;
 begin
   if v_uid is null then
     return jsonb_build_object(
@@ -300,7 +301,13 @@ begin
   values (p_envio_id, 'retirado', 'entregado', v_uid, 'motociclista')
   returning id into v_evento_id;
 
-  perform public.liquidar_envio(p_envio_id);
+  v_liq := public.liquidar_envio(p_envio_id);
+  if coalesce((v_liq->>'ok')::boolean, false) is false then
+    raise exception 'Error al liquidar el envío %: %',
+      p_envio_id,
+      coalesce(v_liq->'error'->>'message', 'error desconocido')
+      using errcode = 'P0001';
+  end if;
 
   perform public._encolar_tarea_saliente(
     'push_cliente',
@@ -353,6 +360,7 @@ declare
   v_motivo text := nullif(trim(coalesce(p_motivo, '')), '');
   v_ahora timestamptz := now();
   v_evento_id uuid;
+  v_liq jsonb;
 begin
   if v_uid is null then
     return jsonb_build_object(
@@ -420,7 +428,13 @@ begin
   values (p_envio_id, 'retirado', 'no_entregado', v_uid, 'motociclista', v_motivo)
   returning id into v_evento_id;
 
-  perform public.liquidar_envio(p_envio_id);
+  v_liq := public.liquidar_envio(p_envio_id);
+  if coalesce((v_liq->>'ok')::boolean, false) is false then
+    raise exception 'Error al liquidar el envío %: %',
+      p_envio_id,
+      coalesce(v_liq->'error'->>'message', 'error desconocido')
+      using errcode = 'P0001';
+  end if;
 
   perform public._encolar_tarea_saliente(
     'push_cliente',
@@ -479,6 +493,7 @@ declare
   v_cargo_aplicado bigint := 0;
   v_reembolso_id uuid;
   v_evento_id uuid;
+  v_liq jsonb;
 begin
   if v_uid is null then
     return jsonb_build_object(
@@ -488,7 +503,7 @@ begin
   end if;
 
   select rol into v_rol from public.perfiles where id = v_uid;
-  if v_rol not in ('comercio', 'particular') then
+  if v_rol is null or v_rol not in ('comercio', 'particular') then
     return jsonb_build_object(
       'ok', false,
       'error', jsonb_build_object('code', 'NO_AUTORIZADO', 'message', 'Solo los clientes pueden cancelar sus envíos.')
@@ -632,7 +647,13 @@ begin
     values (p_envio_id, 'aceptado', 'cancelado', v_uid, v_rol, v_motivo)
     returning id into v_evento_id;
 
-    perform public.liquidar_envio(p_envio_id);
+    v_liq := public.liquidar_envio(p_envio_id);
+    if coalesce((v_liq->>'ok')::boolean, false) is false then
+      raise exception 'Error al liquidar el envío %: %',
+        p_envio_id,
+        coalesce(v_liq->'error'->>'message', 'error desconocido')
+        using errcode = 'P0001';
+    end if;
 
     if v_envio.motociclista_id is not null then
       perform public._encolar_tarea_saliente(
@@ -752,7 +773,7 @@ begin
   end if;
 
   select rol into v_rol from public.perfiles where id = v_uid;
-  if v_rol not in ('comercio', 'particular') then
+  if v_rol is null or v_rol not in ('comercio', 'particular') then
     return jsonb_build_object(
       'ok', false,
       'error', jsonb_build_object('code', 'NO_AUTORIZADO', 'message', 'Solo los clientes pueden consultar su historial.')
@@ -894,7 +915,7 @@ begin
   end if;
 
   select rol into v_rol from public.perfiles where id = v_uid;
-  if v_rol not in ('comercio', 'particular') then
+  if v_rol is null or v_rol not in ('comercio', 'particular') then
     return jsonb_build_object(
       'ok', false,
       'error', jsonb_build_object('code', 'NO_AUTORIZADO', 'message', 'Solo los clientes pueden descargar comprobantes.')
@@ -1191,7 +1212,7 @@ begin
     coalesce(sum(signed_centavos) filter (where semana_ba = v_semana_actual_ba), 0)::bigint,
     coalesce(sum(signed_centavos) filter (where not transferido), 0)::bigint,
     coalesce(sum(signed_centavos) filter (where transferido), 0)::bigint,
-    count(*)::bigint
+    (count(*) filter (where tipo <> 'ajuste'))::bigint
   into
     v_hoy_centavos,
     v_semana_centavos,

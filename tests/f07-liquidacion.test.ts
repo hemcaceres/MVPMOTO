@@ -472,6 +472,41 @@ async function run() {
   assert.equal(liqZero.ok, true);
   assert.equal(liqZero.data.movimientos_insertados, 1, 'Debe omitir comision=0 e insertar solo ganancia');
 
+  // VER-F07-13: comision = 0 con comUser debe insertar 2 asientos (ganancia_motociclista + cargo_cuenta_corriente) omitiendo comision
+  const envZeroComComercio = await crearEnvioParaCliente(
+    adminService,
+    comUser.client,
+    comUser.id,
+    'F07 Borde 0 Centavos Comercio'
+  );
+  psql(`
+    UPDATE public.envios
+    SET estado = 'entregado',
+        motociclista_id = '${motoUser.id}',
+        comision_centavos = 0,
+        ganancia_motociclista_centavos = precio_centavos,
+        finalizado_en = now()
+    WHERE id = '${envZeroComComercio.envioId}';
+  `);
+  const { data: liqZeroCom, error: liqZeroComErr } = await adminService.rpc('liquidar_envio', {
+    p_envio_id: envZeroComComercio.envioId,
+  });
+  assert.ifError(liqZeroComErr);
+  assert.equal(liqZeroCom.ok, true);
+  assert.equal(
+    liqZeroCom.data.movimientos_insertados,
+    2,
+    'Comercio con comision=0 debe insertar 2 asientos (ganancia + cargo_cuenta_corriente)'
+  );
+  const { data: movsZeroCom } = await adminService
+    .from('movimientos')
+    .select('*')
+    .eq('envio_id', envZeroComComercio.envioId);
+  assert.equal(movsZeroCom?.length, 2);
+  assert.ok(movsZeroCom!.some((m) => m.tipo === 'ganancia_motociclista' && m.sentido === 'haber'));
+  assert.ok(movsZeroCom!.some((m) => m.tipo === 'cargo_cuenta_corriente' && m.sentido === 'debe'));
+  assert.ok(!movsZeroCom!.some((m) => m.tipo === 'comision'), 'No debe insertar comision=0');
+
   console.log('2. AC-002: Bordes UTC vs America/Argentina/Buenos_Aires, ajuste, liquidaciones y GiST...');
 
   // Usuario dedicado para bordes temporales exactos en BA
@@ -624,6 +659,30 @@ async function run() {
   const dias = ganRes.data.por_dia as Array<Record<string, unknown>>;
   assert.ok(dias.some((d) => d.fecha === '2026-10-04' && d.total_centavos === 200000 && d.transferido_centavos === 200000));
   assert.ok(dias.some((d) => d.fecha === '2026-10-05' && d.total_centavos === 30000 && d.pendiente_centavos === 30000));
+  const semanas = ganRes.data.por_semana as Array<Record<string, unknown>>;
+  assert.ok(
+    semanas.some(
+      (s) =>
+        s.semana_inicio === '2026-09-28' &&
+        s.total_centavos === 200000 &&
+        s.transferido_centavos === 200000
+    ),
+    '2026-10-05T02:30Z (domingo 23:30 BA) debe caer en semana_inicio 2026-09-28'
+  );
+  assert.ok(
+    semanas.some(
+      (s) =>
+        s.semana_inicio === '2026-10-05' &&
+        s.total_centavos === 30000 &&
+        s.pendiente_centavos === 30000
+    ),
+    '2026-10-05T03:30Z (lunes 00:30 BA) debe caer en semana_inicio 2026-10-05'
+  );
+  assert.equal(
+    ganRes.data.total_viajes,
+    1,
+    'VER-F07-13: total_viajes debe excluir filas ajuste para alinear con viajes'
+  );
 
   console.log('3. AC-003..AC-007: Historial, Comprobante, Gasto/Ganancias por rol y cero PII...');
 
