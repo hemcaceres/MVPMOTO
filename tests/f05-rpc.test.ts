@@ -824,7 +824,15 @@ async function run() {
     console.log('OK: Todas las aserciones RPC/webhook de F-05 pasaron.');
   } finally {
     if (createdEnvioIds.length > 0) {
-      await adminService.from('envios').delete().in('id', createdEnvioIds);
+      const { data: conMovs } = await adminService
+        .from('movimientos')
+        .select('envio_id')
+        .in('envio_id', createdEnvioIds);
+      const bloqueados = new Set((conMovs ?? []).map((m) => m.envio_id));
+      const eliminables = createdEnvioIds.filter((id) => !bloqueados.has(id));
+      if (eliminables.length > 0) {
+        await adminService.from('envios').delete().in('id', eliminables);
+      }
     }
     if (createdCotizacionIds.length > 0) {
       await adminService.from('cotizaciones').delete().in('id', createdCotizacionIds);

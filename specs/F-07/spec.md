@@ -103,5 +103,5 @@ Acordadas por `@joseferchamorro` en conversación de discovery:
 
 ## Aprobación
 
-- **Estado:** Pendiente de aprobación escrita de `@joseferchamorro` y `@hemcaceres` en PR de spec (`spec/f-07-movimientos-historial-ganancias -> main`, `DEC-13`).
-- **Rama de implementación prevista:** `feat/f-07-movimientos-historial-ganancias`.
+- **Estado:** Aprobada por `@joseferchamorro` y `@hemcaceres` el `2026-12-01` en [PR #22](https://github.com/hemcaceres/MVPMOTO/pull/22) (`5f3583c`, mergeada en `main` en `6d175e9`, `DEC-13`).
+- **Rama de implementación:** `feat/f-07-movimientos-historial-ganancias`.

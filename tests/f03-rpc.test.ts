@@ -525,8 +525,18 @@ async function run() {
 
     console.log('OK: Todas las aserciones RPC de F-03 pasaron.');
   } finally {
-    for (const id of createdEnvIds) {
-      await adminService.from('envios').delete().eq('id', id);
+    if (createdEnvIds.length > 0) {
+      const { data: conMovs, error: movsErr } = await adminService
+        .from('movimientos')
+        .select('envio_id')
+        .in('envio_id', createdEnvIds);
+      assert.ifError(movsErr);
+      const bloqueados = new Set((conMovs ?? []).map((m) => m.envio_id));
+      const eliminables = createdEnvIds.filter((id) => !bloqueados.has(id));
+      if (eliminables.length > 0) {
+        const { error: delErr } = await adminService.from('envios').delete().in('id', eliminables);
+        assert.ifError(delErr);
+      }
     }
     for (const id of createdCotIds) {
       await adminService.from('cotizaciones').delete().eq('id', id);
