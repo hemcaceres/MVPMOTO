@@ -671,6 +671,18 @@ async function run() {
   assert.equal(reintRech.ok, false);
   assert.equal(reintRech.error.code, 'ESTADO_INVALIDO');
 
+  // Rechaza reintentar 'aprobado' (VER-F08-07 / AC-007)
+  const reembAprobId = psql(
+    `SELECT id FROM public.reembolsos WHERE envio_id = '${envPartParc.envioId}' LIMIT 1;`
+  );
+  psql(`UPDATE public.reembolsos SET estado = 'aprobado' WHERE id = '${reembAprobId}';`);
+  const { data: reintAprob } = await admin.rpc('admin_reintentar_reembolso', {
+    p_reembolso_id: reembAprobId,
+    p_motivo: 'No permitido aprobado',
+  });
+  assert.equal(reintAprob.ok, false);
+  assert.equal(reintAprob.error.code, 'ESTADO_INVALIDO');
+
   console.log('7. AC-008: Configuración dinámica, franjas_criticas y zona de servicio...');
   const { data: cfgOrig } = await admin.rpc('admin_obtener_config');
   assert.equal(cfgOrig.ok, true);
