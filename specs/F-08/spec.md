@@ -131,5 +131,5 @@ Acordadas por `@joseferchamorro` en conversación de discovery:
 
 ## Aprobación
 
-- **Estado:** Pendiente de aprobación escrita de `@joseferchamorro` y `@hemcaceres` en PR de spec (`spec/f-08-panel-admin -> main`, `DEC-13`).
-- **Rama de implementación prevista:** `feat/f-08-panel-admin`.
+- **Estado:** Aprobada por `@joseferchamorro` y `@hemcaceres` el `2026-12-02` en [PR #24](https://github.com/hemcaceres/MVPMOTO/pull/24) (`9d7b409`, mergeada en `main` en `19bbd42`, `DEC-13`).
+- **Rama de implementación:** `feat/f-08-panel-admin`.

@@ -1681,6 +1681,184 @@ async function run() {
     `Privilegios F-07 inválidos: ${f07PrivCheck}`
   );
 
+  console.log('14. Verificando hardening F-08 (config, motociclistas, admin_auditoria y RPCs)...');
+
+  // UPDATE directo de admin bloqueado en config y motociclistas (0021)
+  const { data: cfgAdminUpd } = await admin
+    .from('config')
+    .update({ radio_inicial_m: 9999 })
+    .eq('id', 1)
+    .select('id');
+  assert.equal(cfgAdminUpd?.length ?? 0, 0, 'admin no debe poder hacer UPDATE directo en config');
+
+  const { data: motoAdminUpd } = await admin
+    .from('motociclistas')
+    .update({ suspendido_admin: true })
+    .eq('perfil_id', SEED_IDS.moto1)
+    .select('perfil_id');
+  assert.equal(
+    motoAdminUpd?.length ?? 0,
+    0,
+    'admin no debe poder hacer UPDATE directo en motociclistas'
+  );
+
+  // admin_auditoria: INSERT directo bloqueado para todos, SELECT solo admin, append-only 42501
+  const { data: auditTrigRes } = await admin.rpc('admin_obtener_motociclista_detalle', {
+    p_perfil_id: SEED_IDS.moto1,
+  });
+  assert.equal(auditTrigRes.ok, true);
+
+  for (const [label, client] of [
+    ['anon', anon],
+    ['comercio', comercio],
+    ['particular', particular],
+    ['moto1', moto1],
+  ] as const) {
+    const { data: auditRows } = await client.from('admin_auditoria').select('id');
+    assert.equal(auditRows?.length ?? 0, 0, `${label} no debe ver filas de admin_auditoria`);
+
+    const { error: insAuditErr } = await client.from('admin_auditoria').insert({
+      admin_id: SEED_IDS.admin,
+      accion: `hack_${label}`,
+      entidad: 'config',
+    });
+    assert.ok(insAuditErr, `${label} no debe poder insertar directamente en admin_auditoria`);
+  }
+
+  const { error: insAdminAuditErr } = await admin.from('admin_auditoria').insert({
+    admin_id: SEED_IDS.admin,
+    accion: 'hack_admin',
+    entidad: 'config',
+  });
+  assert.ok(insAdminAuditErr, 'admin tampoco debe poder insertar directamente en admin_auditoria');
+
+  const { data: auditAdminRows, error: auditAdminErr } = await admin
+    .from('admin_auditoria')
+    .select('id')
+    .limit(1);
+  assert.ifError(auditAdminErr);
+  assert.ok((auditAdminRows?.length ?? 0) >= 1, 'admin debe poder leer admin_auditoria');
+
+  const auditIdTarget = auditAdminRows![0].id as string;
+  for (const [op, sql] of [
+    ['UPDATE', `UPDATE public.admin_auditoria SET accion = 'x' WHERE id = '${auditIdTarget}';`],
+    ['DELETE', `DELETE FROM public.admin_auditoria WHERE id = '${auditIdTarget}';`],
+    [
+      'TRUNCATE',
+      `DO $$ BEGIN TRUNCATE public.admin_auditoria; EXCEPTION WHEN insufficient_privilege THEN RAISE EXCEPTION 'ERRCODE_42501: %', SQLERRM; END $$;`,
+    ],
+  ] as const) {
+    let blocked = false;
+    try {
+      psql(sql);
+    } catch (err: unknown) {
+      blocked = true;
+      const msg = err instanceof Error ? err.message : String(err);
+      assert.match(msg, /append-only/i);
+    }
+    assert.equal(blocked, true, `Trigger debe bloquear ${op} en admin_auditoria`);
+  }
+
+  // 0015 intacto: admin no puede hacer SELECT destinatario_telefono directo
+  const { error: adminTelErr } = await admin
+    .from('envios')
+    .select('destinatario_telefono')
+    .limit(1);
+  assert.ok(adminTelErr, '0015 debe seguir bloqueando SELECT destinatario_telefono para admin');
+
+  // Grants 0014 en TODAS las RPCs F-08: anon rechazado, no-admin rechazado con NO_AUTORIZADO
+  for (const [fnName, args] of [
+    ['admin_obtener_resumen_operativo', {}],
+    ['admin_listar_envios', {}],
+    ['admin_obtener_detalle_envio', { p_envio_id: envF07Id }],
+    [
+      'forzar_estado_admin',
+      {
+        p_envio_id: envF07Id,
+        p_estado_destino: 'cancelado',
+        p_motivo: 'test',
+        p_liquidar: false,
+        p_reembolsar: false,
+      },
+    ],
+    ['admin_listar_motociclistas', {}],
+    ['admin_obtener_motociclista_detalle', { p_perfil_id: SEED_IDS.moto1 }],
+    ['admin_registrar_lectura_dni', { p_perfil_id: SEED_IDS.moto1 }],
+    [
+      'admin_actualizar_suspension_motociclista',
+      { p_perfil_id: SEED_IDS.moto1, p_suspendido_admin: true },
+    ],
+    ['admin_listar_liquidaciones_motociclistas', {}],
+    [
+      'admin_marcar_liquidacion_motociclista_transferida',
+      {
+        p_perfil_id: SEED_IDS.moto1,
+        p_periodo_desde: '2026-01-05',
+        p_periodo_hasta: '2026-01-12',
+      },
+    ],
+    ['admin_listar_cuentas_corrientes_comercios', {}],
+    [
+      'admin_actualizar_liquidacion_comercio',
+      { p_perfil_id: SEED_IDS.comercio, p_mes_inicio: '2026-01-01', p_accion: 'facturar' },
+    ],
+    ['admin_listar_movimientos', {}],
+    ['admin_listar_cuentas_ajuste', {}],
+    [
+      'admin_crear_ajuste_movimiento',
+      { p_perfil_id: SEED_IDS.moto1, p_sentido: 'haber', p_monto_centavos: 100, p_nota: 'test' },
+    ],
+    ['admin_listar_reembolsos', {}],
+    ['admin_reintentar_reembolso', { p_reembolso_id: '00000000-0000-0000-0000-000000000000' }],
+    ['admin_obtener_config', {}],
+    [
+      'admin_actualizar_config',
+      {
+        p_tarifa_por_km_centavos: 1000,
+        p_precio_minimo_centavos: 1000,
+        p_porcentaje_comision: 15,
+        p_recargo_franja_centavos: 500,
+        p_cargo_cancelacion_centavos: 500,
+        p_franjas_criticas: [],
+        p_radio_inicial_m: 1000,
+        p_radio_paso_m: 1000,
+        p_radio_paso_minutos: 2,
+        p_expiracion_buscando_minutos: 15,
+        p_expiracion_pendiente_pago_minutos: 15,
+        p_suspension_umbral_cancelaciones: 3,
+        p_suspension_ventana_dias: 7,
+        p_suspension_duracion_horas: 24,
+        p_max_intentos_pin: 5,
+        p_ubicacion_frescura_seg: 300,
+      },
+    ],
+    ['admin_actualizar_zona_servicio', { p_geojson: {} }],
+  ] as const) {
+    const { error: anonF08Err } = await anon.rpc(fnName, args);
+    assertPermissionDenied(anonF08Err, `anon.${fnName}`);
+
+    const { data: comF08Res, error: comF08Err } = await comercio.rpc(fnName, args);
+    assert.equal(comF08Err, null, `comercio.${fnName} no debe fallar por firma/permiso`);
+    assert.equal(comF08Res?.ok, false, `comercio.${fnName} debe ser rechazado`);
+    assert.equal(comF08Res?.error?.code, 'NO_AUTORIZADO');
+  }
+
+  const f08PrivCheck = psql(`
+    SELECT
+      has_function_privilege('authenticated', 'public._registrar_admin_auditoria(uuid, text, text, uuid, text, jsonb)', 'EXECUTE')::text || '|' ||
+      has_function_privilege('authenticated', 'public.validar_config_franjas_criticas()', 'EXECUTE')::text || '|' ||
+      has_function_privilege('authenticated', 'public.bloquear_mutacion_admin_auditoria()', 'EXECUTE')::text || '|' ||
+      has_function_privilege('anon', 'public.forzar_estado_admin(uuid, public.estado_envio, text, boolean, boolean)', 'EXECUTE')::text || '|' ||
+      has_function_privilege('authenticated', 'public.forzar_estado_admin(uuid, public.estado_envio, text, boolean, boolean)', 'EXECUTE')::text || '|' ||
+      has_function_privilege('anon', 'public.admin_actualizar_zona_servicio(jsonb)', 'EXECUTE')::text || '|' ||
+      has_function_privilege('authenticated', 'public.admin_actualizar_zona_servicio(jsonb)', 'EXECUTE')::text;
+  `);
+  assert.equal(
+    f08PrivCheck,
+    'false|false|false|false|true|false|true',
+    `Privilegios F-08 inválidos: ${f08PrivCheck}`
+  );
+
   console.log('OK: Todas las aserciones RLS, Storage y anti-escalada pasaron.');
 }
 

@@ -115,6 +115,9 @@ jobs:
       - name: Suite Liquidación e Historial F-07
         run: npx tsx tests/f07-liquidacion.test.ts
 
+      - name: Suite Panel Administrador F-08
+        run: npx tsx tests/f08-admin.test.ts
+
       - name: Suite RLS / Storage
         run: |
           supabase db reset

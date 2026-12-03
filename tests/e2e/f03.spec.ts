@@ -429,7 +429,7 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
       const { error: updConfigErr } = await admin
         .from('config')
         .update({
-          franjas_criticas: [{ dias: [0, 1, 2, 3, 4, 5, 6], desde: '00:00', hasta: '23:59:59' }],
+          franjas_criticas: [{ dias: [0, 1, 2, 3, 4, 5, 6], desde: '00:00', hasta: '23:59' }],
         })
         .eq('id', 1);
       if (updConfigErr) {
