@@ -1766,20 +1766,79 @@ async function run() {
     .limit(1);
   assert.ok(adminTelErr, '0015 debe seguir bloqueando SELECT destinatario_telefono para admin');
 
-  // Grants 0014 en RPCs F-08: anon rechazado, no-admin rechazado con NO_AUTORIZADO
+  // Grants 0014 en TODAS las RPCs F-08: anon rechazado, no-admin rechazado con NO_AUTORIZADO
   for (const [fnName, args] of [
     ['admin_obtener_resumen_operativo', {}],
     ['admin_listar_envios', {}],
     ['admin_obtener_detalle_envio', { p_envio_id: envF07Id }],
+    [
+      'forzar_estado_admin',
+      {
+        p_envio_id: envF07Id,
+        p_estado_destino: 'cancelado',
+        p_motivo: 'test',
+        p_liquidar: false,
+        p_reembolsar: false,
+      },
+    ],
     ['admin_listar_motociclistas', {}],
     ['admin_obtener_motociclista_detalle', { p_perfil_id: SEED_IDS.moto1 }],
     ['admin_registrar_lectura_dni', { p_perfil_id: SEED_IDS.moto1 }],
+    [
+      'admin_actualizar_suspension_motociclista',
+      { p_perfil_id: SEED_IDS.moto1, p_suspendido_admin: true },
+    ],
+    ['admin_listar_liquidaciones_motociclistas', {}],
+    [
+      'admin_marcar_liquidacion_motociclista_transferida',
+      {
+        p_perfil_id: SEED_IDS.moto1,
+        p_periodo_desde: '2026-01-05',
+        p_periodo_hasta: '2026-01-12',
+      },
+    ],
+    ['admin_listar_cuentas_corrientes_comercios', {}],
+    [
+      'admin_actualizar_liquidacion_comercio',
+      { p_perfil_id: SEED_IDS.comercio, p_mes_inicio: '2026-01-01', p_accion: 'facturar' },
+    ],
+    ['admin_listar_movimientos', {}],
+    ['admin_listar_cuentas_ajuste', {}],
+    [
+      'admin_crear_ajuste_movimiento',
+      { p_perfil_id: SEED_IDS.moto1, p_sentido: 'haber', p_monto_centavos: 100, p_nota: 'test' },
+    ],
+    ['admin_listar_reembolsos', {}],
+    ['admin_reintentar_reembolso', { p_reembolso_id: '00000000-0000-0000-0000-000000000000' }],
     ['admin_obtener_config', {}],
+    [
+      'admin_actualizar_config',
+      {
+        p_tarifa_por_km_centavos: 1000,
+        p_precio_minimo_centavos: 1000,
+        p_porcentaje_comision: 15,
+        p_recargo_franja_centavos: 500,
+        p_cargo_cancelacion_centavos: 500,
+        p_franjas_criticas: [],
+        p_radio_inicial_m: 1000,
+        p_radio_paso_m: 1000,
+        p_radio_paso_minutos: 2,
+        p_expiracion_buscando_minutos: 15,
+        p_expiracion_pendiente_pago_minutos: 15,
+        p_suspension_umbral_cancelaciones: 3,
+        p_suspension_ventana_dias: 7,
+        p_suspension_duracion_horas: 24,
+        p_max_intentos_pin: 5,
+        p_ubicacion_frescura_seg: 300,
+      },
+    ],
+    ['admin_actualizar_zona_servicio', { p_geojson: {} }],
   ] as const) {
     const { error: anonF08Err } = await anon.rpc(fnName, args);
     assertPermissionDenied(anonF08Err, `anon.${fnName}`);
 
-    const { data: comF08Res } = await comercio.rpc(fnName, args);
+    const { data: comF08Res, error: comF08Err } = await comercio.rpc(fnName, args);
+    assert.equal(comF08Err, null, `comercio.${fnName} no debe fallar por firma/permiso`);
     assert.equal(comF08Res?.ok, false, `comercio.${fnName} debe ser rechazado`);
     assert.equal(comF08Res?.error?.code, 'NO_AUTORIZADO');
   }

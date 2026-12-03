@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { parseAdminRpcPayload } from './errors';
 import type {
   ConfigAdminData,
+  CuentaAjusteAdmin,
   CuentaCorrienteComercioItem,
   DetalleEnvioAdmin,
   EnvioListadoAdminItem,
@@ -552,23 +553,22 @@ export async function obtenerConfigAdmin(): Promise<Result<ConfigAdminData>> {
   });
 }
 
-export async function verificarPuntoZonaAdmin(punto: {
-  lat: number;
-  lng: number;
-}): Promise<Result<{ enZona: boolean }>> {
-  if (!Number.isFinite(punto.lat) || !Number.isFinite(punto.lng)) {
-    return err('COORDENADAS_INVALIDAS', 'Las coordenadas indicadas no son válidas.');
-  }
-
+export async function listarCuentasAjusteAdmin(): Promise<Result<CuentaAjusteAdmin[]>> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc('punto_en_zona_servicio', {
-    p_lat: punto.lat,
-    p_lng: punto.lng,
-  });
-
+  const { data, error } = await supabase.rpc('admin_listar_cuentas_ajuste');
   if (error) {
     return err(error.code || 'RPC_ERROR', error.message);
   }
+  const parsed = parseAdminRpcPayload(data, 'No pudimos cargar las cuentas para ajustes.');
+  if (!parsed.ok) return parsed;
 
-  return ok({ enZona: Boolean(data) });
+  const items: CuentaAjusteAdmin[] = asArray(parsed.data.items).map((item) => ({
+    perfilId: String(item.perfil_id ?? ''),
+    nombre: String(item.nombre ?? ''),
+    rol: item.rol === 'comercio' ? 'comercio' : 'motociclista',
+    nombreComercio: typeof item.nombre_comercio === 'string' ? item.nombre_comercio : null,
+    cuit: typeof item.cuit === 'string' ? item.cuit : null,
+  }));
+
+  return ok(items);
 }

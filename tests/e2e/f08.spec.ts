@@ -720,14 +720,17 @@ test.describe('F-08 E2E: Panel de Administrador completo (AC-001..AC-008)', () =
         `/admin/liquidaciones?tab=comercios&mesInicio=${fixtures.prevMonthStart}`
       );
       await expect(pageAdmin.getByText('Farmacia Iguazú F08').first()).toBeVisible();
+      const cardComercioF08 = pageAdmin
+        .locator('div.rounded-\\[12px\\]')
+        .filter({ has: pageAdmin.getByLabel('Referencia cuenta Farmacia Iguazú F08') });
       await pageAdmin.getByLabel('Referencia cuenta Farmacia Iguazú F08').fill('FAC-F08-E2E');
-      await pageAdmin.getByRole('button', { name: 'Marcar como facturado' }).first().click();
+      await cardComercioF08.getByRole('button', { name: 'Marcar como facturado' }).click();
       await expect(
         pageAdmin.getByText(/Cuenta corriente de Farmacia Iguazú F08 marcada como facturado/)
       ).toBeVisible();
 
       await pageAdmin.getByLabel('Referencia cuenta Farmacia Iguazú F08').fill('PAG-F08-E2E');
-      await pageAdmin.getByRole('button', { name: 'Marcar como pagado' }).first().click();
+      await cardComercioF08.getByRole('button', { name: 'Marcar como pagado' }).click();
       await expect(
         pageAdmin.getByText(/Cuenta corriente de Farmacia Iguazú F08 marcada como pagado/)
       ).toBeVisible();
@@ -743,9 +746,7 @@ test.describe('F-08 E2E: Panel de Administrador completo (AC-001..AC-008)', () =
       // ---------------------------------------------------------------------
       // 7. AC-006: Ajuste manual append-only en movimientos y saldo actualizado
       // ---------------------------------------------------------------------
-      await pageAdmin.goto(
-        `/admin/liquidaciones?tab=ajustes&desde=${fixtures.closedWeekDesde}&hasta=${fixtures.closedWeekHasta}`
-      );
+      await pageAdmin.goto('/admin/liquidaciones?tab=ajustes');
       await pageAdmin.locator('#ajuste-perfil').selectOption(motoId);
       await pageAdmin.locator('#ajuste-sentido').selectOption('haber');
       await pageAdmin.locator('#ajuste-monto').fill('500');

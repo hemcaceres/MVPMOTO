@@ -38,10 +38,14 @@ export default async function AdminEnvioDetallePage({
   const destinatarioTelHref = sanitizeTelHref(envio.destinatarioTelefono);
   const motoTelHref = sanitizeTelHref(envio.motociclistaTelefono);
 
-  const tienePagoAprobado = pagos.some(
-    (p) => p.estado === 'approved' && !p.esDuplicado && !p.esTardio && !p.esMontoDivergente
-  );
-  const tieneReembolsoPrevio = reembolsos.length > 0;
+  const pagoPrincipal =
+    pagos.find(
+      (p) => p.estado === 'approved' && !p.esDuplicado && !p.esTardio && !p.esMontoDivergente
+    ) ?? null;
+  const tienePagoAprobado = Boolean(pagoPrincipal);
+  const tieneReembolsoPrevio = pagoPrincipal
+    ? reembolsos.some((r) => r.pagoId === pagoPrincipal.id)
+    : false;
 
   return (
     <section className="flex flex-col gap-6">

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ErrorBanner } from '@/components/error-banner';
 import {
+  listarCuentasAjusteAdmin,
   listarCuentasCorrientesComerciosAdmin,
   listarLiquidacionesMotociclistasAdmin,
   listarMovimientosAdmin,
@@ -55,7 +56,7 @@ export default async function AdminLiquidacionesPage({
       : null;
   const estadoReembolso = sp.estadoReembolso?.trim() || null;
 
-  const [motosRes, comerciosRes, movimientosRes, reembolsosRes] = await Promise.all([
+  const [motosRes, comerciosRes, cuentasAjusteRes, movimientosRes, reembolsosRes] = await Promise.all([
     listarLiquidacionesMotociclistasAdmin({
       periodoDesde,
       periodoHasta,
@@ -65,24 +66,20 @@ export default async function AdminLiquidacionesPage({
       mesInicio,
       estado: estadoComercio,
     }),
+    listarCuentasAjusteAdmin(),
     listarMovimientosAdmin({ limite: 30, offset: 0 }),
     listarReembolsosAdmin({ estado: estadoReembolso, limite: 50, offset: 0 }),
   ]);
 
-  const cuentasAjuste: CuentaAjusteOption[] = [
-    ...(comerciosRes.ok
-      ? comerciosRes.data.items.map((c) => ({
-          perfilId: c.perfilId,
-          label: `Comercio: ${c.nombreComercio} (${c.cuit})`,
-        }))
-      : []),
-    ...(motosRes.ok
-      ? motosRes.data.items.map((m) => ({
-          perfilId: m.perfilId,
-          label: `Motociclista: ${m.nombre}`,
-        }))
-      : []),
-  ];
+  const cuentasAjuste: CuentaAjusteOption[] = cuentasAjusteRes.ok
+    ? cuentasAjusteRes.data.map((c) => ({
+        perfilId: c.perfilId,
+        label:
+          c.rol === 'comercio'
+            ? `Comercio: ${c.nombreComercio ?? c.nombre}${c.cuit ? ` (${c.cuit})` : ''}`
+            : `Motociclista: ${c.nombre}`,
+      }))
+    : [];
 
   return (
     <section className="flex flex-col gap-6">

@@ -2360,25 +2360,33 @@ begin
       );
     end if;
 
-    insert into public.liquidaciones (
-      perfil_id,
-      tipo,
-      periodo,
-      monto_centavos,
-      facturado_en,
-      referencia,
-      nota
-    )
-    values (
-      p_perfil_id,
-      'comercio',
-      v_rango,
-      v_monto,
-      now(),
-      nullif(trim(coalesce(p_referencia, '')), ''),
-      nullif(trim(coalesce(p_nota, '')), '')
-    )
-    returning * into v_liq;
+    begin
+      insert into public.liquidaciones (
+        perfil_id,
+        tipo,
+        periodo,
+        monto_centavos,
+        facturado_en,
+        referencia,
+        nota
+      )
+      values (
+        p_perfil_id,
+        'comercio',
+        v_rango,
+        v_monto,
+        now(),
+        nullif(trim(coalesce(p_referencia, '')), ''),
+        nullif(trim(coalesce(p_nota, '')), '')
+      )
+      returning * into v_liq;
+    exception
+      when exclusion_violation then
+        return jsonb_build_object(
+          'ok', false,
+          'error', jsonb_build_object('code', 'LIQUIDACION_YA_EXISTE', 'message', 'Ya existe una liquidación registrada para ese comercio y período.')
+        );
+    end;
   else
     select * into v_liq
     from public.liquidaciones
@@ -3146,16 +3154,28 @@ begin
 
   if v_geom is null
      or extensions.ST_GeometryType(v_geom) <> 'ST_Polygon'
-     or not extensions.ST_IsValid(v_geom) then
+     or not extensions.ST_IsValid(v_geom)
+     or extensions.ST_XMin(v_geom) < -180
+     or extensions.ST_XMax(v_geom) > 180
+     or extensions.ST_YMin(v_geom) < -90
+     or extensions.ST_YMax(v_geom) > 90 then
     return jsonb_build_object(
       'ok', false,
-      'error', jsonb_build_object('code', 'ZONA_INVALIDA', 'message', 'El polígono es inválido o se auto-intersecta.')
+      'error', jsonb_build_object('code', 'ZONA_INVALIDA', 'message', 'El polígono es inválido, se auto-intersecta o tiene coordenadas fuera de WGS84.')
     );
   end if;
 
-  v_geom := extensions.ST_ForcePolygonCCW(v_geom);
-  v_geog := v_geom::extensions.geography;
-  v_area_m2 := extensions.ST_Area(v_geog);
+  begin
+    v_geom := extensions.ST_ForcePolygonCCW(v_geom);
+    v_geog := v_geom::extensions.geography;
+    v_area_m2 := extensions.ST_Area(v_geog);
+  exception
+    when others then
+      return jsonb_build_object(
+        'ok', false,
+        'error', jsonb_build_object('code', 'ZONA_INVALIDA', 'message', 'El polígono contiene coordenadas inválidas para WGS84.')
+      );
+  end;
 
   if v_area_m2 < 10000 or v_area_m2 > 5000000000 then
     return jsonb_build_object(
@@ -3191,3 +3211,54 @@ $$;
 
 revoke all on function public.admin_actualizar_zona_servicio(jsonb) from public, anon;
 grant execute on function public.admin_actualizar_zona_servicio(jsonb) to authenticated;
+
+create or replace function public.admin_listar_cuentas_ajuste()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_items jsonb := '[]'::jsonb;
+begin
+  if v_uid is null then
+    return jsonb_build_object(
+      'ok', false,
+      'error', jsonb_build_object('code', 'NO_AUTENTICADO', 'message', 'Tenés que ingresar para continuar.')
+    );
+  end if;
+
+  if not public.es_admin() then
+    return jsonb_build_object(
+      'ok', false,
+      'error', jsonb_build_object('code', 'NO_AUTORIZADO', 'message', 'Solo el administrador puede listar las cuentas de ajuste.')
+    );
+  end if;
+
+  select coalesce(jsonb_agg(row_to_json(t)), '[]'::jsonb)
+  into v_items
+  from (
+    select
+      p.id as perfil_id,
+      p.nombre,
+      p.rol::text as rol,
+      c.nombre_comercio,
+      c.cuit
+    from public.perfiles p
+    left join public.comercios c on c.perfil_id = p.id
+    where p.rol in ('comercio', 'motociclista')
+    order by p.rol::text asc, coalesce(c.nombre_comercio, p.nombre) asc, p.nombre asc
+  ) t;
+
+  return jsonb_build_object(
+    'ok', true,
+    'data', jsonb_build_object(
+      'items', v_items
+    )
+  );
+end;
+$$;
+
+revoke all on function public.admin_listar_cuentas_ajuste() from public, anon;
+grant execute on function public.admin_listar_cuentas_ajuste() to authenticated;

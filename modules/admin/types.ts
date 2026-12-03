@@ -344,3 +344,11 @@ export type ConfigAdminData = {
   zonaAreaKm2: number;
   actualizadoEn: string;
 };
+
+export type CuentaAjusteAdmin = {
+  perfilId: string;
+  nombre: string;
+  rol: 'comercio' | 'motociclista';
+  nombreComercio: string | null;
+  cuit: string | null;
+};

@@ -458,6 +458,9 @@ isOneToOne: true
 "admin_crear_ajuste_movimiento":
 { Args: { "p_envio_id"?: string,"p_monto_centavos": number,"p_nota": string,"p_perfil_id": string,"p_sentido": string }; Returns: Json
                            },
+"admin_listar_cuentas_ajuste":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "admin_listar_cuentas_corrientes_comercios":
 { Args: { "p_estado"?: string,"p_mes_inicio"?: string }; Returns: Json
                            },

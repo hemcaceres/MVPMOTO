@@ -760,6 +760,46 @@ async function run() {
     p_geojson: cfgOrig.data.zona_servicio_geojson,
   });
 
+  // Coordenadas fuera de rango WGS84 (lat = 100) deben devolver ZONA_INVALIDA (no excepción SQL cruda)
+  const { data: zonaWgs84Err, error: zonaWgs84RpcErr } = await admin.rpc(
+    'admin_actualizar_zona_servicio',
+    {
+      p_geojson: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [-54.6, 100],
+            [-54.55, 100],
+            [-54.55, 101],
+            [-54.6, 101],
+            [-54.6, 100],
+          ],
+        ],
+      },
+    }
+  );
+  assert.equal(zonaWgs84RpcErr, null);
+  assert.equal(zonaWgs84Err.ok, false);
+  assert.equal(zonaWgs84Err.error.code, 'ZONA_INVALIDA');
+
+  // admin_listar_cuentas_ajuste devuelve comercios y motociclistas ordenados por rol y nombre
+  const { data: cuentasAjusteRes, error: cuentasAjusteErr } = await admin.rpc(
+    'admin_listar_cuentas_ajuste'
+  );
+  assert.equal(cuentasAjusteErr, null);
+  assert.equal(cuentasAjusteRes.ok, true);
+  const cuentasAjuste = cuentasAjusteRes.data.items as Array<{
+    perfil_id: string;
+    nombre: string;
+    rol: string;
+    nombre_comercio: string | null;
+    cuit: string | null;
+  }>;
+  assert.ok(cuentasAjuste.some((c) => c.perfil_id === comUser.id && c.rol === 'comercio'));
+  assert.ok(cuentasAjuste.some((c) => c.perfil_id === moto1User.id && c.rol === 'motociclista'));
+  assert.ok(!cuentasAjuste.some((c) => c.perfil_id === partUser.id));
+  assert.ok(cuentasAjuste.every((c) => c.rol === 'comercio' || c.rol === 'motociclista'));
+
   console.log('OK: Todas las aserciones de tests/f08-admin.test.ts pasaron.');
 }
 

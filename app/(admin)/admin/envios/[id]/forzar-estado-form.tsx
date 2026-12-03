@@ -57,7 +57,7 @@ export function ForzarEstadoForm({
     destinos[0] ?? 'cancelado'
   );
   const [motivo, setMotivo] = useState('');
-  const [liquidar, setLiquidar] = useState<boolean>(false);
+  const [liquidar, setLiquidar] = useState<boolean>(destinos[0] === 'entregado');
   const [opcionReembolso, setOpcionReembolso] = useState<OpcionReembolso>('ninguno');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
