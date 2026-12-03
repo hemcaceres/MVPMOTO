@@ -6,8 +6,10 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { CheckCircle2, Crosshair, RotateCcw, Trash2 } from 'lucide-react';
 import { ErrorBanner } from '@/components/error-banner';
-import { actualizarZonaServicioAdminAction } from '@/modules/admin/actions';
-import { verificarPuntoZonaAdmin } from '@/modules/admin/queries';
+import {
+  actualizarZonaServicioAdminAction,
+  verificarPuntoZonaAdminAction,
+} from '@/modules/admin/actions';
 import type { PolygonGeoJson } from '@/modules/admin/types';
 
 type Vertex = { lat: number; lng: number };
@@ -128,7 +130,7 @@ export function ZonaEditor({
     setErrorMsg(null);
     setTestLat(lat.toFixed(6));
     setTestLng(lng.toFixed(6));
-    const res = await verificarPuntoZonaAdmin({ lat, lng });
+    const res = await verificarPuntoZonaAdminAction({ lat, lng });
     if (!res.ok) {
       setErrorMsg(res.error.message);
       setTestResultado(null);

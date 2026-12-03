@@ -374,3 +374,24 @@ export async function actualizarZonaServicioAdminAction(
     zonaAreaKm2: Number(parsed.data.zona_area_km2 ?? 0),
   });
 }
+
+export async function verificarPuntoZonaAdminAction(punto: {
+  lat: number;
+  lng: number;
+}): Promise<Result<{ enZona: boolean }>> {
+  if (!Number.isFinite(punto.lat) || !Number.isFinite(punto.lng)) {
+    return err('COORDENADAS_INVALIDAS', 'Las coordenadas indicadas no son válidas.');
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('punto_en_zona_servicio', {
+    p_lat: punto.lat,
+    p_lng: punto.lng,
+  });
+
+  if (error) {
+    return err(error.code || 'RPC_ERROR', error.message);
+  }
+
+  return ok({ enZona: Boolean(data) });
+}

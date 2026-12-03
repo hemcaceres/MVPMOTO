@@ -38,7 +38,9 @@ export default async function AdminEnvioDetallePage({
   const destinatarioTelHref = sanitizeTelHref(envio.destinatarioTelefono);
   const motoTelHref = sanitizeTelHref(envio.motociclistaTelefono);
 
-  const tienePagoAprobado = pagos.some((p) => p.estado === 'aprobado');
+  const tienePagoAprobado = pagos.some(
+    (p) => p.estado === 'approved' && !p.esDuplicado && !p.esTardio && !p.esMontoDivergente
+  );
   const tieneReembolsoPrevio = reembolsos.length > 0;
 
   return (
