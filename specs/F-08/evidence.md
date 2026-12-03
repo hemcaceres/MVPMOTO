@@ -99,7 +99,7 @@ Historia de actividades, cambios, ejecuciones y revisiones de `F-08` (Panel de A
 ## Límites y pendientes
 
 - **Límites del entorno local:** Tiles públicos de OpenStreetMap interceptados offline en E2E (`**/*tile.openstreetmap.org/**`); `MP_MODE=stub` (`MP_ALLOW_STUB=true`), `WEBPUSH_MODE=stub` (`WEBPUSH_ALLOW_STUB=true`) y `ORS_MODE=stub`; pruebas ejecutadas sobre Supabase Docker local con usuarios y documentos 100% sintéticos.
-- **Pendiente de revisión independiente (`T-008` / `DEC-13`):** Falta completar la revisión independiente `P-06` del agente `verifier` y la posterior revisión/merge de `@hemcaceres` en PR hacia `main` antes de marcar `F-08` como `Verificada`.
+- **Pendiente de revisión externa (`T-008` / `DEC-13`):** Dictamen interno `P-06` cerrado como `APROBADA` (`verifier` Ronda 2 @ `4e61496`); resta abrir PR de `feat/f-08-panel-admin -> main` con CI en verde y completar la revisión/merge de `@hemcaceres` antes de marcar `F-08` como `Verificada`.
 
 ---
 
@@ -120,3 +120,10 @@ Historia de actividades, cambios, ejecuciones y revisiones de `F-08` (Panel de A
   - `npx supabase db reset && npm run test:rls` → **exit code `0`** (`OK: Todas las aserciones RLS, Storage y anti-escalada pasaron.`, secciones `1..14`).
   - `npx supabase db reset && npm run test:e2e` → **exit code `0`** (`12 passed (3.7m)`, `f01..f08`, con selector acotado a `Farmacia Iguazú F08` en `tests/e2e/f08.spec.ts`).
   - `git checkout -- specs/F-01/artifacts specs/F-02/artifacts specs/F-03/artifacts specs/F-04/artifacts specs/F-05/artifacts specs/F-06/artifacts specs/F-07/artifacts` + `Get-NetTCPConnection -LocalPort 3000 -State Listen` → **`PORT_3000_FREE`**.
+
+---
+
+## Revisión independiente (`P-06`)
+
+- **Dictamen Ronda 1 (`verifier`, `2026-12-02` @ `1da1095`):** `CON HALLAZGOS` (`#1` Bloqueante: `#ajuste-perfil` limitado al período cerrado en `app/(admin)/admin/liquidaciones/page.tsx`; `#2..#7` Menores: `tieneReembolsoPrevio`, bounds WGS84/`EXCEPTION` en `admin_actualizar_zona_servicio`, `exclusion_violation` en `admin_actualizar_liquidacion_comercio`, sync `AC-001` en `evidence.md`, cobertura de las 20 RPCs en `tests/rls.test.ts` §14 y limpieza de `verificarPuntoZonaAdmin`; `#8..#9` Sugerencias). Todos los hallazgos `#1..#8` fueron resueltos en `4e61496` (`dev-fix-f08`, sección `Remediación P-07` arriba).
+- **Dictamen Ronda 2 (`verifier`, `2026-12-02` @ `4e61496`): `APROBADA`** — Confirmó cierre de `#1..#8` inspeccionando `git diff 1da1095..4e61496`, `specs/F-08/evidence.md` y las 7 capturas en `specs/F-08/artifacts/` con `read_file`, auditando en vivo `pg_proc` (`admin_listar_cuentas_ajuste`: `prosecdef=t, pub=f, anon=f, auth=t`), y ejecutando personalmente `npm run typecheck && npm run lint && npm run build` (exit `0`), `npx supabase db reset && npx tsx tests/f08-admin.test.ts && npx tsx tests/f07-liquidacion.test.ts` (exit `0`), `npx supabase db reset && npm run test:rls` (exit `0`, secciones `1..14` con las 20 RPCs admin), `npx supabase db reset && npx playwright test tests/e2e/f08.spec.ts --config=tests/e2e/playwright.config.ts` (`1 passed (12.5s)`), limpieza de artefactos reescritos y verificación de puerto `3000` libre (`PORT_3000_FREE`). Nota: `smoke-day0`, `f02..f06` y E2E `f01..f07` quedaron validados en `4e61496` por `dev-fix-f08` (`12 passed (3.7m)` en `test:e2e`, sin cambios en esos módulos entre `1da1095` y `4e61496`).
