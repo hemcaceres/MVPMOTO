@@ -22,7 +22,7 @@ Estados: Propuesta (proposed), Discovery, Especificada, Aprobada, En implementac
 
 - **Trabajo activo:** `F-09` en implementación. Contrato, `DEC-16` y `DEC-17` aprobados en PR #26 (`196b13a`). `T-002` (`APP_ENV`/`APP_BASE_URL`) y `T-003` (`amplify.yml`, prueba de secretos en el bundle) implementadas en el PR de implementación; guía del spike en [docs/despliegue.md](../docs/despliegue.md).
 - **Siguiente acción:**
-  1. `@hemcaceres` crea la app en Amplify (`sa-east-1`, protección de acceso) y ejecuta el spike `T-001` según [docs/despliegue.md](../docs/despliegue.md); el agente registra los resultados en [evidence.md](F-09/evidence.md).
+  1. `@hemcaceres` crea la app en Amplify (`us-east-2`, protección de acceso) y ejecuta el spike `T-001` según [docs/despliegue.md](../docs/despliegue.md); el agente registra los resultados en [evidence.md](F-09/evidence.md).
   2. Si el spike pasa: Supabase remoto (`T-005`) y el resto de tareas. Si falla, se detiene `F-09` y se reabre `DEC-16`.
 
 ## Publicación

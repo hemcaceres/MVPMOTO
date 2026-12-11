@@ -36,3 +36,8 @@ Rama `claude/project-thread-2uon74` sobre `main` @ `196b13a`. Comandos ejecutado
 ### `T-004` / `AC-003` — CI del PR #28 (2026-12-11)
 
 - Run [48801803235](https://github.com/hemcaceres/MVPMOTO/actions/runs/48801803235) sobre `de366d3`: «Tipos, lint y build» (incluye `f09-config` y `f09-bundle-secrets`) → `success`; «Supabase local, RPC/RLS y E2E» (`smoke-day0`, `f02..f08`, `test:rls`, `test:e2e` con `APP_ENV=local`) → `success`.
+
+### Spike `T-001` en curso (2026-12-11)
+
+- `@hemcaceres` entró a la consola de AWS. Al abrir Amplify en `sa-east-1`, la consola mostró «La región América del Sur (São Paulo) no está disponible»: la cuenta está en el plan gratuito, asignado a `us-east-2`, y otras regiones exigen activar el plan pago.
+- Decisión de `@hemcaceres` (2026-12-11, tarjeta de decisión en el hilo del proyecto): mantener el plan gratuito y usar `us-east-2` (Ohio) para Amplify y Supabase. Se actualizaron [spec.md](spec.md) («Preguntas resueltas», punto 2), [tasks.md](tasks.md), el catálogo y [docs/despliegue.md](../../docs/despliegue.md).

@@ -13,7 +13,7 @@ Guía reproducible para desplegar motoMandado en AWS Amplify Hosting con Supabas
 
 Objetivo: confirmar que `main` se construye y sirve SSR con Next.js 16 y `proxy.ts`, y que las variables de servidor llegan al runtime. Sin datos ni secretos reales. Si falla, se detiene `F-09` y se reabre `DEC-16`.
 
-1. **Región.** En la consola de AWS, elegir **South America (São Paulo) `sa-east-1`** arriba a la derecha.
+1. **Región.** Usar **US East (Ohio) `us-east-2`**. El plan gratuito de AWS sólo habilita esa región; con plan pago se puede elegir otra.
 2. **Crear la app.** Amplify → *Create new app* → *GitHub* → autorizar → repositorio `hemcaceres/mvpmoto`, rama `main`.
 3. **Build settings.** Amplify detecta [amplify.yml](../amplify.yml) del repositorio. Si la rama todavía no lo tiene, pegar su contenido en *Edit YML file*. Marcar *My app is a monorepo*: **no**.
 4. **Variables de entorno** (*Advanced settings* → *Environment variables*). Valores sintéticos, sólo para el spike:
