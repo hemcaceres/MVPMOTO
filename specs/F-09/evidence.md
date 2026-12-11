@@ -7,6 +7,7 @@ Historia de actividades, cambios, ejecuciones y revisiones de `F-09` (despliegue
 | Fecha | Etapa | Rol SDD | Agente responsable | Salida real |
 |---|---|---|---|---|
 | 2026-12-11 | Discovery y especificación (`P-02`) | Leader / Analyst / Architect | Agente de `@hemcaceres` (Claude Code) | Redactó la propuesta de [spec.md](spec.md) (`AC-001`..`AC-012`) y [tasks.md](tasks.md) (`T-001`..`T-011`), y propuso `DEC-16` (AWS Amplify Hosting en lugar de Vercel Hobby) y `DEC-17` (responsables de `F-09`) en [decisions.md](../../docs/decisions.md). Contrato pendiente de aprobación; sin código, despliegue ni publicación. |
+| 2026-12-11 | Discovery y especificación (`P-02`) | Leader / Analyst | Agente de `@hemcaceres` (Claude Code) | Preparó pros y contras de las tres preguntas abiertas; `@hemcaceres` eligió Brevo (`DEC-04`), `sa-east-1` para Supabase y Amplify, y contraseña de Amplify sólo durante el spike. Se registraron en [spec.md](spec.md) («Preguntas resueltas») y en `DEC-04`. El contrato sigue pendiente de aprobación. |
 
 ## Hallazgos de discovery (2026-12-11)
 

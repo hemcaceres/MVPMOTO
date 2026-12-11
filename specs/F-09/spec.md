@@ -29,14 +29,16 @@
        - Ningún secreto se escribe en logs del build.
      - **Construcción automática desactivada** en la rama hasta cerrar la aceptación. Cada despliegue lo dispara `@hemcaceres` a mano desde la consola, con su confirmación explícita (`DEC-17`).
      - Previews de PR desactivadas.
+     - Región `sa-east-1` (São Paulo).
+     - **Acceso:** protección de acceso de Amplify (usuario y contraseña de la rama) durante el spike `T-001`. Antes de la aceptación (`AC-007`..`AC-011`) se quita: la protección cubre todo el sitio, incluidas `/api/mercadopago` y `/api/tareas/despachar`, y Mercado Pago no envía credenciales. Desde entonces la URL queda pública, pero no se difunde fuera del equipo y las cuentas de prueba.
   3. **Supabase remoto (plan Free):**
-     - Proyecto nuevo, con la región a confirmar (ver preguntas abiertas).
+     - Proyecto nuevo en la región `sa-east-1` (São Paulo), la misma que Amplify.
      - Se aplican las migraciones `0001..0022` con `npx supabase link` + `npx supabase db push`.
      - Se comprueban `postgis`, `pg_cron` y `pg_net`, y los 3 jobs de `cron.schedule` creados por las migraciones.
      - **No se ejecuta `supabase/seed.sql` en remoto**: crea usuarios sintéticos con contraseña conocida.
      - Auth:
        - `Site URL` y `Redirect URLs` apuntan a `APP_BASE_URL`.
-       - El SMTP personalizado usa el proveedor elegido en `DEC-04`.
+       - El SMTP personalizado usa Brevo (plan Free, `DEC-04`).
        - Las plantillas de email OTP se revisan.
      - `private.despacho_config` se carga desde el SQL Editor con la URL de Amplify y `DISPATCH_SECRET`, nunca desde git.
   4. **Primer Administrador remoto (`DEC-11`):**
@@ -44,7 +46,7 @@
      - Sin auto-registro como admin ni escalada desde la UI o RLS.
      - Aclara `DEC-11` para remoto: en local sigue el seed; en remoto, el procedimiento manual.
   5. **Servicios externos (credenciales cargadas por el operador en las consolas, nunca en git, chat ni evidencia):**
-     - SMTP según `DEC-04`.
+     - SMTP de Brevo (`DEC-04`): cuenta del equipo, remitente verificado y clave SMTP cargada sólo en la configuración de Auth de Supabase.
      - OpenRouteService `ORS_MODE=live` con `ORS_API_KEY`.
      - Mercado Pago:
        - `MP_MODE=live` con credenciales **de prueba** (sandbox).
@@ -175,24 +177,28 @@
   - Ningún secreto en `amplify.yml`, el repositorio, el chat ni la evidencia.
   - Las cuentas de prueba usan emails del equipo, que se enmascaran en capturas y evidencia (`DEC-07`).
 - **Spike previo obligatorio (`T-001`):**
-  - Desplegar en Amplify el `main` actual (con `MP_MODE`/`WEBPUSH_MODE` en `stub` y `APP_ENV=local`, sin datos ni secretos reales y con acceso restringido o URL no difundida).
+  - Desplegar en Amplify el `main` actual (con `MP_MODE`/`WEBPUSH_MODE` en `stub` y `APP_ENV=local`, sin datos ni secretos reales y con la protección de acceso de Amplify activa).
   - Comprobar que se construye y sirve SSR con Next.js `16.x` y `proxy.ts`, y que las variables llegan al runtime.
   - Si falla, se detiene `F-09` y se reabre `DEC-16`.
   - Fuente pública consultada el 2026-12-11: la guía de usuario de AWS Amplify indica soporte de Next.js 16 vía adaptador (`16.2+` recomendado), mientras que guías de terceros más antiguas lo limitan a `15`. Se considera **no comprobado** hasta el spike.
 - **Dependencias:**
   - `F-01`..`F-08` Verificadas en `main` (`7742fbb`).
-  - Aprobación de `DEC-16`/`DEC-17` y elección de `DEC-04`.
-  - Cuentas de AWS, Supabase, Mercado Pago (desarrollador, credenciales de prueba), ORS y SMTP a nombre del equipo de `@hemcaceres`.
+  - Aprobación de `DEC-16`/`DEC-17`. `DEC-04` resuelta: Brevo.
+  - Cuentas de AWS, Supabase, Mercado Pago (desarrollador, credenciales de prueba), ORS y Brevo a nombre del equipo de `@hemcaceres`.
 - **Migraciones:** no se agregan. Se aplican las existentes, sólo hacia adelante.
 
-## Preguntas abiertas (resolver antes de aprobar)
+## Preguntas resueltas
 
-1. **SMTP (`DEC-04`):**
-   - Resend: requiere dominio propio.
-   - Brevo: no requiere dominio.
-   - Amazon SES: dentro de AWS, pero en modo sandbox sólo envía a destinatarios verificados hasta pedir salida del sandbox.
-2. **Regiones:** Supabase y Amplify. Se sugiere `sa-east-1` (São Paulo) para ambos por cercanía a Puerto Iguazú, sujeto a disponibilidad y costo en la consola.
-3. **Acceso al prototipo:** ¿URL pública sin restricción, o protección de acceso de Amplify (usuario y contraseña de rama) durante el spike y la aceptación?
+Respondidas por `@hemcaceres` el 2026-12-11 en conversación, sobre opciones con pros y contras preparadas por su agente.
+
+1. **SMTP (`DEC-04`): Brevo (plan Free).**
+   - Motivo: arranca sin dominio propio ni trámite con AWS, y el límite de 300 correos diarios alcanza para el prototipo.
+   - Descartadas: Resend (exige dominio propio) y Amazon SES (en sandbox sólo envía a destinatarios verificados).
+   - Riesgo aceptado: sin dominio autenticado (SPF/DKIM) los OTP pueden caer en spam. Si pasa en `AC-008`, se autentica un dominio del equipo en Brevo; no cambia el contrato.
+2. **Regiones: `sa-east-1` (São Paulo) para Supabase y Amplify.**
+   - Motivo: menor latencia hacia Puerto Iguazú y entre la app y la base. En la capa gratuita la diferencia de costo con otras regiones no aplica.
+3. **Acceso: contraseña durante el spike, URL pública sin difundir después.**
+   - Motivo: la protección de Amplify cubre todo el sitio y bloquearía el webhook de Mercado Pago (`AC-010`) y las llamadas de `pg_net` (`AC-007`).
 
 ## Aprobación del contrato
 

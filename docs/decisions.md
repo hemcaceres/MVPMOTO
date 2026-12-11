@@ -25,9 +25,11 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
 
 ## DEC-04 — Proveedor SMTP transaccional para despliegue
 - **Fecha:** 2026-11-28
-- **Estado:** Diferida a `F-09` (local cubierto con Mailpit/Docker)
+- **Estado:** Aprobada (2026-12-11, en el contrato de `F-09`)
 - **Quién decide:** Usuario
 - **Contexto:** El desarrollo y pruebas locales usan Mailpit incluido en Supabase CLI (Docker). La elección entre Resend Free (requiere dominio propio) y Brevo Free (sin dominio propio) se resuelve al ejecutar la feature de preparación de despliegue (`F-09`).
+- **Alternativas:** Resend Free (requiere dominio propio), Brevo Free (sin dominio propio, 300 correos/día) y Amazon SES (en sandbox sólo envía a destinatarios verificados).
+- **Resolución:** Brevo Free como SMTP personalizado de Supabase Auth en el entorno remoto (`@hemcaceres`, conversación 2026-12-11). Si los OTP caen en spam sin dominio autenticado, se autentica un dominio del equipo en Brevo.
 
 ## DEC-05 — Geodatos, mapas y ruteo (OpenRouteService + Leaflet/OSM)
 - **Fecha:** 2026-11-28
