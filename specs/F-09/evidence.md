@@ -32,3 +32,7 @@ Rama `claude/project-thread-2uon74` sobre `main` @ `196b13a`. Comandos ejecutado
 - **Técnicas:** `npm run typecheck` y `npm run lint` sin errores.
 - **`amplify.yml`:** vuelca a `.env.production` sólo la allowlist de la spec e imprime únicamente los nombres presentes, nunca valores. `*_ALLOW_STUB` queda fuera. No comprobado en Amplify todavía (`T-001`/`T-003`).
 - **Límites:** no se ejecutó la regresión con Supabase local en este entorno; la cubre la CI del PR (`AC-003`, `T-004`). Sin despliegue ni acceso a AWS.
+
+### `T-004` / `AC-003` — CI del PR #28 (2026-12-11)
+
+- Run [48801803235](https://github.com/hemcaceres/MVPMOTO/actions/runs/48801803235) sobre `de366d3`: «Tipos, lint y build» (incluye `f09-config` y `f09-bundle-secrets`) → `success`; «Supabase local, RPC/RLS y E2E» (`smoke-day0`, `f02..f08`, `test:rls`, `test:e2e` con `APP_ENV=local`) → `success`.
