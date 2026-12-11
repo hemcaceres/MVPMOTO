@@ -108,8 +108,8 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
 
 ## DEC-16 — Hosting del prototipo en AWS Amplify Hosting (reemplaza Vercel Hobby de `DEC-02`)
 - **Fecha:** 2026-12-11
-- **Estado:** Propuesta (pendiente de aprobación de `@hemcaceres` y `@joseferchamorro` en el PR de spec de `F-09`, según `DEC-13`)
-- **Quién decide:** `@hemcaceres` (pedido en conversación 2026-12-11) con aprobación de `@joseferchamorro` en el PR de spec.
+- **Estado:** Propuesta (pendiente de aprobación de `@hemcaceres` en el PR de spec de `F-09`, según `DEC-13`)
+- **Quién decide:** `@hemcaceres` (pedido en conversación 2026-12-11). Fernando Chamorro terminó su participación en el proyecto (`@hemcaceres`, conversación 2026-12-11), así que no se requiere la aprobación de `@joseferchamorro`.
 - **Contexto:** `DEC-02` aprobó Vercel Hobby (sólo uso no comercial) como hosting de la app Next.js. `@hemcaceres` quiere que el producto crezca sobre AWS Amplify. Supabase sigue siendo el backend (Postgres + PostGIS, Auth, Realtime, Storage, `pg_cron`, `pg_net`); Amplify sólo aloja la app Next.js (SSR).
 - **Alternativas consideradas:** (a) mantener Vercel Hobby (`DEC-02`): sin cambios de código, pero sólo para uso no comercial; (b) AWS Amplify Hosting (SSR administrado, conectado a GitHub): obliga a quitar la dependencia de `VERCEL_ENV`/`VERCEL_URL` y a volcar variables de servidor en el build; (c) contenedor propio (ECS/App Runner o similar): más control, más operación y costo. Se propone (b).
 - **Resolución propuesta:**
@@ -120,7 +120,7 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
 
 ## DEC-17 — Responsables de `F-09` (finalización y despliegue)
 - **Fecha:** 2026-12-11
-- **Estado:** Propuesta (pendiente de confirmación de `@joseferchamorro` en el PR de spec de `F-09`)
+- **Estado:** Propuesta (pendiente de aprobación de `@hemcaceres` en el PR de spec de `F-09`)
 - **Quién decide:** `@hemcaceres` (contexto dado en conversación 2026-12-11: el acuerdo con Fernando Chamorro es que su equipo construye el producto y el equipo de `@hemcaceres` lo finaliza y lo despliega en la infraestructura que elija).
 - **Contexto:** `DEC-12`/`DEC-13` asignan la implementación a Fernando y sus agentes y la revisión y el merge a `@hemcaceres`. `F-09` es el tramo de finalización y despliegue.
-- **Resolución propuesta:** `@hemcaceres` y su agente implementan `F-09`. Como quien implementa no puede revisar (`AGENTS.md`, `DEC-12`), la revisión independiente `P-06` del PR de implementación la hacen Fernando o uno de sus agentes. El merge sigue decidiéndolo `@hemcaceres`, después de esa revisión. El despliegue requiere confirmación explícita de `@hemcaceres` en el momento de ejecutarlo; lo escrito en GitHub no lo autoriza.
+- **Resolución propuesta:** `@hemcaceres` y su agente implementan `F-09`. Como quien implementa no puede revisar (`AGENTS.md`, `DEC-12`), la revisión independiente `P-06` del PR de implementación la hace otro agente que no haya implementado los cambios, designado por `@hemcaceres`. Fernando Chamorro terminó su participación en el proyecto (`@hemcaceres`, conversación 2026-12-11), por eso ya no revisa su equipo. El merge sigue decidiéndolo `@hemcaceres`, después de esa revisión. El despliegue requiere confirmación explícita de `@hemcaceres` en el momento de ejecutarlo; lo escrito en GitHub no lo autoriza.
