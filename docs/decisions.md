@@ -103,3 +103,22 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
 - **Quién decide:** `@hemcaceres` y `@joseferchamorro` (acordado y aprobado en PR #10 `dc1e1ba`, 2026-11-29)
 - **Alternativas consideradas:** (a) responder siempre HTTP `200` y guardar notificaciones con estado `'pendiente_consulta'` para reproceso propio (`AD-5` literal); (b) responder HTTP `503` únicamente ante falla transitoria al consultar autoritativamente el pago en Mercado Pago, manteniendo `200` en todo el resto de respuestas válidas. Se elige (b).
 - **Resolución:** Como excepción explícita a `AD-5` ("el webhook siempre responde `200`"), `POST /api/mercadopago` responde HTTP `503` cuando falla de forma transitoria la consulta autoritativa del pago en Mercado Pago para habilitar reintento automático de Mercado Pago sin dejar el Envío trabado en `pendiente_pago` hasta expirar. Responde HTTP `500` cuando falta o es inválida la configuración del servidor (`MP_MODE`/`MP_WEBHOOK_SECRET`) o ante falla de base de datos/RPC (`procesar_pago_mercadopago`). Mantiene HTTP `401` ante firma HMAC inválida o expirada y HTTP `200` en todo el resto tras registrar o encolar (incluidos eventos no-`payment`, aprobados, rechazados, duplicados, tardíos y montos divergentes).
+
+## DEC-16 — Hosting del prototipo en AWS Amplify Hosting (reemplaza Vercel Hobby de `DEC-02`)
+- **Fecha:** 2026-12-11
+- **Estado:** Propuesta (pendiente de aprobación de `@hemcaceres` y `@joseferchamorro` en el PR de spec de `F-09`, según `DEC-13`)
+- **Quién decide:** `@hemcaceres` (pedido en conversación 2026-12-11) con aprobación de `@joseferchamorro` en el PR de spec.
+- **Contexto:** `DEC-02` aprobó Vercel Hobby (sólo uso no comercial) como hosting de la app Next.js. `@hemcaceres` quiere que el producto crezca sobre AWS Amplify. Supabase sigue siendo el backend (Postgres + PostGIS, Auth, Realtime, Storage, `pg_cron`, `pg_net`); Amplify sólo aloja la app Next.js (SSR).
+- **Alternativas consideradas:** (a) mantener Vercel Hobby (`DEC-02`): sin cambios de código, pero sólo para uso no comercial; (b) AWS Amplify Hosting (SSR administrado, conectado a GitHub): obliga a quitar la dependencia de `VERCEL_ENV`/`VERCEL_URL` y a volcar variables de servidor en el build; (c) contenedor propio (ECS/App Runner o similar): más control, más operación y costo. Se propone (b).
+- **Resolución propuesta:**
+  - La app Next.js se despliega en AWS Amplify Hosting (SSR) desde este repositorio; el backend permanece en Supabase remoto.
+  - El código deja de depender de variables propias de Vercel: los candados fail-closed de `MP_MODE`/`WEBPUSH_MODE` usan `APP_ENV` y la URL pública usa `APP_BASE_URL` (detalle en [F-09](../specs/F-09/spec.md)).
+  - Riesgos a validar antes de comprometer el resto de `F-09` (spike `T-001`): soporte de Amplify Hosting para Next.js `16.x` SSR y `proxy.ts`, y entrega de variables de entorno al runtime SSR. Si el spike falla, se reabre esta decisión antes de seguir.
+  - Costos: el plan o capa gratuita vigente de Amplify (límites y vigencia) se confirma en la consola de AWS al crear la app y se registra en `docs/despliegue.md`; esta decisión no asume costo cero sin esa comprobación.
+
+## DEC-17 — Responsables de `F-09` (finalización y despliegue)
+- **Fecha:** 2026-12-11
+- **Estado:** Propuesta (pendiente de confirmación de `@joseferchamorro` en el PR de spec de `F-09`)
+- **Quién decide:** `@hemcaceres` (contexto dado en conversación 2026-12-11: el acuerdo con Fernando Chamorro es que su equipo construye el producto y el equipo de `@hemcaceres` lo finaliza y lo despliega en la infraestructura que elija).
+- **Contexto:** `DEC-12`/`DEC-13` asignan la implementación a Fernando y sus agentes y la revisión y el merge a `@hemcaceres`. `F-09` es el tramo de finalización y despliegue.
+- **Resolución propuesta:** `@hemcaceres` y su agente implementan `F-09`. Como quien implementa no puede revisar (`AGENTS.md`, `DEC-12`), la revisión independiente `P-06` del PR de implementación la hacen Fernando o uno de sus agentes. El merge sigue decidiéndolo `@hemcaceres`, después de esa revisión. El despliegue requiere confirmación explícita de `@hemcaceres` en el momento de ejecutarlo; lo escrito en GitHub no lo autoriza.
