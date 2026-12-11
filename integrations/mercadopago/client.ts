@@ -22,6 +22,26 @@ function createMpClient(accessToken: string): MercadoPagoConfig {
   });
 }
 
+/**
+ * Resumen corto y sin secretos del error que devolvió Mercado Pago (status y mensaje de la
+ * respuesta). El SDK arma sus errores con el cuerpo de la respuesta, nunca con el header
+ * Authorization, así que no incluye el access token.
+ */
+function conDetalle(mensaje: string, detalle: string): string {
+  return detalle ? `${mensaje} (${detalle})` : mensaje;
+}
+
+export function detalleErrorMp(error: unknown): string {
+  if (!error || typeof error !== 'object') return '';
+  const e = error as { status?: unknown; message?: unknown; error?: unknown };
+  const partes: string[] = [];
+  const status = Number(e.status);
+  if (Number.isFinite(status) && status > 0) partes.push(`MP ${status}`);
+  const texto = [e.message, e.error].find((v) => typeof v === 'string' && v.trim().length > 0);
+  if (typeof texto === 'string') partes.push(texto.trim());
+  return partes.join(': ').replace(/\s+/g, ' ').slice(0, 160);
+}
+
 function esErrorTransitorioMp(error: unknown): boolean {
   if (
     error instanceof MPServerError ||
@@ -156,7 +176,7 @@ export async function ejecutarReembolsoMpLive(
     if (error instanceof MpError) throw error;
     throw new MpError(
       esErrorTransitorioMp(error) ? 'MP_TRANSITORIO' : 'MP_ERROR',
-      'No pudimos ejecutar el reembolso en Mercado Pago.',
+      conDetalle('No pudimos ejecutar el reembolso en Mercado Pago.', detalleErrorMp(error)),
       esErrorTransitorioMp(error)
     );
   }

@@ -37,6 +37,8 @@ jobs:
       - run: npm run build
       - name: F-09 configuración APP_ENV / APP_BASE_URL (AC-001, AC-002)
         run: npx tsx tests/f09-config.test.ts
+      - name: F-09 detalle de errores de Mercado Pago (T-008)
+        run: npx tsx tests/f09-mp-detalle.test.ts
       - name: F-09 sin secretos en el bundle del cliente (AC-005)
         run: npx tsx tests/f09-bundle-secrets.ts
 
