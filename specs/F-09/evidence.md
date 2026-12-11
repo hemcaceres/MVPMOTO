@@ -80,3 +80,7 @@ Ejecutado por `@hemcaceres` en la consola de AWS, guiado paso a paso por su agen
 - **Acceso:** tras recargar, `/admin` muestra *Resumen operativo* con *Sesión: Administrador* ([captura en escritorio](artifacts/t007-admin-resumen-escritorio.png)). Falta la captura 390×844 en teléfono (`T-009`).
 - **Escalada rechazada (comprobación en la base):** el agente ejecutó con el conector un bloque que crea un usuario y perfil `particular` de prueba, toma el rol `authenticated` con `request.jwt.claims.sub` de ese usuario (lo mismo que hace PostgREST con su sesión) e intenta `update public.perfiles set rol = 'admin'`. Resultado: `RECHAZADO sqlstate=42501 msg=No tenés permiso para modificar el rol.`; el rol quedó `particular`. Todo el bloque se revirtió al final (`auth.users` = 1 y `perfiles` = 1 después). Falta repetirlo vía API con una segunda cuenta real en `T-009`.
 
+### `T-008` — Servicios externos (en curso, 2026-12-11)
+
+- **OpenRouteService:** HeiGIT dejó obsoleto `api.openrouteservice.org` a favor de `api.heigit.org` (misma clave y cuota; [anuncio](https://ask.openrouteservice.org/t/deprecating-api-openrouteservice-org-in-favour-of-api-heigit-org/7912)). `integrations/ors/client.ts` pasa a `https://api.heigit.org/openrouteservice/v2` (directions) y `https://api.heigit.org/pelias/v1` (autocompletado). `tests/err-f02-03-ors.test.ts` OK; typecheck y lint sin errores. Cuenta del equipo creada en el portal de HeiGIT por `@hemcaceres`.
+
