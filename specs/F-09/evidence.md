@@ -66,4 +66,9 @@ Ejecutado por `@hemcaceres` en la consola de AWS, guiado paso a paso por su agen
   - `auth.users`: 0 filas; 0 con `@motomandado.test` (no se ejecutó el seed).
   - `storage.buckets`: `dni-documentos` con `public = false`.
   - `public`: 18 tablas y 83 funciones. `private.despacho_config`: 0 filas (se carga en `T-006`).
-- **Pendiente de `T-005`:** Auth (`Site URL`, `Redirect URLs`, SMTP de Brevo, plantillas OTP).
+- **Auth (configurada por `@hemcaceres` en el panel, guiado por el agente; capturas revisadas):**
+  - SMTP propio: Brevo (`DEC-04`), `smtp-relay.brevo.com:587`, remitente `motoMandado`. Clave SMTP propia `supabase-mvpmoto` creada en Brevo; nunca pasó por el chat ni el repositorio. No se guarda la captura del formulario SMTP porque muestra direcciones personales (`DEC-07`).
+  - `Site URL` = `https://main.d3eetjkveshnd5.amplifyapp.com`; `Redirect URLs` = `https://main.d3eetjkveshnd5.amplifyapp.com/**` ([captura](artifacts/t005-auth-url-configuration.png)). Se cambian si cambia el dominio.
+  - Plantillas `Confirm signup` y `Magic Link` con asunto `Tu código de ingreso a motoMandado` y cuerpo con `{{ .Token }}`, copiadas de `supabase/templates/` ([confirm](artifacts/t005-plantilla-confirm-signup.png), [magic link](artifacts/t005-plantilla-magic-link.png)).
+  - Proveedor Email activo, OTP por email activo, `Email OTP Length` = 6, `Email OTP Expiration` = 3600 s, igual que `supabase/config.jsonc`.
+- **Pendiente de `T-005`:** comprobar que el código OTP llega de verdad (se hace en `AC-008` con la app conectada a este proyecto).
