@@ -166,7 +166,7 @@ async function run() {
     console.log('1. Verificando MP_MODE fail-closed y helper de reembolso...');
     const origMode = process.env.MP_MODE;
     const origAllowStub = process.env.MP_ALLOW_STUB;
-    const origVercelEnv = process.env.VERCEL_ENV;
+    const origAppEnv = process.env.APP_ENV;
     try {
       delete process.env.MP_MODE;
       assert.throws(() => getMpMode(), /MP_MODE/);
@@ -186,15 +186,15 @@ async function run() {
       assert.equal(isMpStubAllowed(), false);
 
       process.env.MP_ALLOW_STUB = 'true';
-      process.env.VERCEL_ENV = 'production';
-      assert.throws(() => getMpMode(), /VERCEL_ENV=production/);
+      process.env.APP_ENV = 'production';
+      assert.throws(() => getMpMode(), /APP_ENV=production/);
       assert.equal(isMpStubAllowed(), false);
     } finally {
       process.env.MP_MODE = origMode;
       if (origAllowStub === undefined) delete process.env.MP_ALLOW_STUB;
       else process.env.MP_ALLOW_STUB = origAllowStub;
-      if (origVercelEnv === undefined) delete process.env.VERCEL_ENV;
-      else process.env.VERCEL_ENV = origVercelEnv;
+      if (origAppEnv === undefined) delete process.env.APP_ENV;
+      else process.env.APP_ENV = origAppEnv;
     }
     assert.equal(getMpMode(), 'stub');
     assert.equal(isMpStubAllowed(), true);

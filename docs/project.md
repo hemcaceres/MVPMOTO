@@ -51,9 +51,11 @@ Acordado por el usuario el 2026-11-28:
   - `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321`
   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable_key_local>`
   - `SUPABASE_SERVICE_ROLE_KEY=<service_role_key_local>`
+  - `APP_ENV=local` (`local` | `preview` | `production`; si falta y `NODE_ENV=production` se trata como `production`, fail-closed)
+  - `APP_BASE_URL=` (vacía en local: usa `http://127.0.0.1:3000`; obligatoria y `https` en `production`)
   - `DISPATCH_SECRET=<secreto_local_compartido>`
   - `ORS_MODE=stub` (opcional; por defecto usa stub determinista local sin red, o `live` con `ORS_API_KEY`)
-  - `MP_MODE=stub` y `MP_ALLOW_STUB=true` (doble candado fail-closed: exige `'stub'` o `'live'` explícito, `MP_ALLOW_STUB=true` para simular y bloquea `'stub'` en `VERCEL_ENV=production`)
+  - `MP_MODE=stub` y `MP_ALLOW_STUB=true` (doble candado fail-closed: exige `'stub'` o `'live'` explícito, `MP_ALLOW_STUB=true` para simular y bloquea `'stub'` en `APP_ENV=production`)
   - `MP_WEBHOOK_SECRET=<secreto_webhook_mp_local>`
   - `WEBPUSH_MODE=stub` y `WEBPUSH_ALLOW_STUB=true` (doble candado fail-closed análogo para Web Push; en `live` requiere `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT`)
 - **Comandos de arranque desde la raíz:**

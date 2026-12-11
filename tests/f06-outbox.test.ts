@@ -177,7 +177,7 @@ async function run() {
   console.log('1. Validando fail-closed de WEBPUSH_MODE y allowlist anti-SSRF...');
   const origMode = process.env.WEBPUSH_MODE;
   const origAllow = process.env.WEBPUSH_ALLOW_STUB;
-  const origVercel = process.env.VERCEL_ENV;
+  const origAppEnv = process.env.APP_ENV;
   try {
     delete process.env.WEBPUSH_MODE;
     assert.throws(() => getWebPushMode(), (e: unknown) => e instanceof WebPushError && e.code === 'WEBPUSH_CONFIG_INVALIDA');
@@ -187,13 +187,13 @@ async function run() {
     assert.throws(() => getWebPushMode(), (e: unknown) => e instanceof WebPushError && e.code === 'WEBPUSH_STUB_BLOQUEADO_PRODUCCION');
 
     process.env.WEBPUSH_ALLOW_STUB = 'true';
-    process.env.VERCEL_ENV = 'production';
+    process.env.APP_ENV = 'production';
     assert.throws(() => getWebPushMode(), (e: unknown) => e instanceof WebPushError && e.code === 'WEBPUSH_STUB_BLOQUEADO_PRODUCCION');
   } finally {
     process.env.WEBPUSH_MODE = origMode;
     process.env.WEBPUSH_ALLOW_STUB = origAllow;
-    if (origVercel === undefined) delete process.env.VERCEL_ENV;
-    else process.env.VERCEL_ENV = origVercel;
+    if (origAppEnv === undefined) delete process.env.APP_ENV;
+    else process.env.APP_ENV = origAppEnv;
   }
 
   // Allowlist live

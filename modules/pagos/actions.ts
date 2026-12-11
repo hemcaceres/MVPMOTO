@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { crearPreferenciaMp, MpError } from '@/integrations/mercadopago';
+import { AppConfigError, resolveAppBaseUrl } from '@/lib/config/app-env';
 import { dispararDespachoInmediato } from '@/lib/despacho/trigger';
 import { err, ok, type Result } from '@/lib/result';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -12,17 +13,6 @@ import type {
   CancelarEnvioMotociclistaResult,
   PreferenciaPagoEnvio,
 } from './types';
-
-function resolveAppBaseUrl(): string {
-  const configured =
-    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-    process.env.VERCEL_URL?.trim() ||
-    'http://127.0.0.1:3000';
-  if (configured.startsWith('http://') || configured.startsWith('https://')) {
-    return configured.replace(/\/$/, '');
-  }
-  return `https://${configured.replace(/\/$/, '')}`;
-}
 
 export async function crearPreferenciaPagoEnvioAction(
   envioId: string
@@ -73,10 +63,10 @@ export async function crearPreferenciaPagoEnvioAction(
   }
 
   const expirationDateTo = new Date(expiraMs).toISOString();
-  const baseUrl = resolveAppBaseUrl();
-  const retornoUrl = `${baseUrl}/cliente/envios/${id}?pago=retorno`;
 
   try {
+    const baseUrl = resolveAppBaseUrl();
+    const retornoUrl = `${baseUrl}/cliente/envios/${id}?pago=retorno`;
     const pref = await crearPreferenciaMp({
       envioId: id,
       titulo: `motoMandado — ${envio.descripcion_paquete}`.slice(0, 120),
@@ -110,6 +100,9 @@ export async function crearPreferenciaPagoEnvioAction(
   } catch (error) {
     if (error instanceof MpError) {
       return err(error.code, mapearCodigoErrorPago(error.code, error.message));
+    }
+    if (error instanceof AppConfigError) {
+      return err('MP_CONFIG_INVALIDA', mapearCodigoErrorPago('MP_CONFIG_INVALIDA', error.message));
     }
     return err('MP_ERROR', 'No pudimos iniciar el pago con Mercado Pago. Intentá otra vez.');
   }
