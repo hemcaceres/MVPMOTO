@@ -1,24 +1,13 @@
 import { after } from 'next/server';
+import { resolveDispatchUrl } from '@/lib/config/app-env';
 
-function resolveServerDispatchUrl(): string {
-  const configured =
-    process.env.DISPATCH_INTERNAL_URL?.trim() ||
-    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-    process.env.VERCEL_URL?.trim() ||
-    'http://127.0.0.1:3000';
-
-  if (configured.startsWith('http://') || configured.startsWith('https://')) {
-    return `${configured.replace(/\/$/, '')}/api/tareas/despachar`;
-  }
-  return `https://${configured.replace(/\/$/, '')}/api/tareas/despachar`;
-}
 
 async function ejecutarDisparoBestEffort(origen: string): Promise<void> {
   const secret = process.env.DISPATCH_SECRET?.trim();
   if (!secret) return;
 
   try {
-    await fetch(resolveServerDispatchUrl(), {
+    await fetch(resolveDispatchUrl(), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

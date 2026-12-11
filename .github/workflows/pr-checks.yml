@@ -35,12 +35,17 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build
+      - name: F-09 configuración APP_ENV / APP_BASE_URL (AC-001, AC-002)
+        run: npx tsx tests/f09-config.test.ts
+      - name: F-09 sin secretos en el bundle del cliente (AC-005)
+        run: npx tsx tests/f09-bundle-secrets.ts
 
   integracion:
     name: Supabase local, RPC/RLS y E2E
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
+      APP_ENV: local
       DISPATCH_SECRET: ci-dispatch-secret
       ORS_MODE: stub
       MP_MODE: stub
@@ -73,6 +78,7 @@ jobs:
             echo "NEXT_PUBLIC_SUPABASE_URL=${API_URL}"
             echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${PUBLISHABLE_KEY:-$ANON_KEY}"
             echo "SUPABASE_SERVICE_ROLE_KEY=${SERVICE_ROLE_KEY}"
+            echo "APP_ENV=${APP_ENV}"
             echo "DISPATCH_SECRET=${DISPATCH_SECRET}"
             echo "ORS_MODE=${ORS_MODE}"
             echo "MP_MODE=${MP_MODE}"

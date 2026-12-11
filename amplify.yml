@@ -1,0 +1,37 @@
+# AWS Amplify Hosting (F-09, DEC-16). Next.js SSR (plataforma WEB_COMPUTE), Node.js 22.
+# Sin secretos: los valores se cargan como variables de entorno de la app en la consola.
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - nvm use 22 >/dev/null
+        - node --version
+        - npm ci
+    build:
+      commands:
+        # Allowlist explícita de variables de servidor que el runtime SSR necesita.
+        # Amplify sólo las expone durante el build; se vuelcan a .env.production
+        # sin imprimir valores (sólo los nombres presentes).
+        - |
+          : > .env.production
+          for v in \
+            APP_ENV APP_BASE_URL \
+            SUPABASE_SERVICE_ROLE_KEY DISPATCH_SECRET \
+            ORS_MODE ORS_API_KEY \
+            MP_MODE MP_ACCESS_TOKEN MP_WEBHOOK_SECRET \
+            WEBPUSH_MODE VAPID_PRIVATE_KEY VAPID_SUBJECT; do
+            if [ -n "${!v+x}" ]; then
+              printf '%s=%s\n' "$v" "${!v}" >> .env.production
+              echo "runtime: $v"
+            fi
+          done
+        - npm run build
+  artifacts:
+    baseDirectory: .next
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - .next/cache/**/*
+      - node_modules/**/*

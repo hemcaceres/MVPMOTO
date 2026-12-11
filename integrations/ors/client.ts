@@ -1,6 +1,9 @@
 import { OrsError, type LatLng, type ResultadoRuta, type SugerenciaDireccion } from './types';
 
-const ORS_BASE_URL = 'https://api.openrouteservice.org';
+// HeiGIT reemplazó api.openrouteservice.org por api.heigit.org (misma clave y cuota):
+// directions en /openrouteservice/v2 y geocodificación (Pelias) en /pelias/v1.
+const ORS_DIRECTIONS_URL = 'https://api.heigit.org/openrouteservice/v2';
+const ORS_GEOCODE_URL = 'https://api.heigit.org/pelias/v1';
 const IGUAZU_CENTER: LatLng = { lat: -25.5991, lng: -54.5735 };
 const ORS_TIMEOUT_MS = 8000;
 
@@ -52,7 +55,7 @@ export async function autocompleteDireccionLive(
   const timeoutMs = options?.timeoutMs ?? ORS_TIMEOUT_MS;
   let json: { features?: GeocodeFeature[] };
   try {
-    const res = await fetch(`${ORS_BASE_URL}/geocode/autocomplete?${params.toString()}`, {
+    const res = await fetch(`${ORS_GEOCODE_URL}/autocomplete?${params.toString()}`, {
       method: 'GET',
       headers: { Accept: 'application/json' },
       cache: 'no-store',
@@ -99,7 +102,7 @@ export async function calcularRutaLive(
   const timeoutMs = options?.timeoutMs ?? ORS_TIMEOUT_MS;
   let json: { features?: DirectionsFeature[] };
   try {
-    const res = await fetch(`${ORS_BASE_URL}/v2/directions/driving-car/geojson`, {
+    const res = await fetch(`${ORS_DIRECTIONS_URL}/directions/driving-car/geojson`, {
       method: 'POST',
       headers: {
         Authorization: apiKey,

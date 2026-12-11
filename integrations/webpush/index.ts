@@ -1,3 +1,4 @@
+import { AppConfigError, getAppEnv, type AppEnv } from '@/lib/config/app-env';
 import { enviarWebPushLive, validarEndpointWebPushLive } from './client';
 import { enviarWebPushStub, STUB_WEBPUSH_HOST } from './stub';
 import {
@@ -19,7 +20,7 @@ export type {
 
 /**
  * Fail-closed: exige WEBPUSH_MODE explícito ('stub' | 'live') y doble candado para 'stub'
- * (WEBPUSH_ALLOW_STUB=true y VERCEL_ENV !== 'production').
+ * (WEBPUSH_ALLOW_STUB=true y APP_ENV distinto de 'production'; ver lib/config/app-env).
  */
 export function getWebPushMode(): WebPushMode {
   const rawMode = (process.env.WEBPUSH_MODE ?? '').trim();
@@ -30,13 +31,23 @@ export function getWebPushMode(): WebPushMode {
     );
   }
 
+  let appEnv: AppEnv;
+  try {
+    appEnv = getAppEnv();
+  } catch (error) {
+    throw new WebPushError(
+      'WEBPUSH_CONFIG_INVALIDA',
+      error instanceof AppConfigError ? error.message : 'APP_ENV inválido.'
+    );
+  }
+
   if (
     rawMode === 'stub' &&
-    (process.env.WEBPUSH_ALLOW_STUB !== 'true' || process.env.VERCEL_ENV === 'production')
+    (process.env.WEBPUSH_ALLOW_STUB !== 'true' || appEnv === 'production')
   ) {
     throw new WebPushError(
       'WEBPUSH_STUB_BLOQUEADO_PRODUCCION',
-      'WEBPUSH_MODE=stub requiere WEBPUSH_ALLOW_STUB=true y está bloqueado cuando VERCEL_ENV=production.'
+      'WEBPUSH_MODE=stub requiere WEBPUSH_ALLOW_STUB=true y está bloqueado cuando APP_ENV=production.'
     );
   }
 

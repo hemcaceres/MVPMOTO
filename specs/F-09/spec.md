@@ -29,10 +29,10 @@
        - Ningún secreto se escribe en logs del build.
      - **Construcción automática desactivada** en la rama hasta cerrar la aceptación. Cada despliegue lo dispara `@hemcaceres` a mano desde la consola, con su confirmación explícita (`DEC-17`).
      - Previews de PR desactivadas.
-     - Región `sa-east-1` (São Paulo).
+     - Región `us-east-2` (Ohio). Cambio del 2026-12-11: ver «Preguntas resueltas», punto 2.
      - **Acceso:** protección de acceso de Amplify (usuario y contraseña de la rama) durante el spike `T-001`. Antes de la aceptación (`AC-007`..`AC-011`) se quita: la protección cubre todo el sitio, incluidas `/api/mercadopago` y `/api/tareas/despachar`, y Mercado Pago no envía credenciales. Desde entonces la URL queda pública, pero no se difunde fuera del equipo y las cuentas de prueba.
   3. **Supabase remoto (plan Free):**
-     - Proyecto nuevo en la región `sa-east-1` (São Paulo), la misma que Amplify.
+     - Proyecto nuevo en la región `us-east-2` (Ohio), la misma que Amplify.
      - Se aplican las migraciones `0001..0022` con `npx supabase link` + `npx supabase db push`.
      - Se comprueban `postgis`, `pg_cron` y `pg_net`, y los 3 jobs de `cron.schedule` creados por las migraciones.
      - **No se ejecuta `supabase/seed.sql` en remoto**: crea usuarios sintéticos con contraseña conocida.
@@ -195,8 +195,11 @@ Respondidas por `@hemcaceres` el 2026-12-11 en conversación, sobre opciones con
    - Motivo: arranca sin dominio propio ni trámite con AWS, y el límite de 300 correos diarios alcanza para el prototipo.
    - Descartadas: Resend (exige dominio propio) y Amazon SES (en sandbox sólo envía a destinatarios verificados).
    - Riesgo aceptado: sin dominio autenticado (SPF/DKIM) los OTP pueden caer en spam. Si pasa en `AC-008`, se autentica un dominio del equipo en Brevo; no cambia el contrato.
-2. **Regiones: `sa-east-1` (São Paulo) para Supabase y Amplify.**
-   - Motivo: menor latencia hacia Puerto Iguazú y entre la app y la base. En la capa gratuita la diferencia de costo con otras regiones no aplica.
+2. **Regiones: `us-east-2` (Ohio) para Supabase y Amplify** (cambio del 2026-12-11).
+   - Respuesta original: `sa-east-1` (São Paulo), por menor latencia hacia Puerto Iguazú.
+   - Cambio: durante el spike `T-001` la cuenta de AWS del equipo resultó estar en el plan gratuito, que sólo habilita `us-east-2` (la consola bloquea `sa-east-1` y pide pasar a plan pago). `@hemcaceres` eligió el 2026-12-11 mantener el plan gratuito y llevar también Supabase a `us-east-2`, para que la app y la base queden en la misma región.
+   - Descartadas: plan pago para usar `sa-east-1` (cobro por uso fuera de la capa gratuita) y Amplify en Ohio con Supabase en São Paulo (cada consulta cruzaría el continente).
+   - Riesgo aceptado: más latencia para usuarios de Puerto Iguazú. Para el prototipo no cambia el contrato; se revisa al pasar a piloto.
 3. **Acceso: contraseña durante el spike, URL pública sin difundir después.**
    - Motivo: la protección de Amplify cubre todo el sitio y bloquearía el webhook de Mercado Pago (`AC-010`) y las llamadas de `pg_net` (`AC-007`).
 
