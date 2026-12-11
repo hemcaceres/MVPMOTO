@@ -22,8 +22,7 @@ Estados: Propuesta (proposed), Discovery, Especificada, Aprobada, En implementac
 
 - **Trabajo activo:** `F-09` en implementación. Contrato, `DEC-16` y `DEC-17` aprobados en PR #26 (`196b13a`). `T-002` (`APP_ENV`/`APP_BASE_URL`) y `T-003` (`amplify.yml`, prueba de secretos en el bundle) implementadas en el PR de implementación; guía del spike en [docs/despliegue.md](../docs/despliegue.md).
 - **Siguiente acción:**
-  1. `@hemcaceres` desactiva la compilación automática de la rama `main` en Amplify.
-  2. Supabase remoto (`T-005`, `us-east-2`), luego `T-006`..`T-010` y revisión independiente `T-011`.
+  1. Supabase remoto (`T-005`, `us-east-2`), luego `T-006`..`T-010` y revisión independiente `T-011`.
 
 ## Publicación
 
