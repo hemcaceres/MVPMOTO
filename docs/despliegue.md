@@ -52,3 +52,23 @@ Con la URL `https://main.<id>.amplifyapp.com` (abrir con el usuario y contraseñ
   ```
 
 Registrar resultados y capturas en [evidence.md](../specs/F-09/evidence.md) (`T-001`), sin contraseñas ni secretos.
+
+## Primer Administrador remoto (`DEC-11`, `T-007`)
+
+En remoto no se ejecuta `seed.sql`. El primer Administrador se asigna a mano:
+
+1. La persona del equipo entra a la app con su email y el código OTP. Al llegar a `/elegir-rol` **no elige ningún rol**.
+2. En Supabase → *SQL Editor* → *New query*, el operador ejecuta (reemplazando `TU_EMAIL`):
+
+   ```sql
+   insert into public.perfiles (id, rol, nombre)
+   select id, 'admin', 'Administrador'
+   from auth.users
+   where email = 'TU_EMAIL'
+   on conflict (id) do update set rol = 'admin';
+   ```
+
+   `Success. No rows returned` es la respuesta normal.
+3. Recargar la app y abrir `/admin`: debe mostrar *Resumen operativo* y *Sesión: Administrador*.
+
+No hay otra vía para llegar a `admin`: el `INSERT` directo en `perfiles` está bloqueado por RLS, las RPC de alta sólo crean `comercio`, `particular` o `motociclista`, y el trigger `proteger_rol_perfil` rechaza (`42501`) cualquier cambio de rol hecho por un usuario autenticado que no sea admin.
