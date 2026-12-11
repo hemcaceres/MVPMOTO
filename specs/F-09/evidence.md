@@ -41,3 +41,15 @@ Rama `claude/project-thread-2uon74` sobre `main` @ `196b13a`. Comandos ejecutado
 
 - `@hemcaceres` entró a la consola de AWS. Al abrir Amplify en `sa-east-1`, la consola mostró «La región América del Sur (São Paulo) no está disponible»: la cuenta está en el plan gratuito, asignado a `us-east-2`, y otras regiones exigen activar el plan pago.
 - Decisión de `@hemcaceres` (2026-12-11, tarjeta de decisión en el hilo del proyecto): mantener el plan gratuito y usar `us-east-2` (Ohio) para Amplify y Supabase. Se actualizaron [spec.md](spec.md) («Preguntas resueltas», punto 2), [tasks.md](tasks.md), el catálogo y [docs/despliegue.md](../../docs/despliegue.md).
+
+### Spike `T-001` — resultado (2026-12-11)
+
+Ejecutado por `@hemcaceres` en la consola de AWS, guiado paso a paso por su agente (Claude Code), que registra los resultados a partir de las capturas. El agente no tiene acceso de red al dominio de Amplify, así que no hay observación directa propia.
+
+- **App:** Amplify Hosting, región `us-east-2`, app `MVPMOTO`, rama `main` (`196b13a` + build spec de [amplify.yml](../../amplify.yml) pegado en la consola, porque `main` todavía no lo contiene), Node.js 22 por *Live package updates*, protección por contraseña activa desde la creación, variables sintéticas de la guía (`APP_ENV=local`, `*_MODE=stub`, `DISPATCH_SECRET` inventado para el spike). Dominio `https://main.d3eetjkveshnd5.amplifyapp.com`.
+- **Build:** «Implementación realizada» sin error ([captura](artifacts/t001-amplify-implementacion-realizada.png)). Next.js `16.x` con `proxy.ts` compila y se sirve en Amplify: se cierra el riesgo «no comprobado» de `DEC-16`.
+- **SSR y `proxy.ts`:** `/` sin sesión redirige a `/ingresar` ([captura](artifacts/t001-inicio-redirige-ingresar.png)); `/admin` sin sesión redirige a `/ingresar` ([captura](artifacts/t001-admin-redirige-ingresar.png)).
+- **Variable de servidor en runtime:** `POST /api/health/dispatch` sin secreto desde la consola del navegador → `401` con cuerpo `{"ok":false,"error":{"code":"UNAUTHORIZED","message":"Secreto de despacho inválido."}}` ([captura](artifacts/t001-dispatch-401-variable-servidor.png)). La ruta responde `500 CONFIG_ERROR` si `DISPATCH_SECRET` no está en el runtime, así que el `401` demuestra que la allowlist de `amplify.yml` llevó la variable al servidor.
+- **Observaciones:** con la protección por contraseña, el navegador recibe `401` al pedir `manifest.webmanifest` (lo pide sin credenciales); desaparece al quitar la protección antes de la aceptación. Chrome bloquea pegar en DevTools hasta tipear `allow pasting`.
+- **Límites:** capturas en escritorio, no en 390×844; sin sesión válida ni datos (no hay Supabase remoto todavía). Esas condiciones de `AC-004` se comprueban en `T-009`. No se probó el `200` con el secreto correcto. La compilación automática quedó activa al crear la app; hay que desactivarla (spec, `DEC-17`).
+- **Conclusión:** spike `T-001` aprobado; `DEC-16` se mantiene. Siguiente: desactivar la compilación automática y pasar a Supabase remoto (`T-005`).

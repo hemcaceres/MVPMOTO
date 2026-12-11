@@ -15,7 +15,7 @@ Objetivo: confirmar que `main` se construye y sirve SSR con Next.js 16 y `proxy.
 
 1. **Región.** Usar **US East (Ohio) `us-east-2`**. El plan gratuito de AWS sólo habilita esa región; con plan pago se puede elegir otra.
 2. **Crear la app.** Amplify → *Create new app* → *GitHub* → autorizar → repositorio `hemcaceres/mvpmoto`, rama `main`.
-3. **Build settings.** Amplify detecta [amplify.yml](../amplify.yml) del repositorio. Si la rama todavía no lo tiene, pegar su contenido en *Edit YML file*. Marcar *My app is a monorepo*: **no**.
+3. **Build settings.** *Mi aplicación es un Monorepo*: sin marcar. Amplify detecta [amplify.yml](../amplify.yml) del repositorio. Si la rama todavía no lo tiene, pegar su contenido en *Edit YML file*.
 4. **Variables de entorno** (*Advanced settings* → *Environment variables*). Valores sintéticos, sólo para el spike:
 
    | Variable | Valor del spike | Destino |
@@ -31,8 +31,8 @@ Objetivo: confirmar que `main` se construye y sirve SSR con Next.js 16 y `proxy.
    `*_ALLOW_STUB` no se define en Amplify, así que el pago y el push simulados quedan bloqueados en el spike; no se usan.
 5. **Versión de Node.** *Hosting* → *Build settings* → *Build image settings* → *Live package updates*: agregar `Node.js version` = `22`. El `amplify.yml` también ejecuta `nvm use 22`.
 6. **Desactivar construcción automática** y previews de PR: *Branch settings* de `main` → desactivar *Auto build*; *Previews* desactivado.
-7. **Protección de acceso** (sólo durante el spike): *Hosting* → *Access control* → *Manage access* → rama `main` con usuario y contraseña.
-8. **Desplegar a mano:** rama `main` → *Run build* (o *Redeploy this version*).
+7. **Protección de acceso** (sólo durante el spike): en la misma pantalla de creación, marcar *Proteger mi sitio con contraseña* (usuario y contraseña), así el primer build ya nace protegido. Después se gestiona en *Hosting* → *Access control*.
+8. **Desplegar:** *Guardar y desplegar* lanza el primer build. Los siguientes se disparan a mano desde la rama `main` (*Run build* o *Redeploy this version*).
 
 ### Comprobaciones del spike
 
@@ -41,7 +41,8 @@ Con la URL `https://main.<id>.amplifyapp.com` (abrir con el usuario y contraseñ
 - El build termina sin error. Guardar el enlace al log (no copiar valores).
 - En un teléfono o navegador a 390×844, sin sesión, `/` muestra la página pública.
 - `/admin` redirige al acceso (`proxy.ts`).
-- Variable de servidor en runtime: `POST /api/health/dispatch` responde `401` con un secreto incorrecto y `200` con el `DISPATCH_SECRET` del spike. La ruta lee `process.env.DISPATCH_SECRET` en el servidor; si la variable no llegara al runtime respondería `500`.
+- Variable de servidor en runtime (sin `curl`): en DevTools → *Console*, escribir a mano (Chrome bloquea pegar hasta tipear `allow pasting`) `fetch('/api/health/dispatch',{method:'POST'}).then(r=>r.text()).then(console.log)`. Esperado: `UNAUTHORIZED`; `CONFIG_ERROR` indica que la variable no llegó.
+- Alternativa con `curl`: `POST /api/health/dispatch` responde `401` con un secreto incorrecto y `200` con el `DISPATCH_SECRET` del spike. La ruta lee `process.env.DISPATCH_SECRET` en el servidor; si la variable no llegara al runtime respondería `500`.
 
   ```bash
   curl -s -o /dev/null -w '%{http_code}\n' -u '<usuario>:<contraseña>' \
