@@ -54,3 +54,16 @@ Ejecutado por `@hemcaceres` en la consola de AWS, guiado paso a paso por su agen
 - **Límites:** capturas en escritorio, no en 390×844; sin sesión válida ni datos (no hay Supabase remoto todavía). Esas condiciones de `AC-004` se comprueban en `T-009`. No se probó el `200` con el secreto correcto. La compilación automática quedó activa al crear la app; hay que desactivarla (spec, `DEC-17`).
 - **Conclusión:** spike `T-001` aprobado; `DEC-16` se mantiene. Siguiente: desactivar la compilación automática y pasar a Supabase remoto (`T-005`).
 - **Compilación automática:** desactivada por `@hemcaceres` en la rama `main` el 2026-12-11 ([captura](artifacts/t001-compilacion-automatica-desactivada.png)). Detección y desconexión automática de ramas también desactivadas. Desde ahora cada despliegue lo dispara `@hemcaceres` a mano (`DEC-17`).
+
+### `T-005` — Supabase remoto: proyecto y migraciones (2026-12-11)
+
+- **Proyecto:** `mvpmoto` (ref `xjeuzcxmiehfipkewmnu`), región `us-east-2`, organización del equipo en plan Free. Lo creó el agente con el conector de Supabase tras la confirmación de `@hemcaceres` (tarjeta de decisión, 2026-12-11). Estado `ACTIVE_HEALTHY`.
+- **Migraciones:** el entorno del agente no llega por red a `*.supabase.co` ni a `api.supabase.com`, y el conector no admite ~430 KB de SQL por llamada, así que no se usó `supabase link` + `db push`. Desviación de procedimiento: el agente concatenó `supabase/migrations/0001..0022` (sin `seed.sql`) en un único script dentro de `begin; … commit;` y `@hemcaceres` lo ejecutó en el SQL Editor → `Success. No rows returned` ([captura](artifacts/t005-sql-editor-migraciones-success.png)). Luego el agente registró las 22 versiones en `supabase_migrations.schema_migrations` (mismo formato que usa la CLI) para que el historial remoto coincida con el repositorio.
+- **AC-006 (consultas de sólo lectura con el conector):**
+  - Historial remoto: `0001`..`0022`, 22 versiones con los mismos nombres que `supabase/migrations/`.
+  - Extensiones: `btree_gist 1.7`, `pg_cron 1.6.4`, `pg_net 0.20.4`, `postgis 3.3.7`.
+  - `cron.job`: 1 job `generar_ofertas_cada_minuto` (`* * * * *`, activo) con `select public.expirar_envios(); select public.generar_ofertas(null); select public.disparar_despachador_outbox();`. **Hallazgo sobre la spec:** las migraciones `0007`, `0012` y `0018` reprograman el mismo job por nombre, agregando un paso cada vez; no son 3 jobs distintos. El resultado contiene los tres pasos, que es lo que AC-006 busca comprobar.
+  - `auth.users`: 0 filas; 0 con `@motomandado.test` (no se ejecutó el seed).
+  - `storage.buckets`: `dni-documentos` con `public = false`.
+  - `public`: 18 tablas y 83 funciones. `private.despacho_config`: 0 filas (se carga en `T-006`).
+- **Pendiente de `T-005`:** Auth (`Site URL`, `Redirect URLs`, SMTP de Brevo, plantillas OTP).
