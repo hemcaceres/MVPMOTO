@@ -159,3 +159,5 @@ Observaciones (no impiden aceptar):
 #### Conclusión
 
 **Aprobado con observaciones.** El PR #32 se puede mergear. `F-09` queda **En verificación** hasta cerrar R-01, R-02 y R-03; con eso y O-01 corregido, el revisor confirma el cierre sin repetir la revisión completa.
+
+**Actualización (2026-12-12, agente de `@hemcaceres`, revisión de los PR #32 y #33):** O-01 (seguimiento) y O-03 (huecos de la guía) quedaron corregidas en `11a4ad3`, posterior a esta revisión; lo comprobó la revisión del PR #32 en `f6178b6`, que se mergeó en `main` (`fed77db`). Siguen abiertos R-01 y R-02 (`@hemcaceres` los está probando en otra sesión) y R-03, y falta la confirmación de este revisor sobre el delta `5e2eaac..f6178b6`.
