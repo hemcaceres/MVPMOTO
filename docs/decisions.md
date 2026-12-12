@@ -124,3 +124,28 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
 - **Quién decide:** `@hemcaceres` (contexto dado en conversación 2026-12-11: el acuerdo con Fernando Chamorro es que su equipo construye el producto y el equipo de `@hemcaceres` lo finaliza y lo despliega en la infraestructura que elija).
 - **Contexto:** `DEC-12`/`DEC-13` asignan la implementación a Fernando y sus agentes y la revisión y el merge a `@hemcaceres`. `F-09` es el tramo de finalización y despliegue.
 - **Resolución propuesta:** `@hemcaceres` y su agente implementan `F-09`. Como quien implementa no puede revisar (`AGENTS.md`, `DEC-12`), la revisión independiente `P-06` del PR de implementación la hace otro agente que no haya implementado los cambios, designado por `@hemcaceres`. Fernando Chamorro terminó su participación en el proyecto (`@hemcaceres`, conversación 2026-12-11), por eso ya no revisa su equipo. El merge sigue decidiéndolo `@hemcaceres`, después de esa revisión. El despliegue requiere confirmación explícita de `@hemcaceres` en el momento de ejecutarlo; lo escrito en GitHub no lo autoriza.
+
+## DEC-18 — Grafía del nombre de la marca (`F-10`)
+- **Fecha:** 2026-12-12
+- **Estado:** Propuesta
+- **Quién decide:** `@hemcaceres`, en el PR de spec de `F-10`.
+- **Contexto:** `@hemcaceres` pidió el 2026-12-12 cambiar el nombre «motoMandado» por «Moto Envíos» y registró `motoenvios.com.ar`.
+- **Alternativas:** «Moto Envíos» (espacio y tilde), «MotoEnvíos» o «motoEnvíos» (como el nombre actual).
+- **Resolución propuesta:** «Moto Envíos», tal como lo escribió `@hemcaceres`. Cabe en el `short_name` de la PWA (11 caracteres).
+
+## DEC-20 — Proveedor de DNS para `motoenvios.com.ar` (`F-10`)
+- **Fecha:** 2026-12-12
+- **Estado:** Propuesta
+- **Quién decide:** `@hemcaceres`, en el PR de spec de `F-10`.
+- **Contexto:** NIC Argentina sólo delega el dominio a servidores de nombres; no aloja registros. La app irá en `app.motoenvios.com.ar` (Amplify) y la landing de `F-11` en la raíz.
+- **Alternativas:**
+  - Cloudflare Free: sin costo y permite `CNAME` en la raíz; los registros de Amplify van en modo «sólo DNS».
+  - Amazon Route 53: integrado con Amplify, que crea los registros solo; la zona cuesta alrededor de USD 0,50 por mes, fuera de la capa gratuita.
+- **Resolución propuesta:** Cloudflare Free.
+
+## DEC-21 — Responsables de `F-10`
+- **Fecha:** 2026-12-12
+- **Estado:** Propuesta
+- **Quién decide:** `@hemcaceres`.
+- **Contexto:** la dinámica acordada es que `@hemcaceres` define el producto, el equipo de Fernando Chamorro lo construye y el equipo de `@hemcaceres` lo despliega en Amplify. `@hemcaceres` consulta el 2026-12-12 si Fernando y sus agentes pueden tomar `F-10`.
+- **Resolución propuesta:** implementa el equipo de Fernando si está disponible; si no, el equipo de `@hemcaceres`. En ambos casos revisa otro agente que no haya implementado (`P-06`), las consolas (DNS, Amplify, Supabase, Mercado Pago, Brevo) las opera quien tenga las cuentas y cada despliegue lo confirma `@hemcaceres` en el momento (`DEC-17`).
