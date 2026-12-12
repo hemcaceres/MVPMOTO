@@ -69,9 +69,9 @@
 - **AC-003** — Email de ingreso:
   - Condición: un email del equipo pide el código OTP en `app.motoenvios.com.ar`.
     - Resultado: llega con asunto, encabezado y nombre de remitente con el nombre nuevo, desde una dirección `@motoenvios.com.ar` con SPF y DKIM en `pass`.
+    - Resultado: el ingreso termina en `https://app.motoenvios.com.ar`.
   - Condición: un email externo escribe a `soporte@motoenvios.com.ar`.
     - Resultado: llega a la casilla del equipo.
-    - Resultado: el ingreso termina en `https://app.motoenvios.com.ar`.
 - Comprobación prevista de AC-003: interacción real. Captura `ac003-*.png` con el email enmascarado y, si aplica, las cabeceras `Authentication-Results` transcritas sin datos personales, más la prueba de reenvío de `soporte@`.
 
 - **AC-004** — Push y cobro:
@@ -126,20 +126,21 @@
 
 Respondidas por `@hemcaceres` el 2026-12-12 en conversación, sobre opciones con recomendación preparadas por su agente.
 
-1. **Nombre: «motoEnvios»** (`DEC-18`): camel case, todo junto, `m` minúscula, sólo la `E` mayúscula y sin tilde, igual que el dominio `motoenvios.com.ar`. Motivo: en el uso cotidiano la tilde se omite y así marca y dominio coinciden. Descartadas: «Moto Envíos», «motoEnvios» y «motoEnvíos».
+1. **Nombre: «motoEnvios»** (`DEC-18`): camel case, todo junto, `m` minúscula, sólo la `E` mayúscula y sin tilde, igual que el dominio `motoenvios.com.ar`. Motivo: en el uso cotidiano la tilde se omite y así marca y dominio coinciden. Descartadas: «Moto Envíos», «MotoEnvios» y «motoEnvíos».
 2. **DNS: Cloudflare Free** (`DEC-20`). Motivo: `@hemcaceres` pidió una opción gratuita. Descartada: Route 53 (costo mensual).
 3. **Email con dominio propio: sí.** El equipo no tiene casilla en el dominio; se recibe por reenvío de Cloudflare y se envía por Brevo (punto 5 del alcance).
 4. **Título de la pestaña: «motoEnvios — Envíos y mandados en moto».** Propuesto por su agente y aceptado.
 5. **Orden: primero cerrar las pruebas de `F-09`** en la URL actual de Amplify; recién después se muda la app a `app.motoenvios.com.ar`.
+6. **Quién implementa** (`DEC-21`): el equipo de `@hemcaceres`, porque Fernando Chamorro no puede tomar tareas (`@hemcaceres`, 2026-12-12; ver también `DEC-17`). Revisa otro agente que no haya implementado (`AGENTS.md`), las configuraciones de consolas las hace `@hemcaceres` o quien tenga las cuentas, y cada despliegue lo confirma `@hemcaceres` en el momento (`DEC-17`).
 
 ## Preguntas abiertas
 
-1. **Quién implementa** (`DEC-21`): el equipo de Fernando Chamorro, si está disponible, o el equipo de `@hemcaceres`. `@hemcaceres` le consultó a Fernando el 2026-12-12 y espera respuesta. En cualquier caso revisa otro agente que no haya implementado (`AGENTS.md`), las configuraciones de consolas las hace `@hemcaceres` o quien tenga las cuentas, y cada despliegue lo confirma `@hemcaceres` en el momento (`DEC-17`).
+Ninguna.
 
 ## Aprobación del contrato
 
-- **Estado:** Pendiente.
-- **Quién decide:** `@hemcaceres` en el PR de spec de `F-10` (`DEC-13`), junto con la respuesta a la pregunta abierta.
+- **Estado:** Aprobada. `@hemcaceres` mergeó el PR #30 de spec de `F-10` en `main` (`6dc04d4`) el 2026-12-12. La resolución de quién implementa (`DEC-21`, pregunta resuelta 6) y las correcciones `VER-F10-01` y `-04` se incorporaron en el PR #31 y quedan aprobadas con su merge.
+- **Quién decide:** `@hemcaceres` en el PR de spec de `F-10` (`DEC-13`).
 - **Referencia:** pedido de `@hemcaceres` en conversación el 2026-12-12 (cambio de nombre, registro de `motoenvios.com.ar` y «preparemos todo»). Ese pedido inicia la propuesta; no aprueba este contrato ni autoriza implementar o desplegar.
 
 El estado de implementación se consulta en el [catálogo](../index.md); el detalle en [tareas](tasks.md) y las comprobaciones en [evidencia](evidence.md).
