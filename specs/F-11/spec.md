@@ -54,7 +54,7 @@
 - **Excluye:**
   - Cambios en la app (`F-01`..`F-09`): la ruta `/`, `/ingresar` y «Elegir rol» quedan como están. En particular, **no** se preselecciona el rol desde la landing (por ejemplo `/ingresar?rol=motociclista`); queda como posible mejora futura.
   - Delegar el dominio en NIC.ar, crear la zona DNS y conectar `app.motoenvios.com.ar`: los hace `F-10`. Esta feature sólo agrega los registros de la raíz y `www` en esa zona.
-  - Formularios que guarden datos personales (lista de espera, «dejanos tu contacto», alta de comercios desde la landing), cookies propias, analítica distinta de la del punto 9 del alcance, o píxeles publicitarios. Si se quieren, se especifican aparte porque traen obligaciones de datos personales (Ley 25.326) y de aviso de cookies.
+  - Formularios que guarden datos personales (lista de espera, «dejanos tu contacto», alta de comercios desde la landing), cookies propias, analítica distinta de la del punto 8 del alcance, o píxeles publicitarios. Si se quieren, se especifican aparte porque traen obligaciones de datos personales (Ley 25.326) y de aviso de cookies.
   - Precios o montos concretos: la tarifa, la comisión y el Recargo son provisorios (`DEC-08`, PRD §11).
   - Operar en más de una ciudad dentro de la app (varias Zonas de servicio, precios por ciudad): la app sigue limitada a Puerto Iguazú (PRD §5). Sumar ciudades al producto es una feature aparte; esta landing sólo comunica la visión nacional.
   - Formulario «Avisame cuando llegue a mi ciudad»: guarda datos personales; queda para una feature aparte (ver exclusión de formularios).
