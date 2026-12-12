@@ -16,7 +16,7 @@
 - **Incluye:**
   1. **Nombre visible.** Reemplazar «motoMandado» por «motoEnvios» (`DEC-18`) en todo texto que ve una persona:
      - Metadatos y PWA: [app/layout.tsx](../../app/layout.tsx) (título, `applicationName`, título de Apple) y [app/manifest.ts](../../app/manifest.ts) (`name`, `short_name`).
-     - **Descripción de marca neutra, sin ciudad:** la marca apunta a toda Argentina y Puerto Iguazú es sólo la ciudad del lanzamiento inicial (`@hemcaceres`, 2026-12-12). El título y la `description` de [app/layout.tsx](../../app/layout.tsx), la `description` de [app/manifest.ts](../../app/manifest.ts) y la primera línea de [README.md](../../README.md) dejan de nombrar Puerto Iguazú. Por ejemplo: «motoEnvios — Envíos y mandados en moto» / «Pedí un envío en moto y seguilo en vivo.».
+     - **Descripción de marca neutra, sin ciudad:** la marca apunta a toda Argentina y Puerto Iguazú es sólo la ciudad del lanzamiento inicial (`@hemcaceres`, 2026-12-12). El título y la `description` de [app/layout.tsx](../../app/layout.tsx), la `description` de [app/manifest.ts](../../app/manifest.ts) y la primera línea de [README.md](../../README.md) dejan de nombrar Puerto Iguazú. Título: «motoEnvios — Envíos y mandados en moto» (pregunta resuelta 4). Descripción, por ejemplo: «Pedí un envío en moto y seguilo en vivo.».
      - Pantallas: [components/app-shell.tsx](../../components/app-shell.tsx), [app/ingresar/ingresar-form.tsx](../../app/ingresar/ingresar-form.tsx), [app/elegir-rol/elegir-rol-flow.tsx](../../app/elegir-rol/elegir-rol-flow.tsx), [app/(admin)/admin/page.tsx](../../app/(admin)/admin/page.tsx), el comprobante [app/(cliente)/cliente/envios/[id]/comprobante/page.tsx](../../app/(cliente)/cliente/envios/[id]/comprobante/page.tsx) y los textos alternativos del coatí ([components/coati-illustration.tsx](../../components/coati-illustration.tsx), [app/(cliente)/cliente/cliente-pedido-flow.tsx](../../app/(cliente)/cliente/cliente-pedido-flow.tsx)).
      - Notificaciones push: título por defecto en [public/sw.js](../../public/sw.js) y [modules/despacho/index.ts](../../modules/despacho/index.ts).
      - Mercado Pago: título del ítem de la preferencia en [modules/pagos/actions.ts](../../modules/pagos/actions.ts) (lo ve el pagador en el checkout).
@@ -117,7 +117,7 @@
 - **Vuelta atrás:** volver `APP_BASE_URL` a la URL de Amplify y redeploy; restaurar `Site URL`, webhook y `despacho_config`. El dominio puede quedar configurado sin uso.
 - **Efectos en quien ya usa la app:** al cambiar el origen, las sesiones, la PWA instalada y el permiso de notificaciones quedan en la dirección vieja. Hay que volver a entrar, instalar y activar avisos desde `app.motoenvios.com.ar`. Hoy sólo hay cuentas de prueba.
 - **Dependencias:**
-  - `F-09` desplegada (hecho). Se recomienda cerrar la aceptación de `F-09` sobre la URL de Amplify antes de mover el dominio, para no mezclar evidencias.
+  - `F-09` **Verificada** (aceptación cerrada sobre la URL de Amplify) antes de mover el dominio (`T-005` en adelante), para no mezclar evidencias (pregunta resuelta 5). `T-001`..`T-004` (código y documentación) pueden avanzar antes, porque no cambian la URL.
   - Dominio `motoenvios.com.ar` registrado por `@hemcaceres` en NIC Argentina (hecho, 2026-12-12) y acceso a su cuenta para delegar.
   - Cuenta gratuita de Cloudflare a nombre del equipo y acceso a las consolas de Amplify, Supabase, Mercado Pago y Brevo.
 - **Migraciones:** no se agregan.
@@ -129,6 +129,8 @@ Respondidas por `@hemcaceres` el 2026-12-12 en conversación, sobre opciones con
 1. **Nombre: «motoEnvios»** (`DEC-18`): camel case, todo junto, `m` minúscula, sólo la `E` mayúscula y sin tilde, igual que el dominio `motoenvios.com.ar`. Motivo: en el uso cotidiano la tilde se omite y así marca y dominio coinciden. Descartadas: «Moto Envíos», «motoEnvios» y «motoEnvíos».
 2. **DNS: Cloudflare Free** (`DEC-20`). Motivo: `@hemcaceres` pidió una opción gratuita. Descartada: Route 53 (costo mensual).
 3. **Email con dominio propio: sí.** El equipo no tiene casilla en el dominio; se recibe por reenvío de Cloudflare y se envía por Brevo (punto 5 del alcance).
+4. **Título de la pestaña: «motoEnvios — Envíos y mandados en moto».** Propuesto por su agente y aceptado.
+5. **Orden: primero cerrar las pruebas de `F-09`** en la URL actual de Amplify; recién después se muda la app a `app.motoenvios.com.ar`.
 
 ## Preguntas abiertas
 

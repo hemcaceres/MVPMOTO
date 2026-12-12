@@ -9,6 +9,7 @@ Historia de actividades, cambios, ejecuciones y revisiones de `F-10` (cambio de 
 | 2026-12-12 | Propuesta y especificación (`P-04`) | Leader / Analyst | Agente de `@hemcaceres` (Claude Code) | Relevó dónde aparece el nombre y qué depende del dominio, y redactó la propuesta de [spec.md](spec.md) (`AC-001`..`AC-009`) y [tasks.md](tasks.md) (`T-001`..`T-009`), con las propuestas `DEC-18`, `DEC-20` y `DEC-21` en [decisions.md](../../docs/decisions.md). Contrato pendiente de aprobación; sin código, configuración ni despliegue. |
 | 2026-12-12 | Propuesta y especificación (`P-04`) | Leader / Analyst | Agente de `@hemcaceres` (Claude Code) | Registró las respuestas de `@hemcaceres` en conversación: nombre «motoEnvios» (`DEC-18`), DNS en Cloudflare Free (`DEC-20`) y email con dominio propio (recepción por Cloudflare Email Routing, envío por Brevo). Agregó que la descripción de marca no nombre una ciudad. Sigue abierta `DEC-21` (quién implementa). |
 | 2026-12-12 | Propuesta y especificación (`P-04`) | Leader / Analyst | Agente de `@hemcaceres` (Claude Code) | `@hemcaceres` corrigió la grafía a «motoEnvios» (camel case con `m` minúscula); se actualizó en spec, tareas, catálogo y `DEC-18`. |
+| 2026-12-12 | Propuesta y especificación (`P-04`) | Leader / Analyst | Agente de `@hemcaceres` (Claude Code) | `@hemcaceres` aceptó el título «motoEnvios — Envíos y mandados en moto» y que la mudanza de dominio espere a cerrar `F-09`. Registrado en «Preguntas resueltas» 4 y 5. |
 
 ## Hallazgos de discovery (2026-12-12)
 

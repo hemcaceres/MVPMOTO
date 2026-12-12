@@ -14,4 +14,4 @@ Descomposición de la [spec](spec.md). El estado global y la siguiente acción s
 | T-008 | Aceptación en teléfono real sobre `app.motoenvios.com.ar`: recorrido de pantallas, instalación de la PWA y notificación push. Luego se quita la URL vieja de `Redirect URLs`. | AC-001, AC-002, AC-004, AC-005 | Capturas `ac001-*`, `ac002-*`, `ac004-*` y `ac005-*` (390×844) en `artifacts/`. | Pendiente |
 | T-009 | Revisión independiente `P-06` por otro agente que no haya implementado, correcciones `P-07` y confirmación del resultado vigente. | AC-001..AC-009 | Dictamen y hallazgos en `evidence.md` y en el PR. | Pendiente |
 
-Dependencias: T-001 y T-002 condicionan T-004. T-005 condiciona T-006 (dominio en Brevo) y T-007. T-007 condiciona T-008.
+Dependencias: `F-09` Verificada condiciona T-005 en adelante. T-001 y T-002 condicionan T-004. T-005 condiciona T-006 (dominio en Brevo) y T-007. T-007 condiciona T-008.
