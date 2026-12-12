@@ -34,7 +34,7 @@
      - `VAPID_SUBJECT` en Amplify: un contacto real del dominio, `mailto:soporte@motoenvios.com.ar` (ver punto 5).
   4. **Dirección vieja:** las páginas pedidas en `*.amplifyapp.com` redirigen (`308`, misma ruta y query) a `app.motoenvios.com.ar`. Las rutas `/api/*` **no** redirigen, para no cortar el webhook ni el despacho durante la transición (el `matcher` de [proxy.ts](../../proxy.ts) ya las excluye). La redirección se decide comparando el host pedido con el de `APP_BASE_URL`, sin hosts fijos en el código.
   5. **Email con el dominio** (pregunta resuelta 3):
-     - Recepción: `soporte@motoenvios.com.ar` reenvía al email del equipo con Cloudflare Email Routing (gratis). No hace falta una casilla nueva.
+     - Recepción: `soporte@motoenvios.com.ar` y `hola@motoenvios.com.ar` (contacto de la landing de `F-11`) reenvían al email del equipo con Cloudflare Email Routing (gratis). No hace falta una casilla nueva.
      - Envío: autenticar `motoenvios.com.ar` en Brevo (registros SPF, DKIM y DMARC que indique Brevo) y enviar los OTP desde una dirección del dominio, por ejemplo `no-responder@motoenvios.com.ar`. Cierra el riesgo aceptado en `DEC-04`.
      - Como Brevo y Cloudflare Email Routing piden su propio SPF, se publica **un solo** registro SPF que incluya a ambos.
   6. **Guía:** sección «Dominio propio» en [docs/despliegue.md](../../docs/despliegue.md) con delegación, registros (sin valores secretos), verificación, URLs a actualizar y cómo volver atrás.
