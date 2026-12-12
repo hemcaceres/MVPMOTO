@@ -22,7 +22,7 @@ Proyecto personal de Eric, para construir con Claude Code. Esta carpeta tiene to
 - Supabase Free: Postgres + PostGIS, Auth por email, Realtime, Storage, pg_cron y pg_net.
 - Mercado Pago Checkout Pro en modo de prueba.
 - Leaflet + OpenStreetMap para el mapa y OpenRouteService para rutas y direcciones.
-- Web Push y hosting en Vercel Hobby, que solo admite uso no comercial.
+- Web Push (VAPID) y hosting en AWS Amplify (`DEC-16`); guía en [despliegue.md](despliegue.md).
 
 ## Cómo empezar a desarrollar
 
