@@ -205,7 +205,7 @@ Respondidas por `@hemcaceres` el 2026-12-11 en conversación, sobre opciones con
 
 ## Aprobación del contrato
 
-- **Estado:** Pendiente.
+- **Estado:** Aprobada por `@hemcaceres` el 2026-12-11 (merge del PR #26, `196b13a`).
 - **Quién decide:** `@hemcaceres` en el PR de spec de `F-09` (`DEC-13`), junto con `DEC-16` y `DEC-17`. Fernando Chamorro terminó su participación en el proyecto (`@hemcaceres`, conversación 2026-12-11), así que no se requiere su aprobación.
 - **Referencia:** pedido de `@hemcaceres` en conversación 2026-12-11 («continuar nosotros con la configuración de la infraestructura y luego desplegar … en Amplify de AWS»). Ese pedido inicia la propuesta; no aprueba este contrato ni autoriza desplegar.
 

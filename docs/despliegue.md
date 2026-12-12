@@ -59,6 +59,16 @@ Registrar resultados y capturas en [evidence.md](../specs/F-09/evidence.md) (`T-
 
 1. **Proyecto.** Supabase → *New project* en la organización del equipo, plan Free, región **`us-east-2`** (la misma que Amplify). Guardar la contraseña de la base sólo en el gestor del equipo.
 2. **Migraciones.** Lo normal es `npx supabase link --project-ref <ref>` + `npx supabase db push` (sin `seed.sql`). Si no hay CLI o red, se concatena `supabase/migrations/0001..00NN` dentro de `begin; … commit;`, se ejecuta en el *SQL Editor* y después se registran las versiones en `supabase_migrations.schema_migrations` para que el historial remoto coincida con el repositorio. **Nunca** ejecutar `seed.sql` en remoto.
+
+   SQL para registrar las versiones en el camino alternativo (una fila por archivo, mismo formato que la CLI):
+
+   ```sql
+   insert into supabase_migrations.schema_migrations (version, name, statements)
+   values ('0001', 'nombre_del_archivo_sin_0001_ni_.sql', '{}'), ('0002', '…', '{}') -- … hasta la última
+   on conflict (version) do nothing;
+   ```
+
+   Comprobar con `select version, name from supabase_migrations.schema_migrations order by version;` que coincide con `supabase/migrations/`.
 3. **Comprobación (sólo lectura):** extensiones `postgis`, `pg_cron`, `pg_net`, `btree_gist`; job `generar_ofertas_cada_minuto` activo (un solo job con tres pasos: `expirar_envios`, `generar_ofertas`, `disparar_despachador_outbox`); bucket `dni-documentos` privado; `auth.users` vacío.
 4. **Auth → URL Configuration:** *Site URL* = `APP_BASE_URL`; *Redirect URLs* = `APP_BASE_URL/**`.
 5. **Auth → SMTP propio (Brevo, `DEC-04`):** en Brevo, *SMTP & API* → *SMTP keys* → crear una clave propia para Supabase (no activar el bloqueo por IP). En Supabase, *Authentication* → *Emails* → *SMTP Settings*: host `smtp-relay.brevo.com`, puerto `587`, usuario = login SMTP de Brevo, contraseña = la clave SMTP, remitente verificado en Brevo, nombre `motoMandado`.
@@ -143,6 +153,7 @@ Con un email del equipo y alias `+cliente` (Gmail entrega en la misma casilla, S
 3. *Pagar y pedir moto* en una ventana de incógnito, con un comprador de prueba de MP y la tarjeta de prueba con titular `APRO`: al volver, el envío queda `Buscando` y `public.pagos` tiene una fila `approved` (sólo el webhook crea esas filas).
 4. Admin (`/admin`): *Resumen operativo* carga; en *Liquidaciones → Reembolsos* aparecen los reembolsos y se pueden reintentar.
 5. `net._http_response` con respuestas `200` del despachador.
+6. `POST /api/health/dispatch` con el `DISPATCH_SECRET` correcto → `200`; con uno incorrecto → `401`.
 
 Un envío pagado sin motociclista expira a los 10 minutos y encola un reembolso automático: es lo esperado.
 
@@ -155,7 +166,7 @@ Un envío pagado sin motociclista expira a los 10 minutos y encola un reembolso 
 ## Límites y costos
 
 - **AWS:** la cuenta usa el plan gratuito nuevo de AWS, que sólo habilita `us-east-2` (São Paulo bloqueada). CloudShell no está disponible mientras AWS verifica una cuenta nueva (hasta 2 días). Revisar *Billing* → *Free tier* antes de abrir el piloto.
-- **Supabase Free:** se pausa tras 7 días sin uso, y eso detiene `pg_cron` (despacho y expiraciones). No incluye PITR. Realtime tiene tope gratuito.
+- **Supabase Free:** se pausa tras 7 días sin uso, y eso detiene `pg_cron` (despacho y expiraciones). Para reactivarlo: Supabase → proyecto → *Restore project* (o *Resume*), esperar a que quede *Active* y comprobar con el humo que `cron.job_run_details` vuelve a correr cada minuto. No incluye PITR. Realtime tiene tope gratuito.
 - **Brevo Free:** tope diario de envíos de mail del plan gratuito.
 - **Mercado Pago:** sólo credenciales de prueba. Para cobrar de verdad hace falta la cuenta del negocio, activar credenciales de producción y una feature aparte.
 - **Tiles de OpenStreetMap:** no admiten uso comercial ni intensivo.
