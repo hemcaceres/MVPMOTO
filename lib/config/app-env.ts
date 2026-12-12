@@ -65,11 +65,26 @@ export function resolveAppBaseUrl(): string {
   return `${url.origin}${url.pathname}`.replace(/\/+$/, '');
 }
 
-/** URL de /api/tareas/despachar; `DISPATCH_INTERNAL_URL` tiene precedencia explícita. */
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+/**
+ * URL de /api/tareas/despachar; `DISPATCH_INTERNAL_URL` tiene precedencia explícita.
+ * En `production` el override debe usar https://, salvo loopback (la llamada no sale
+ * del host), porque la petición lleva `x-dispatch-secret` (VER-F09-04).
+ */
 export function resolveDispatchUrl(): string {
   const override = (process.env.DISPATCH_INTERNAL_URL ?? '').trim();
-  const base = override
-    ? `${normalizarOrigen(override, 'DISPATCH_INTERNAL_URL').origin}`
-    : resolveAppBaseUrl();
-  return `${base}/api/tareas/despachar`;
+  if (!override) return `${resolveAppBaseUrl()}/api/tareas/despachar`;
+
+  const url = normalizarOrigen(override, 'DISPATCH_INTERNAL_URL');
+  if (
+    getAppEnv() === 'production' &&
+    url.protocol !== 'https:' &&
+    !LOOPBACK_HOSTS.has(url.hostname)
+  ) {
+    throw new AppConfigError(
+      'DISPATCH_INTERNAL_URL debe usar https:// cuando APP_ENV=production (salvo loopback).',
+    );
+  }
+  return `${url.origin}/api/tareas/despachar`;
 }

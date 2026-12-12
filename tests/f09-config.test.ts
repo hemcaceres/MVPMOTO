@@ -174,6 +174,24 @@ try {
     assert.equal(resolveDispatchUrl(), 'https://interno.test/api/tareas/despachar');
   });
 
+  caso('DISPATCH_INTERNAL_URL http:// no loopback en production → error (VER-F09-04)', () => {
+    setEnv({
+      APP_ENV: 'production',
+      APP_BASE_URL: 'https://ejemplo.amplifyapp.com',
+      DISPATCH_INTERNAL_URL: 'http://interno.test',
+    });
+    assert.throws(() => resolveDispatchUrl(), esConfig(/DISPATCH_INTERNAL_URL debe usar https/));
+    setEnv({ APP_ENV: 'production', DISPATCH_INTERNAL_URL: 'http://localhost:3000' });
+    assert.equal(resolveDispatchUrl(), 'http://localhost:3000/api/tareas/despachar');
+    setEnv({ APP_ENV: 'production', DISPATCH_INTERNAL_URL: 'http://[::1]:3000' });
+    assert.equal(resolveDispatchUrl(), 'http://[::1]:3000/api/tareas/despachar');
+  });
+
+  caso('DISPATCH_INTERNAL_URL http:// fuera de production → permitido', () => {
+    setEnv({ APP_ENV: 'preview', APP_BASE_URL: 'https://x.test', DISPATCH_INTERNAL_URL: 'http://interno.test' });
+    assert.equal(resolveDispatchUrl(), 'http://interno.test/api/tareas/despachar');
+  });
+
   console.log(`\nF-09 config: ${casos} casos OK`);
 } finally {
   for (const k of VARS) {
