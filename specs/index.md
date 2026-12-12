@@ -22,7 +22,7 @@ Estados: Propuesta (proposed), Discovery, Especificada, Aprobada, En implementac
 
 - **Trabajo activo:** `F-09` en cierre. Entorno remoto operativo y guía completa en [docs/despliegue.md](../docs/despliegue.md); evidencia en [F-09/evidence.md](F-09/evidence.md). Falta decidir AC-011 (push en teléfono real) y la revisión independiente `T-011` (`DEC-17`).
 - **Siguiente acción:**
-  1. Supabase remoto (`T-005`, `us-east-2`), luego `T-006`..`T-010` y revisión independiente `T-011`.
+  1. Decisión de `@hemcaceres` sobre AC-011 (push en teléfono real) y revisión independiente `T-011` con [docs/despliegue.md](../docs/despliegue.md) y la evidencia.
 
 ## Publicación
 
