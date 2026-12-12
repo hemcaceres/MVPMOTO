@@ -227,8 +227,8 @@ Historia de actividades, cambios, errores, ejecuciones y revisiones de `F-02` (C
 ## Error `ERR-F02-04` — La insignia de recargo dice «Franja nocturna» también fuera de la noche
 
 - **Fecha de registro:** 2026-12-12
-- **Origen:** prueba de aceptación de `F-09` en producción, observación `O-02` de [`specs/F-09/evidence.md`](../F-09/evidence.md) (cotización de `AC-009`, sábado de día). Registrado a pedido de `@hemcaceres`.
-- **Reproducción conocida:** con `config.franjas_criticas` que incluya un tramo diurno (la configuración de producción incluye sábado y domingo todo el día), un Comercio cotiza un envío dentro de ese tramo en `/cliente` → pantalla «Confirmar envío».
+- **Origen:** prueba de aceptación de `F-09` en producción, observación `O-02` de [`specs/F-09/evidence.md`](../F-09/evidence.md) (cotización de `AC-009`; que era sábado de día consta en `specs/F-09/evidence.md`, sección `AC-009`, no en la captura). Registrado a pedido de `@hemcaceres`.
+- **Reproducción conocida:** con `config.franjas_criticas` que incluya un tramo diurno (la configuración de producción incluye sábado y domingo todo el día), un Cliente (en la captura, un Particular) cotiza un envío dentro de ese tramo en `/cliente` → pantalla «Confirmar envío».
 - **Esperado:** la insignia ocre describe el recargo sin afirmar un horario que puede no ser cierto (el PRD define Franja crítica como «horarios configurados, por ejemplo noches y fines de semana»).
 - **Observado:** la insignia dice «Franja nocturna +$ 800» un sábado de día ([captura](../F-09/artifacts/ac009-cotizacion-ors-390.png)). El monto y el cálculo son correctos; sólo el texto es engañoso.
 - **Reportado vs. reproducido:** lo reportado es la captura de `AC-009`. No lo reproduje de nuevo; lo confirmé leyendo el código: `app/(cliente)/cliente/cliente-pedido-flow.tsx:844` muestra el texto fijo «Franja nocturna» siempre que `enFranjaCritica` es verdadero, sin mirar qué tramo aplicó.
@@ -237,5 +237,22 @@ Historia de actividades, cambios, errores, ejecuciones y revisiones de `F-02` (C
 - **Corrección propuesta:** como cambia el texto acordado en la guía de UX, según `P-05` requiere aprobación del contrato modificado antes de implementarla. Opciones presentadas: «Recargo +$X» (igual que `/cliente/envios`) o «Franja crítica +$X».
 - **Aprobación (2026-12-12):** `@hemcaceres` eligió «Recargo +$X» y autorizó subir el cambio y abrir el PR.
 - **Corrección (`T-011`):** la insignia de `cliente-pedido-flow.tsx` dice «Recargo +$X». En `docs/05-ux/DESIGN.md` la Insignia de Recargo pasa a «Recargo +$X» (Cliente) o «Plus +$X» (Motociclista), sin nombrar el horario. En `docs/05-ux/EXPERIENCE.md` se cambiaron el ejemplo de tono, el paso 4 del Flow 1 y el título del Flow 4 («Eric ajusta las Franjas críticas»). En los mockups `docs/05-ux/mockups/key-cliente-confirmar.html` e `index.html` la insignia pasa a «Recargo»; el título del escenario «Confirmar · Franja nocturna» se conserva porque ese escenario es a las 22:00. No cambia el cálculo, la lógica de `enFranjaCritica` ni otras pantallas.
-- **Comprobación posterior:** `grep` sin otras apariciones de «Franja nocturna» en `app/`, `components/`, `modules/`, `tests/` ni `docs/05-ux/`, salvo el título del escenario nocturno del mockup; las pruebas E2E no buscan ese texto. `npx tsc --noEmit -p .` y `eslint` sobre el archivo cambiado sin errores; validador de estructura rc=0. CI en el PR. No hay captura del resultado corregido: requiere el stack local con Docker o un despliegue, que no hice.
-- **Estado:** corrección en PR, pendiente de revisión independiente (`T-012`). `F-02` queda `En verificación` hasta su dictamen.
+- **Comprobación posterior:** `grep` sin otras apariciones de «Franja nocturna» en `app/`, `components/`, `modules/`, `tests/` ni `docs/05-ux/`, salvo el título del escenario nocturno del mockup (esa búsqueda distinguía mayúsculas: ver la corrección de `REV-F02-01` más abajo); las pruebas E2E no buscan ese texto. `npx tsc --noEmit -p .` y `eslint` sobre el archivo cambiado sin errores; validador de estructura rc=0. CI en el PR. No hay captura del resultado corregido: requiere el stack local con Docker o un despliegue, que no hice.
+- **Estado al registrarlo:** corrección en PR, pendiente de revisión independiente (`T-012`).
+- **Merge:** `@hemcaceres` mergeó el PR #35 (`ffa9263`) en `main` como `4e21494` el 2026-12-12, con la CI en verde y **antes** de la revisión `P-06`. `F-02` quedó `En verificación` hasta el dictamen. Sin despliegue.
+
+### Revisión independiente `P-06` de `T-011` (`T-012`)
+
+- **Fecha:** 2026-12-12
+- **Rol SDD:** `Verifier` (revisión independiente `P-06`), agente revisor independiente de `@hemcaceres`, en otra sesión y sin el contexto del implementador; sólo lectura.
+- **Ejecutado por el revisor:** `validate_structure.py` (rc=0), `npx tsc --noEmit -p .` (rc=0), `eslint` sobre `cliente-pedido-flow.tsx` (rc=0), búsqueda de «nocturn» sin distinguir mayúsculas en todo el repositorio, búsqueda de selectores en `tests/`, cálculo del slug del ancla desde `F-09`, chequeo de CRLF en los mockups, CI de `ffa9263` y de `4e21494` (los dos jobs en `success`) y estado del PR #35. Inspeccionó la captura de `AC-009`.
+- **No comprobado:** la interfaz corregida en ejecución (sin Docker ni despliegue).
+- **Dictamen:** **`APROBADA CON OBSERVACIONES` @ `ffa9263`** (equivalente por contenido a `4e21494`). Sin bloqueantes.
+- **Hallazgos y resolución (`P-07`, `T-013`):**
+  - `REV-F02-01` (Menor): la búsqueda distinguía mayúsculas y quedaban «por franja nocturna» en `docs/05-ux/mockups/key-motociclista-oferta.html` y `key-motociclista-envio-activo.html`. **Corregido:** la oferta dice «Plus por Franja crítica» y el envío activo «Incluye Plus +$700», como la app. Una nueva búsqueda sin distinguir mayúsculas sólo encuentra el título del escenario de las 22:00 en `key-cliente-confirmar.html`.
+  - `REV-F02-02` (Menor): la reproducción decía «un Comercio» y la captura es de un Particular; el día no surge de la captura. **Corregido** en «Origen» y «Reproducción conocida».
+  - `REV-F02-03` (Menor): el estado decía «en PR» cuando ya estaba mergeado. **Corregido:** se agregó la línea «Merge» con sha y orden respecto de la revisión.
+  - `REV-F02-04` (Sugerencia): sin captura del resultado corregido ni prueba de regresión. **Pendiente:** queda para la próxima comprobación de `F-09` en producción o una prueba E2E con franja diurna.
+  - `REV-F02-05` (Sugerencia, fuera de alcance): «Recargo» aparece en la insignia y en la fila del desglose. **Pendiente** como ajuste de UX futuro.
+  - `REV-F02-06` (Sugerencia): la sección «Publicación» de `specs/index.md` no registra el PR #35; está atrasada desde `F-08`. **Pendiente** hasta poner al día el catálogo.
+- **Estado:** con el dictamen registrado y `REV-F02-01`..`03` corregidos, `F-02` recupera `Verificada` (`ERR-F02-04` cerrado).
