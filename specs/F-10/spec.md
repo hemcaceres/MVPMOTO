@@ -1,11 +1,11 @@
-# F-10 — Cambio de marca a «Moto Envíos» y dominio propio `app.motoenvios.com.ar`
+# F-10 — Cambio de marca a «MotoEnvios» y dominio propio `app.motoenvios.com.ar`
 
 ## Origen y necesidad
 
-- **Pedido:** `@hemcaceres` en conversación el 2026-12-12: cambiar el nombre de la aplicación de «motoMandado» a «Moto Envíos». Ese mismo día registró el dominio `motoenvios.com.ar` en NIC Argentina. La idea es que el dominio raíz sea una landing page con acceso a la aplicación.
+- **Pedido:** `@hemcaceres` en conversación el 2026-12-12: cambiar el nombre de la aplicación de «motoMandado» a «Moto Envíos»; el 2026-12-12 eligió la grafía «MotoEnvios» (ver «Preguntas resueltas»). Ese mismo día registró el dominio `motoenvios.com.ar` en NIC Argentina. La idea es que el dominio raíz sea una landing page con acceso a la aplicación.
 - **Antecedentes:** [F-09](../F-09/spec.md) (despliegue en AWS Amplify `us-east-2`, Supabase remoto, Brevo, Mercado Pago sandbox y Web Push), [DEC-04](../../docs/decisions.md) (Brevo, con el riesgo aceptado de OTP en spam sin dominio autenticado) y [DEC-16](../../docs/decisions.md) (Amplify Hosting).
 - **Actores y necesidad:**
-  - **Comercios, Particulares y Motociclistas** necesitan reconocer la marca «Moto Envíos» en la app, en los emails de ingreso, en las notificaciones y en el cobro de Mercado Pago, y entrar por una dirección fácil de recordar.
+  - **Comercios, Particulares y Motociclistas** necesitan reconocer la marca «MotoEnvios» en la app, en los emails de ingreso, en las notificaciones y en el cobro de Mercado Pago, y entrar por una dirección fácil de recordar.
   - **El operador del entorno** (equipo de `@hemcaceres`) necesita que el cambio de dirección no rompa el ingreso por OTP, el webhook de Mercado Pago ni el despacho de `pg_cron`.
 - **Reparto de dominios:**
   - `app.motoenvios.com.ar` → la aplicación (esta feature).
@@ -14,9 +14,9 @@
 ## Alcance y exclusiones
 
 - **Incluye:**
-  1. **Nombre visible.** Reemplazar «motoMandado» por el nombre elegido (pregunta abierta 1) en todo texto que ve una persona:
+  1. **Nombre visible.** Reemplazar «motoMandado» por «MotoEnvios» (`DEC-18`) en todo texto que ve una persona:
      - Metadatos y PWA: [app/layout.tsx](../../app/layout.tsx) (título, `applicationName`, título de Apple) y [app/manifest.ts](../../app/manifest.ts) (`name`, `short_name`).
-     - **Descripción de marca neutra, sin ciudad:** la marca apunta a toda Argentina y Puerto Iguazú es sólo la ciudad del lanzamiento inicial (`@hemcaceres`, 2026-12-12). El título y la `description` de [app/layout.tsx](../../app/layout.tsx), la `description` de [app/manifest.ts](../../app/manifest.ts) y la primera línea de [README.md](../../README.md) dejan de nombrar Puerto Iguazú. Por ejemplo: «Moto Envíos — Envíos y mandados en moto» / «Pedí un envío en moto y seguilo en vivo.».
+     - **Descripción de marca neutra, sin ciudad:** la marca apunta a toda Argentina y Puerto Iguazú es sólo la ciudad del lanzamiento inicial (`@hemcaceres`, 2026-12-12). El título y la `description` de [app/layout.tsx](../../app/layout.tsx), la `description` de [app/manifest.ts](../../app/manifest.ts) y la primera línea de [README.md](../../README.md) dejan de nombrar Puerto Iguazú. Por ejemplo: «MotoEnvios — Envíos y mandados en moto» / «Pedí un envío en moto y seguilo en vivo.».
      - Pantallas: [components/app-shell.tsx](../../components/app-shell.tsx), [app/ingresar/ingresar-form.tsx](../../app/ingresar/ingresar-form.tsx), [app/elegir-rol/elegir-rol-flow.tsx](../../app/elegir-rol/elegir-rol-flow.tsx), [app/(admin)/admin/page.tsx](../../app/(admin)/admin/page.tsx), el comprobante [app/(cliente)/cliente/envios/[id]/comprobante/page.tsx](../../app/(cliente)/cliente/envios/[id]/comprobante/page.tsx) y los textos alternativos del coatí ([components/coati-illustration.tsx](../../components/coati-illustration.tsx), [app/(cliente)/cliente/cliente-pedido-flow.tsx](../../app/(cliente)/cliente/cliente-pedido-flow.tsx)).
      - Notificaciones push: título por defecto en [public/sw.js](../../public/sw.js) y [modules/despacho/index.ts](../../modules/despacho/index.ts).
      - Mercado Pago: título del ítem de la preferencia en [modules/pagos/actions.ts](../../modules/pagos/actions.ts) (lo ve el pagador en el checkout).
@@ -24,16 +24,19 @@
      - Pruebas que buscan el texto visible (`tests/e2e/*.spec.ts` y las técnicas que lo afirmen), que se ajustan al nombre nuevo sin relajar lo que comprueban.
      - Documentación viva: [README.md](../../README.md), [docs/project.md](../../docs/project.md), [docs/decisions.md](../../docs/decisions.md) (título), [docs/05-ux/DESIGN.md](../../docs/05-ux/DESIGN.md), [docs/despliegue.md](../../docs/despliegue.md) y el título de [specs/index.md](../index.md).
   2. **Dominio propio para la app:**
-     - Delegar `motoenvios.com.ar` desde NIC Argentina a un proveedor de DNS (pregunta abierta 2). NIC Argentina no aloja registros sueltos, sólo delega a servidores de nombres.
-     - Agregar `app.motoenvios.com.ar` como dominio personalizado de la app Amplify (rama `main`), con el registro de verificación y el `CNAME` que indique la consola. Amplify emite y renueva el certificado HTTPS (ACM). El registro de verificación no se borra: sin él el certificado no se renueva.
+     - Delegar `motoenvios.com.ar` desde NIC Argentina a Cloudflare Free (`DEC-20`). NIC Argentina no aloja registros sueltos, sólo delega a servidores de nombres.
+     - Agregar `app.motoenvios.com.ar` como dominio personalizado de la app Amplify (rama `main`), con el registro de verificación y el `CNAME` que indique la consola, en modo «sólo DNS» (sin el proxy de Cloudflare). Amplify emite y renueva el certificado HTTPS (ACM). El registro de verificación no se borra: sin él el certificado no se renueva.
   3. **URLs que dependen del dominio** (todas pasan a `https://app.motoenvios.com.ar`):
      - Variable `APP_BASE_URL` en Amplify (retornos de pago y despacho, ya centralizados en [lib/config/app-env.ts](../../lib/config/app-env.ts) por `F-09`). Redeploy manual por `@hemcaceres`.
      - Supabase Auth: `Site URL` y `Redirect URLs`. La URL vieja se mantiene en `Redirect URLs` hasta cerrar la aceptación.
      - Mercado Pago: URL del webhook en el panel de desarrolladores (`/api/mercadopago`).
      - Base de datos: `private.despacho_config.dispatch_url` desde el SQL Editor (no git).
-     - `VAPID_SUBJECT` en Amplify: un contacto real del dominio, por ejemplo `mailto:soporte@motoenvios.com.ar`, si existe ese buzón; si no, un email del equipo.
+     - `VAPID_SUBJECT` en Amplify: un contacto real del dominio, `mailto:soporte@motoenvios.com.ar` (ver punto 5).
   4. **Dirección vieja:** las páginas pedidas en `*.amplifyapp.com` redirigen (`308`, misma ruta y query) a `app.motoenvios.com.ar`. Las rutas `/api/*` **no** redirigen, para no cortar el webhook ni el despacho durante la transición (el `matcher` de [proxy.ts](../../proxy.ts) ya las excluye). La redirección se decide comparando el host pedido con el de `APP_BASE_URL`, sin hosts fijos en el código.
-  5. **Remitente de email con el dominio** (pregunta abierta 3): autenticar `motoenvios.com.ar` en Brevo (registros SPF, DKIM y DMARC que indique Brevo) y enviar los OTP desde una dirección del dominio, por ejemplo `no-responder@motoenvios.com.ar`. Cierra el riesgo aceptado en `DEC-04`.
+  5. **Email con el dominio** (pregunta resuelta 3):
+     - Recepción: `soporte@motoenvios.com.ar` reenvía al email del equipo con Cloudflare Email Routing (gratis). No hace falta una casilla nueva.
+     - Envío: autenticar `motoenvios.com.ar` en Brevo (registros SPF, DKIM y DMARC que indique Brevo) y enviar los OTP desde una dirección del dominio, por ejemplo `no-responder@motoenvios.com.ar`. Cierra el riesgo aceptado en `DEC-04`.
+     - Como Brevo y Cloudflare Email Routing piden su propio SPF, se publica **un solo** registro SPF que incluya a ambos.
   6. **Guía:** sección «Dominio propio» en [docs/despliegue.md](../../docs/despliegue.md) con delegación, registros (sin valores secretos), verificación, URLs a actualizar y cómo volver atrás.
 
 - **Excluye:**
@@ -58,16 +61,18 @@
 
 - **AC-002** — App instalable:
   - Condición: `GET /manifest.webmanifest`.
-    - Resultado: `name` y `short_name` con el nombre nuevo; `short_name` de 12 caracteres o menos; `description` sin ciudad.
+    - Resultado: `name` y `short_name` «MotoEnvios» (10 caracteres); `description` sin ciudad.
   - Condición: instalar la PWA desde `app.motoenvios.com.ar` en un teléfono real.
     - Resultado: el ícono de inicio muestra el nombre nuevo.
 - Comprobación prevista de AC-002: prueba técnica del manifest y captura `ac002-*.png` de la pantalla de inicio del teléfono.
 
 - **AC-003** — Email de ingreso:
   - Condición: un email del equipo pide el código OTP en `app.motoenvios.com.ar`.
-    - Resultado: llega con asunto, encabezado y nombre de remitente con el nombre nuevo; si se aprueba la pregunta 3, desde una dirección `@motoenvios.com.ar` con SPF y DKIM en `pass`.
+    - Resultado: llega con asunto, encabezado y nombre de remitente con el nombre nuevo, desde una dirección `@motoenvios.com.ar` con SPF y DKIM en `pass`.
+  - Condición: un email externo escribe a `soporte@motoenvios.com.ar`.
+    - Resultado: llega a la casilla del equipo.
     - Resultado: el ingreso termina en `https://app.motoenvios.com.ar`.
-- Comprobación prevista de AC-003: interacción real. Captura `ac003-*.png` con el email enmascarado y, si aplica, las cabeceras `Authentication-Results` transcritas sin datos personales.
+- Comprobación prevista de AC-003: interacción real. Captura `ac003-*.png` con el email enmascarado y, si aplica, las cabeceras `Authentication-Results` transcritas sin datos personales, más la prueba de reenvío de `soporte@`.
 
 - **AC-004** — Push y cobro:
   - Condición: un Motociclista suscrito recibe una oferta sin título propio.
@@ -105,7 +110,7 @@
 
 ## Diseño y dependencias
 
-- **Topología:** NIC Argentina → delegación a los servidores de nombres del proveedor DNS → `app.motoenvios.com.ar` (`CNAME` a la distribución de Amplify) → Amplify Hosting `us-east-2`. El resto sigue como en `F-09`.
+- **Topología:** NIC Argentina → delegación a los servidores de nombres de Cloudflare → `app.motoenvios.com.ar` (`CNAME` a la distribución de Amplify) → Amplify Hosting `us-east-2`. El resto sigue como en `F-09`.
 - **Nombre en el código:** una constante única (por ejemplo `lib/marca.ts`) para los textos de servidor y cliente, para que un cambio futuro sea de una línea. `public/sw.js` y las plantillas de email no la pueden importar y llevan el texto directo.
 - **Redirección:** en [proxy.ts](../../proxy.ts), antes de refrescar la sesión. Si `APP_ENV` no es `local` y el host pedido difiere del de `APP_BASE_URL`, responde `308` al mismo path y query sobre `APP_BASE_URL`. Se debe comprobar en el primer despliegue que Amplify entrega el host original en la petición; si no, se reabre el punto 4 del alcance.
 - **Orden de cambio** para no cortar el servicio: (1) DNS y dominio en Amplify verificados; (2) agregar la URL nueva en `Redirect URLs` de Supabase; (3) `APP_BASE_URL` y redeploy; (4) webhook de Mercado Pago y `despacho_config`; (5) `Site URL`; (6) comprobar; (7) recién entonces quitar la URL vieja de Supabase.
@@ -114,22 +119,25 @@
 - **Dependencias:**
   - `F-09` desplegada (hecho). Se recomienda cerrar la aceptación de `F-09` sobre la URL de Amplify antes de mover el dominio, para no mezclar evidencias.
   - Dominio `motoenvios.com.ar` registrado por `@hemcaceres` en NIC Argentina (hecho, 2026-12-12) y acceso a su cuenta para delegar.
-  - Cuenta del proveedor DNS elegido y acceso a las consolas de Amplify, Supabase, Mercado Pago y Brevo.
+  - Cuenta gratuita de Cloudflare a nombre del equipo y acceso a las consolas de Amplify, Supabase, Mercado Pago y Brevo.
 - **Migraciones:** no se agregan.
+
+## Preguntas resueltas
+
+Respondidas por `@hemcaceres` el 2026-12-12 en conversación, sobre opciones con recomendación preparadas por su agente.
+
+1. **Nombre: «MotoEnvios»** (`DEC-18`): todo junto, con mayúscula en la E y sin tilde, igual que el dominio `motoenvios.com.ar`. Motivo: en el uso cotidiano la tilde se omite y así marca y dominio coinciden. Descartadas: «Moto Envíos» y «motoEnvíos».
+2. **DNS: Cloudflare Free** (`DEC-20`). Motivo: `@hemcaceres` pidió una opción gratuita. Descartada: Route 53 (costo mensual).
+3. **Email con dominio propio: sí.** El equipo no tiene casilla en el dominio; se recibe por reenvío de Cloudflare y se envía por Brevo (punto 5 del alcance).
 
 ## Preguntas abiertas
 
-1. **Grafía exacta del nombre** (`DEC-18`): «Moto Envíos» (con espacio y tilde), «MotoEnvíos» o «motoEnvíos». La tilde se puede usar en todos los textos y en el asunto del email; el dominio no lleva tilde. Recomendación: «Moto Envíos», que coincide con cómo lo escribió `@hemcaceres`.
-2. **Proveedor de DNS** (`DEC-20`):
-   - **Cloudflare Free (recomendado):** gratis, panel simple, y resuelve el dominio raíz para `F-11` (permite `CNAME` en la raíz). Los registros de Amplify se cargan en modo «sólo DNS» (nube gris), sin el proxy de Cloudflare.
-   - **Amazon Route 53:** todo queda en AWS y Amplify configura los registros solo, pero la zona cuesta alrededor de USD 0,50 por mes y no entra en la capa gratuita.
-3. **Remitente con el dominio en Brevo** (punto 5 del alcance): recomendado incluirlo ahora porque reduce la caída de los OTP en spam. Si se prefiere, se saca del alcance y queda el remitente actual.
-4. **Quién implementa** (`DEC-21`): el equipo de Fernando Chamorro, si está disponible, o el equipo de `@hemcaceres`. En cualquier caso revisa otro agente que no haya implementado (`AGENTS.md`), las configuraciones de consolas las hace `@hemcaceres` o quien tenga las cuentas, y cada despliegue lo confirma `@hemcaceres` en el momento (`DEC-17`).
+1. **Quién implementa** (`DEC-21`): el equipo de Fernando Chamorro, si está disponible, o el equipo de `@hemcaceres`. `@hemcaceres` le consultó a Fernando el 2026-12-12 y espera respuesta. En cualquier caso revisa otro agente que no haya implementado (`AGENTS.md`), las configuraciones de consolas las hace `@hemcaceres` o quien tenga las cuentas, y cada despliegue lo confirma `@hemcaceres` en el momento (`DEC-17`).
 
 ## Aprobación del contrato
 
 - **Estado:** Pendiente.
-- **Quién decide:** `@hemcaceres` en el PR de spec de `F-10` (`DEC-13`), junto con las respuestas a las preguntas abiertas.
+- **Quién decide:** `@hemcaceres` en el PR de spec de `F-10` (`DEC-13`), junto con la respuesta a la pregunta abierta.
 - **Referencia:** pedido de `@hemcaceres` en conversación el 2026-12-12 (cambio de nombre, registro de `motoenvios.com.ar` y «preparemos todo»). Ese pedido inicia la propuesta; no aprueba este contrato ni autoriza implementar o desplegar.
 
 El estado de implementación se consulta en el [catálogo](../index.md); el detalle en [tareas](tasks.md) y las comprobaciones en [evidencia](evidence.md).

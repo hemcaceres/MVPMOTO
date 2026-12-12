@@ -1,6 +1,6 @@
 # F-10 — evidencia
 
-Historia de actividades, cambios, ejecuciones y revisiones de `F-10` (cambio de marca a «Moto Envíos» y dominio propio). El estado vigente y la siguiente acción se consultan en el [catálogo](../index.md); el [contrato](spec.md) y las [tareas](tasks.md) detallan qué se verifica.
+Historia de actividades, cambios, ejecuciones y revisiones de `F-10` (cambio de marca a «MotoEnvios» y dominio propio). El estado vigente y la siguiente acción se consultan en el [catálogo](../index.md); el [contrato](spec.md) y las [tareas](tasks.md) detallan qué se verifica.
 
 ## Registro de actividades por rol
 
