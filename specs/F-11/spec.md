@@ -1,6 +1,6 @@
-# F-11 — Landing page pública de Moto Envíos en `motoenvios.com.ar`
+# F-11 — Landing page pública de MotoEnvios en `motoenvios.com.ar`
 
-> Nombre de marca provisorio: **Moto Envíos**. La grafía definitiva la fija `F-10` (cambio de marca). Donde este contrato dice «Moto Envíos», se usa el nombre que apruebe `F-10`.
+> Nombre de marca: **MotoEnvios** (camel case, junto y sin tilde, como el dominio), elegido por `@hemcaceres` el 2026-12-12; lo formaliza `F-10` (`DEC-18`).
 
 ## Origen y necesidad
 
@@ -17,7 +17,7 @@
 
 - **Incluye:**
   1. **Una página única (one-page), móvil primero**, en español rioplatense con voseo, servida en `https://motoenvios.com.ar/` (y `www.` redirigido al dominio raíz). Secciones, en este orden:
-     0. **Mensaje general:** Moto Envíos se presenta como un servicio de envíos y mandados en moto para la Argentina, que se habilita por zonas que decide el equipo (modelo tipo Uber). La primera pantalla, sin desplazarse, tiene que dejar claro que es **para hacer envíos en moto** (titular y una imagen o ícono de moto). Ningún texto fuera de la sección de zonas asume una ciudad en particular.
+     0. **Mensaje general:** MotoEnvios se presenta como un servicio de envíos y mandados en moto para la Argentina, que se habilita por zonas que decide el equipo (modelo tipo Uber). La primera pantalla, sin desplazarse, tiene que dejar claro que es **para hacer envíos en moto** (titular y una imagen o ícono de moto). Ningún texto fuera de la sección de zonas asume una ciudad en particular.
      1. **Encabezado:** logo (silueta del coatí, `DESIGN.md`) y nombre; botón «Ingresar» a la app.
      2. **Portada (hero):** titular, una línea de apoyo y las acciones principales (ver punto 2).
      3. **Cómo funciona:** tres pasos (pedís, una moto cercana lo retira, lo seguís en el mapa y se entrega con PIN).
@@ -124,7 +124,7 @@
 
 Propuesta para revisar con `@hemcaceres`; el tono sigue la voz de [EXPERIENCE.md](../../docs/05-ux/EXPERIENCE.md) (breve, voseo, sin tecnicismos ni signos de exclamación). Se ajustan según las preguntas abiertas 2 y 4 sin reabrir el contrato.
 
-- **`<title>`:** «Moto Envíos — Mensajería y mandados en moto en Argentina»
+- **`<title>`:** «MotoEnvios — Mensajería y mandados en moto en Argentina»
 - **Description:** «Pedí un envío en moto dentro de tu ciudad, seguilo en el mapa y recibilo con PIN. Para comercios, particulares y repartidores. Vamos habilitando zonas en la Argentina.»
 - **Portada:**
   - Titular: «Envíos en moto, al toque, en tu ciudad.»
@@ -145,7 +145,7 @@ Propuesta para revisar con `@hemcaceres`; el tono sigue la voz de [EXPERIENCE.md
   - «¿En qué ciudades funciona?» — Lo habilitamos por zonas. Mirá la lista de zonas habilitadas; si tu ciudad no está, ya va a llegar.
   - «¿Qué pasa si no hay moto?» — Si nadie lo toma en 10 minutos, el pedido se cancela solo y, si pagaste, te devolvemos la plata.
   - «¿Cómo me registro para repartir?» — Tocá «Quiero repartir», ingresá con tu email y cargá tu DNI y tu CVU o CBU.
-- **Pie:** «Moto Envíos · Argentina · [contacto] · [leyenda de estado del servicio]».
+- **Pie:** «MotoEnvios · Argentina · [contacto] · [leyenda de estado del servicio]».
 
 ## Diseño y dependencias
 
@@ -177,6 +177,6 @@ Para `@hemcaceres` (decisiones de producto). Cada una trae la opción propuesta.
 2. **¿Qué mostramos hasta habilitar la primera zona?** La salida suave en Puerto Iguazú es más adelante, los pagos están en modo de prueba y falta la consulta legal (PRD §9, §11).
    - Propuesta: lista de zonas vacía (mensaje genérico), CTA a la app activos (sirven para la demo a Comercios y para que repartidores se registren antes) y una leyenda discreta en el pie: «Versión de prueba».
    - Alternativas: mostrar ya Puerto Iguazú como «muy pronto», o publicar la landing sin CTA a la app hasta la salida suave.
-3. **¿Qué contacto mostramos?** Opciones: WhatsApp (enlace `wa.me`), email del equipo, Instagram, o ninguno por ahora. Propuesta: un WhatsApp del equipo, porque es lo que usan los Comercios hoy. Si no hay uno listo, ninguno en la primera versión.
+3. **¿Qué contacto mostramos?** Opciones: WhatsApp (enlace `wa.me`), email con dominio propio, Instagram, o ninguno por ahora. `@hemcaceres` no tiene todavía un email del equipo y le interesa uno con dominio propio (2026-12-12). Propuesta: `hola@motoenvios.com.ar` como enlace `mailto:`, con reenvío gratuito a una casilla existente (por ejemplo, el reenvío de email de Cloudflare si `F-10` delega el DNS ahí). Configurar ese reenvío es parte del dominio (`F-10`) o una tarea chica aparte; si no está listo al publicar, el pie va sin contacto.
 4. **¿Tono y protagonistas?** Propuesta: el de la app (directo, voseo, coatí como símbolo) y priorizar a los Comercios en la portada, porque son el segmento principal. Alternativa: portada neutra con tres botones iguales (Comercio, Particular, Repartidor).
 5. **¿Quién la construye?** Fernando y sus agentes si pueden; si no, el equipo de `@hemcaceres`. El contrato no depende de esa elección; el revisor independiente `P-06` debe ser otro agente que no la haya implementado.

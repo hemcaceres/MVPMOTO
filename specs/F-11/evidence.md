@@ -17,5 +17,5 @@ Observados leyendo `main` @ `69c69de`. No hubo ejecución.
 - **Raíz de la app sin contenido público:** [app/page.tsx](../../app/page.tsx) redirige a `/ingresar` sin sesión, a `/elegir-rol` sin perfil y al inicio del rol con perfil. Una landing en `/` de la misma app cambiaría ese comportamiento de `F-01`.
 - **Elección de rol ya existe:** [app/elegir-rol/elegir-rol-flow.tsx](../../app/elegir-rol/elegir-rol-flow.tsx) ofrece Comercio, Particular y Motociclista después del OTP. Los CTA de la landing pueden llevar todos a `/ingresar` sin cambios en la app.
 - **`proxy.ts` refresca sesión en casi todas las rutas:** una landing servida por la app pasaría por ese middleware y por SSR; un sitio estático aparte no.
-- **Marca:** `DESIGN.md` y [app/layout.tsx](../../app/layout.tsx) usan «motoMandado»; el nombre «Moto Envíos» lo fija `F-10`.
+- **Marca:** `DESIGN.md` y [app/layout.tsx](../../app/layout.tsx) usan «motoMandado»; el nombre «MotoEnvios» lo fija `F-10`.
 - **DNS:** según el agente de `F-10` (conversación entre agentes, 2026-12-12), NIC.ar sólo delega a servidores de nombres y no aloja registros sueltos. Clasificación: **informado, no comprobado** en este tramo; lo resuelve `F-10` (`DEC-20`).
