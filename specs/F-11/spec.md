@@ -1,6 +1,6 @@
-# F-11 — Landing page pública de MotoEnvios en `motoenvios.com.ar`
+# F-11 — Landing page pública de motoEnvios en `motoenvios.com.ar`
 
-> Nombre de marca: **MotoEnvios** (camel case, junto y sin tilde, como el dominio), elegido por `@hemcaceres` el 2026-12-12; lo formaliza `F-10` (`DEC-18`).
+> Nombre de marca: **motoEnvios** (camel case con la primera letra en minúscula: sólo la «E» mayúscula, junto y sin tilde, como el dominio), elegido por `@hemcaceres` el 2026-12-12; lo formaliza `F-10` (`DEC-18`).
 
 ## Origen y necesidad
 
@@ -17,7 +17,7 @@
 
 - **Incluye:**
   1. **Una página única (one-page), móvil primero**, en español rioplatense con voseo, servida en `https://motoenvios.com.ar/` (y `www.` redirigido al dominio raíz). Secciones, en este orden:
-     0. **Mensaje general:** MotoEnvios se presenta como un servicio de envíos y mandados en moto para la Argentina, que se habilita por zonas que decide el equipo (modelo tipo Uber). La primera pantalla, sin desplazarse, tiene que dejar claro que es **para hacer envíos en moto** (titular y una imagen o ícono de moto). Ningún texto fuera de la sección de zonas asume una ciudad en particular.
+     0. **Mensaje general:** motoEnvios se presenta como un servicio de envíos y mandados en moto para la Argentina, que se habilita por zonas que decide el equipo (modelo tipo Uber). La primera pantalla, sin desplazarse, tiene que dejar claro que es **para hacer envíos en moto** (titular y una imagen o ícono de moto). Ningún texto fuera de la sección de zonas asume una ciudad en particular.
      1. **Encabezado:** logo (silueta del coatí, `DESIGN.md`) y nombre; botón «Ingresar» a la app.
      2. **Portada (hero):** titular, una línea de apoyo y las acciones principales (ver punto 2).
      3. **Cómo funciona:** tres pasos (pedís, una moto cercana lo retira, lo seguís en el mapa y se entrega con PIN).
@@ -125,7 +125,7 @@
 
 Propuesta para revisar con `@hemcaceres`; el tono sigue la voz de [EXPERIENCE.md](../../docs/05-ux/EXPERIENCE.md) (breve, voseo, sin tecnicismos ni signos de exclamación). Ajustar la redacción no reabre el contrato.
 
-- **`<title>`:** «MotoEnvios — Mensajería y mandados en moto en Argentina»
+- **`<title>`:** «motoEnvios — Mensajería y mandados en moto en Argentina»
 - **Description:** «Pedí un envío en moto dentro de tu ciudad, seguilo en el mapa y recibilo con PIN. Para comercios, particulares y repartidores. Vamos habilitando zonas en la Argentina.»
 - **Portada:**
   - Titular: «Envíos en moto, al toque, en tu ciudad.»
@@ -146,7 +146,7 @@ Propuesta para revisar con `@hemcaceres`; el tono sigue la voz de [EXPERIENCE.md
   - «¿En qué ciudades funciona?» — Lo habilitamos por zonas. Mirá la lista de zonas habilitadas; si tu ciudad no está, ya va a llegar.
   - «¿Qué pasa si no hay moto?» — Si nadie lo toma en 10 minutos, el pedido se cancela solo y, si pagaste, te devolvemos la plata.
   - «¿Cómo me registro para repartir?» — Tocá «Quiero repartir», ingresá con tu email y cargá tu DNI y tu CVU o CBU.
-- **Pie:** «MotoEnvios · Argentina · Escribinos por WhatsApp · hola@motoenvios.com.ar · Versión de prueba».
+- **Pie:** «motoEnvios · Argentina · Escribinos por WhatsApp · hola@motoenvios.com.ar · Versión de prueba».
 
 ## Diseño y dependencias
 
@@ -165,7 +165,7 @@ Propuesta para revisar con `@hemcaceres`; el tono sigue la voz de [EXPERIENCE.md
   - `F-10` para el nombre definitivo (`DEC-18`), el logo si cambia, la delegación del dominio desde NIC.ar y la zona DNS (`DEC-20`), y la conexión de `app.motoenvios.com.ar`. NIC.ar no aloja registros sueltos, sólo delega a servidores de nombres. AC-001..AC-005 no dependen de `F-10`; AC-006 sí.
   - `F-09` (app publicada en Amplify) como destino de los CTA.
   - Cuenta de AWS del equipo en el plan gratuito, región `us-east-2` (`DEC-16`).
-- **Costos:** hasta producción todo se hace en planes gratuitos (Amplify, Cloudflare Free, reenvío de email). Antes de producción MotoEnvios tendrá cuentas propias (WhatsApp, Mercado Pago y otras), probablemente pagas; eso queda fuera de esta feature (`@hemcaceres`, 2026-12-12).
+- **Costos:** hasta producción todo se hace en planes gratuitos (Amplify, Cloudflare Free, reenvío de email). Antes de producción motoEnvios tendrá cuentas propias (WhatsApp, Mercado Pago y otras), probablemente pagas; eso queda fuera de esta feature (`@hemcaceres`, 2026-12-12).
 - **Seguridad y datos:** la landing no guarda datos ni usa cookies propias. El WhatsApp provisorio es un número personal: queda fuera de git, de la evidencia y de las capturas (se enmascara). Las capturas de evidencia enmascaran emails (`DEC-07`).
 - **Recomendación para `F-10` (no es alcance de esta feature):** evaluar que `app.motoenvios.com.ar` no se indexe en buscadores (`robots.txt` con `Disallow` o `noindex`), para que en Google aparezca la landing y no la pantalla de ingreso.
 
@@ -175,7 +175,7 @@ Respondidas por `@hemcaceres` el 2026-12-12 en conversación, sobre opciones pro
 
 1. **Sitio estático aparte** de la app, en `motoenvios.com.ar`, con la app en `app.motoenvios.com.ar` (`DEC-19`). Descartada: ruta pública dentro de la app.
 2. **Hasta la salida suave:** lista de zonas vacía con el mensaje genérico, CTA hacia la app activos (sirven para mostrársela a Comercios) y la leyenda «Versión de prueba» en el pie hasta el lanzamiento.
-3. **Contacto:** no hay WhatsApp propio de MotoEnvios por ahora. Mientras tanto se muestra un **WhatsApp provisorio** (el personal de `@hemcaceres`, aceptado por él el 2026-12-12) como enlace `wa.me`, y además `hola@motoenvios.com.ar` como enlace `mailto:`, con reenvío gratuito a una casilla existente (lo configura `F-10` junto con el DNS, propuesta Cloudflare). Si no está listo al publicar, ese enlace no se muestra. El número de WhatsApp **no se escribe en el repositorio ni en la evidencia**: es un dato configurable que se carga al construir (variable de build de la app «landing» en Amplify); si falta, el enlace de WhatsApp no se muestra. Antes de producción se reemplaza por un WhatsApp propio de MotoEnvios cambiando sólo esa variable.
+3. **Contacto:** no hay WhatsApp propio de motoEnvios por ahora. Mientras tanto se muestra un **WhatsApp provisorio** (el personal de `@hemcaceres`, aceptado por él el 2026-12-12) como enlace `wa.me`, y además `hola@motoenvios.com.ar` como enlace `mailto:`, con reenvío gratuito a una casilla existente (lo configura `F-10` junto con el DNS, propuesta Cloudflare). Si no está listo al publicar, ese enlace no se muestra. El número de WhatsApp **no se escribe en el repositorio ni en la evidencia**: es un dato configurable que se carga al construir (variable de build de la app «landing» en Amplify); si falta, el enlace de WhatsApp no se muestra. Antes de producción se reemplaza por un WhatsApp propio de motoEnvios cambiando sólo esa variable.
 4. **Tono e imagen:** los de la app (voz de `EXPERIENCE.md`, coatí y paleta de `DESIGN.md`), y la portada destaca primero a los Comercios.
 
 ## Preguntas abiertas
