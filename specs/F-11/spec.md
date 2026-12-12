@@ -4,10 +4,10 @@
 
 ## Origen y necesidad
 
-- **Origen:** pedido de `@hemcaceres` en conversación el 2026-12-12: «tener una landing page en motoenvios.com.ar y que en esa landing page haya algún link para que la gente pueda empezar a trabajar con la aplicación». El dominio `motoenvios.com.ar` fue registrado por `@hemcaceres` en NIC.ar el 2026-12-12.
+- **Origen:** pedidos de `@hemcaceres` en conversación el 2026-12-12. Primero: «tener una landing page en motoenvios.com.ar y que en esa landing page haya algún link para que la gente pueda empezar a trabajar con la aplicación». Después, sobre el alcance del mensaje: el producto se piensa para crecer a toda la Argentina; la landing debe presentarlo como un servicio de mensajería y mandados en moto en general en el país, no sólo de Puerto Iguazú. Puerto Iguazú es la ciudad elegida para una salida suave (soft launch) en algún momento, no ahora, y el servicio debe poder extenderse a cualquier ciudad. El dominio `motoenvios.com.ar` fue registrado por `@hemcaceres` en NIC.ar el 2026-12-12.
 - **Antecedentes:** [PRD](../../docs/03-prd/prd.md) §1 (visión), §2 (usuarios y JTBD), §5 (no objetivos), §8 (supuestos y regla de validación) y §9 (riesgos); [DESIGN.md](../../docs/05-ux/DESIGN.md) (marca, paleta, tipografía) y [EXPERIENCE.md](../../docs/05-ux/EXPERIENCE.md) (voz y tono, pantalla «Elegir rol»); [DEC-16](../../docs/decisions.md) (AWS Amplify Hosting). Relación con `F-10` (cambio de marca y conexión del dominio), en preparación en paralelo.
 - **Actores y necesidad:**
-  - **Comercios de Puerto Iguazú** (segmento principal, PRD §1): entender en segundos qué es el servicio, cómo se paga (Cuenta corriente mensual) y entrar a la app para crear su cuenta.
+  - **Comercios** (segmento principal, PRD §1; los primeros, de Puerto Iguazú): entender en segundos qué es el servicio, cómo se paga (Cuenta corriente mensual) y entrar a la app para crear su cuenta.
   - **Particulares:** entender que pueden mandar algo de A a B dentro de la ciudad y pagarlo con Mercado Pago, y entrar a la app.
   - **Motociclistas:** entender que pueden ganar plata con su moto cuando quieran y qué necesitan (DNI, CVU/CBU), y entrar a la app para registrarse.
   - **`@hemcaceres`:** tener una cara pública del producto para mostrar a los 10 Comercios y 5 Motociclistas de la regla de validación (PRD §8, `SM-2a`) y para compartir el link.
@@ -17,13 +17,14 @@
 
 - **Incluye:**
   1. **Una página única (one-page), móvil primero**, en español rioplatense con voseo, servida en `https://motoenvios.com.ar/` (y `www.` redirigido al dominio raíz). Secciones, en este orden:
+     0. **Mensaje general:** Moto Envíos se presenta como un servicio de mensajería y mandados en moto para la Argentina, que arranca ciudad por ciudad. Ningún texto fuera de la sección de ciudades asume una ciudad en particular.
      1. **Encabezado:** logo (silueta del coatí, `DESIGN.md`) y nombre; botón «Ingresar» a la app.
      2. **Portada (hero):** titular, una línea de apoyo y las acciones principales (ver punto 2).
      3. **Cómo funciona:** tres pasos (pedís, una moto cercana lo retira, lo seguís en el mapa y se entrega con PIN).
      4. **Para comercios:** salida inmediata sin cadete propio, seguimiento en vivo, Cuenta corriente mensual con historial y gasto del mes.
      5. **Para particulares:** mandar algo dentro de la ciudad en minutos, pago con Mercado Pago, aviso de entrega.
      6. **Para repartidores (Motociclistas):** horarios propios, Ganancia visible antes de aceptar, Plus en Franja crítica; requisitos (DNI con foto, CVU/CBU, moto propia).
-     7. **Dónde funciona:** sólo Puerto Iguazú, Misiones.
+     7. **Ciudades:** lista de ciudades con su estado (por ejemplo, Puerto Iguazú, Misiones: «Primera ciudad, muy pronto»). La lista sale de **un único archivo de datos** del sitio (nombre, provincia, estado), de modo que sumar una ciudad o cambiar su estado no requiere tocar el diseño ni otros textos. Debajo, una línea del tipo «Estamos llegando a más ciudades de la Argentina».
      8. **Preguntas frecuentes:** 4 a 6 preguntas (ver textos borrador).
      9. **Pie:** contacto (canal a definir, pregunta abierta 3), año, y la leyenda de estado del servicio que corresponda (pregunta abierta 2).
   2. **Llamadas a la acción (CTA) hacia la app**, todas con enlaces normales (sin JavaScript obligatorio) a la URL de la app definida por `F-10` (propuesta: `https://app.motoenvios.com.ar`):
@@ -34,7 +35,7 @@
      - La URL de la app es **configurable en un solo lugar** del sitio (constante o variable de build), para poder apuntarla a `*.amplifyapp.com` mientras `F-10` no conecte el dominio.
   3. **Identidad visual de `DESIGN.md`:** paleta (tinta selva, tierra colorada, verde selva, ocre), tipografía del sistema (Roboto / `system-ui`, sin fuentes descargadas), botón principal en tinta, coatí como logo y en a lo sumo una o dos ilustraciones planas. Modo oscuro por configuración del sistema.
   4. **SEO básico:**
-     - `<html lang="es-AR">`, `<title>` y `<meta name="description">` propios, con «Puerto Iguazú» y «envíos en moto».
+     - `<html lang="es-AR">`, `<title>` y `<meta name="description">` propios, con «envíos en moto», «mensajería» y «Argentina».
      - Etiquetas Open Graph y Twitter Card (título, descripción, imagen 1200×630) para que el link se vea bien al compartirlo por WhatsApp.
      - `<link rel="canonical" href="https://motoenvios.com.ar/">`, `robots.txt` que permite indexar y `sitemap.xml` con la única URL.
      - Un `<h1>` único y jerarquía de títulos ordenada.
@@ -53,6 +54,8 @@
   - Delegar el dominio en NIC.ar, crear la zona DNS y conectar `app.motoenvios.com.ar`: los hace `F-10`. Esta feature sólo agrega los registros de la raíz y `www` en esa zona.
   - Formularios que guarden datos personales (lista de espera, «dejanos tu contacto», alta de comercios desde la landing), cookies propias, analítica o píxeles de terceros. Si se quieren, se especifican aparte porque traen obligaciones de datos personales (Ley 25.326) y de aviso de cookies.
   - Precios o montos concretos: la tarifa, la comisión y el Recargo son provisorios (`DEC-08`, PRD §11).
+  - Operar en más de una ciudad dentro de la app (varias Zonas de servicio, precios por ciudad): la app sigue limitada a Puerto Iguazú (PRD §5). Sumar ciudades al producto es una feature aparte; esta landing sólo comunica la visión nacional.
+  - Formulario «Avisame cuando llegue a mi ciudad»: guarda datos personales; queda para una feature aparte (ver exclusión de formularios).
   - Blog, varias páginas, versión en otros idiomas, chat en vivo.
   - Términos y condiciones y política de privacidad completas (necesarias antes de operar con Envíos reales, PRD §9); se especifican aparte. La landing puede dejar el lugar para enlazarlas.
   - Campañas pagas, alta en Google Business Profile y redes sociales.
@@ -61,7 +64,10 @@
 
 - **AC-001** — Contenido y orden:
   - Condición: navegador móvil (viewport 390×844), sin sesión, en la URL pública de la landing.
-    - Resultado: se ven, en orden, el encabezado con «Ingresar», la portada con titular y CTA, «Cómo funciona», las secciones para comercios, particulares y repartidores, «Dónde funciona», las preguntas frecuentes y el pie.
+    - Resultado: se ven, en orden, el encabezado con «Ingresar», la portada con titular y CTA, «Cómo funciona», las secciones para comercios, particulares y repartidores, «Ciudades», las preguntas frecuentes y el pie.
+    - Resultado: la portada y las secciones generales hablan de un servicio en la Argentina, sin nombrar una ciudad; Puerto Iguazú aparece en «Ciudades» con su estado.
+  - Condición: se agrega una ciudad de prueba al archivo de ciudades y se vuelve a construir.
+    - Resultado: aparece en «Ciudades» con su estado, sin otros cambios en el sitio.
     - Resultado: todos los textos están en español rioplatense con voseo, sin signos de exclamación, sin montos y con el nombre de marca que apruebe `F-10`.
   - Condición: viewport de escritorio (1280×800).
     - Resultado: el contenido se lee en un ancho máximo cómodo, sin desbordes horizontales.
@@ -116,10 +122,10 @@
 
 Propuesta para revisar con `@hemcaceres`; el tono sigue la voz de [EXPERIENCE.md](../../docs/05-ux/EXPERIENCE.md) (breve, voseo, sin tecnicismos ni signos de exclamación). Se ajustan según las preguntas abiertas 2 y 4 sin reabrir el contrato.
 
-- **`<title>`:** «Moto Envíos — Envíos en moto en Puerto Iguazú»
-- **Description:** «Pedí un envío en moto dentro de Puerto Iguazú, seguilo en el mapa y recibilo con PIN. Para comercios, particulares y repartidores.»
+- **`<title>`:** «Moto Envíos — Mensajería y mandados en moto en Argentina»
+- **Description:** «Pedí un envío en moto dentro de tu ciudad, seguilo en el mapa y recibilo con PIN. Para comercios, particulares y repartidores. Arrancamos en Puerto Iguazú.»
 - **Portada:**
-  - Titular: «Tu envío sale ya, en moto, por todo Puerto Iguazú.»
+  - Titular: «Tu envío sale ya, en moto, por toda tu ciudad.»
   - Apoyo: «Pedís en un minuto, una moto cercana lo retira y lo seguís en el mapa hasta que llega.»
   - CTA principal: «Pedir un envío». CTA secundario (enlace de texto o botón contorneado): «Quiero repartir».
 - **Cómo funciona:**
@@ -127,16 +133,17 @@ Propuesta para revisar con `@hemcaceres`; el tono sigue la voz de [EXPERIENCE.md
   2. «Una moto cercana lo retira.» Te avisamos quién va y lo ves acercarse.
   3. «Se entrega con PIN.» Quien recibe dicta un código de 4 dígitos y listo.
 - **Para comercios:** «Despachá sin depender de tu cadete.» Viñetas: «Una moto en minutos, también de noche y los fines de semana», «Seguimiento en vivo para vos y tu cliente», «Pagás a fin de mes con cuenta corriente y ves cuánto gastaste». CTA: «Pedir un envío».
-- **Para particulares:** «¿Tenés que mandar algo y no podés salir?» Viñetas: «Llaves, documentos, un regalo: de un punto a otro de la ciudad», «Pagás con Mercado Pago», «Te avisamos cuando se entregó». CTA: «Pedir un envío».
+- **Para particulares:** «¿Tenés que mandar algo y no podés salir?» Viñetas: «Llaves, documentos, un regalo: de un punto a otro de tu ciudad», «Pagás con Mercado Pago», «Te avisamos cuando se entregó». CTA: «Pedir un envío».
 - **Para repartidores:** «Ganá plata con tu moto, cuando vos quieras.» Viñetas: «Te ponés disponible y te llegan envíos cerca tuyo», «Ves cuánto ganás antes de aceptar», «Plus en horarios de mucha demanda». Requisitos: «DNI con foto, CVU o CBU y moto propia». CTA: «Quiero repartir».
-- **Dónde funciona:** «Por ahora, sólo dentro de Puerto Iguazú.»
+- **Ciudades:** «Arrancamos por Puerto Iguazú, Misiones. Estamos llegando a más ciudades de la Argentina.» Puerto Iguazú: «Primera ciudad, muy pronto».
 - **Preguntas frecuentes (borrador):**
   - «¿Qué puedo mandar?» — Paquetes que entren en una moto. No compramos cosas por vos.
   - «¿Cuánto cuesta?» — Depende de la distancia; ves el precio antes de confirmar. De noche y en horarios de mucha demanda hay un recargo que va completo al repartidor.
   - «¿Cómo pago?» — Comercios: cuenta corriente mensual. Particulares: Mercado Pago.
+  - «¿En qué ciudades está?» — Arrancamos en Puerto Iguazú y vamos sumando ciudades de la Argentina.
   - «¿Qué pasa si no hay moto?» — Si nadie lo toma en 10 minutos, el pedido se cancela solo y, si pagaste, te devolvemos la plata.
   - «¿Cómo me registro para repartir?» — Tocá «Quiero repartir», ingresá con tu email y cargá tu DNI y tu CVU o CBU.
-- **Pie:** «Moto Envíos · Puerto Iguazú, Misiones · [contacto] · [leyenda de estado del servicio]».
+- **Pie:** «Moto Envíos · Argentina · [contacto] · [leyenda de estado del servicio]».
 
 ## Diseño y dependencias
 
@@ -165,9 +172,9 @@ Para `@hemcaceres` (decisiones de producto). Cada una trae la opción propuesta.
 1. **¿Sitio estático aparte o ruta dentro de la app?**
    - Propuesta: sitio estático aparte en `motoenvios.com.ar` y la app en `app.motoenvios.com.ar` (`DEC-19`).
    - Alternativa: la landing como página pública de la misma app Next.js (por ejemplo, `/` sin sesión muestra la landing en vez de mandar a `/ingresar`), un solo despliegue y un solo dominio. Contra: cambia el comportamiento de `/` aprobado en `F-01`, cada cambio de texto obliga a redesplegar la app y la landing hereda el SSR.
-2. **¿Cómo presentamos el estado del servicio?** Hoy los pagos están en modo de prueba y falta la consulta legal (PRD §9, §11).
-   - Propuesta: hablar del servicio en presente, con una leyenda discreta en el pie: «Prueba piloto en Puerto Iguazú».
-   - Alternativas: anunciarlo sin leyenda, o «Próximamente» sin CTA hacia la app.
+2. **¿Qué hacen los CTA mientras no hay salida en Puerto Iguazú?** La salida suave es más adelante, los pagos están en modo de prueba y falta la consulta legal (PRD §9, §11).
+   - Propuesta: mantener los CTA a la app (sirven para la demo a Comercios y para que los repartidores se registren antes), con Puerto Iguazú marcado «Primera ciudad, muy pronto» y una leyenda discreta en el pie: «Versión de prueba».
+   - Alternativas: publicar la landing sin CTA a la app hasta la salida suave, o anunciar el servicio en presente sin leyenda.
 3. **¿Qué contacto mostramos?** Opciones: WhatsApp (enlace `wa.me`), email del equipo, Instagram, o ninguno por ahora. Propuesta: un WhatsApp del equipo, porque es lo que usan los Comercios hoy. Si no hay uno listo, ninguno en la primera versión.
 4. **¿Tono y protagonistas?** Propuesta: el de la app (directo, voseo, coatí como símbolo) y priorizar a los Comercios en la portada, porque son el segmento principal. Alternativa: portada neutra con tres botones iguales (Comercio, Particular, Repartidor).
 5. **¿Quién la construye?** Fernando y sus agentes si pueden; si no, el equipo de `@hemcaceres`. El contrato no depende de esa elección; el revisor independiente `P-06` debe ser otro agente que no la haya implementado.

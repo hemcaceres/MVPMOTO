@@ -7,6 +7,7 @@ Historia de actividades, cambios, ejecuciones y revisiones de `F-11` (landing pa
 | Fecha | Etapa | Rol SDD | Agente responsable | Salida real |
 |---|---|---|---|---|
 | 2026-12-12 | Nueva capacidad (`P-04`) | Leader / Analyst | Agente de `@hemcaceres` (Claude Code) | Registró `F-11` como Propuesta en el [catálogo](../index.md), redactó la propuesta de [spec.md](spec.md) (`AC-001`..`AC-006`, textos borrador y preguntas abiertas) y [tasks.md](tasks.md) (`T-001`..`T-009`), y propuso `DEC-19` (landing como sitio estático aparte) en [decisions.md](../../docs/decisions.md). Coordinó con el agente de `F-10` la numeración de decisiones (`DEC-18`, `DEC-20`, `DEC-21` reservadas para `F-10`) y el reparto del DNS (`F-10` crea la zona y conecta `app.`; `F-11` carga la raíz y `www`). Contrato pendiente de aprobación; sin código, despliegue ni publicación. |
+| 2026-12-12 | Nueva capacidad (`P-04`) | Analyst | Agente de `@hemcaceres` (Claude Code) | `@hemcaceres` indicó que el producto debe poder crecer a toda la Argentina y que Puerto Iguazú es la ciudad de una salida suave futura. Se ajustó [spec.md](spec.md): mensaje nacional, sección «Ciudades» desde un único archivo de datos, textos borrador sin ciudad en la portada, multi-ciudad en la app excluido y pregunta abierta 2 reformulada. El contrato sigue pendiente de aprobación. |
 
 ## Hallazgos de discovery (2026-12-12)
 
