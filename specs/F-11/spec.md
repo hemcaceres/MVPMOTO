@@ -23,7 +23,7 @@
      3. **Cómo funciona:** tres pasos (pedís, una moto cercana lo retira, lo seguís en el mapa y se entrega con PIN).
      4. **Para comercios:** salida inmediata sin cadete propio, seguimiento en vivo, Cuenta corriente mensual con historial y gasto del mes.
      5. **Para particulares:** mandar algo dentro de la ciudad en minutos, pago con Mercado Pago, aviso de entrega.
-     6. **Para repartidores (Motociclistas):** horarios propios, Ganancia visible antes de aceptar, Plus en Franja crítica; requisitos (DNI con foto, CVU/CBU, moto propia).
+     6. **Para repartidores (Motociclistas):** horarios propios, Ganancia visible antes de aceptar, Plus en Franja crítica; requisitos: sólo lo que hoy pide la app al registrarse (nombre, teléfono, DNI con foto y CVU/CBU), sin licencia, seguro ni otros requisitos que la app no pide.
      7. **Zonas habilitadas:** lista de zonas (ciudades) donde funciona el servicio, con su estado (`disponible` o `muy pronto`). La lista sale de **un único archivo de datos** del sitio (nombre, provincia, estado), de modo que habilitar una zona o cambiar su estado no requiere tocar el diseño ni otros textos. **La lista puede estar vacía:** mientras lo esté, la sección muestra sólo «Vamos habilitando zonas de a poco en la Argentina». Hasta la salida suave la lista queda vacía (`@hemcaceres`, 2026-12-12).
      8. **Preguntas frecuentes:** 4 a 6 preguntas (ver textos borrador).
      9. **Pie:** contacto por WhatsApp (número configurable al construir, ver «Preguntas resueltas», punto 3) y `hola@motoenvios.com.ar` si el reenvío está listo, año y la leyenda «Versión de prueba» hasta el lanzamiento.
@@ -48,12 +48,13 @@
      - Una app de Amplify separada para la landing, rama `main`, con construcción automática desactivada y despliegue manual disparado por `@hemcaceres`, igual que la app (`DEC-17`).
      - Sin tocar el [amplify.yml](../../amplify.yml) ni el build de la app actual salvo que la verificación técnica `T-001` demuestre que hace falta. Si hace falta, el cambio se acota y se comprueba que la app sigue construyendo igual.
   7. **Dominio raíz y `www`:** en la zona DNS que crea `F-10` (proveedor según `DEC-20` de `F-10`; propuesta Cloudflare Free), cargar los registros de `motoenvios.com.ar` y `www.motoenvios.com.ar` que pida Amplify para la app «landing», con certificado administrado por Amplify y `www` redirigido a la raíz. Los carga el operador en la consola; ningún token del proveedor de DNS va al repositorio.
-  8. **Documentación:** sección nueva en [docs/despliegue.md](../../docs/despliegue.md) con cómo construir y ver la landing localmente, cómo se despliega en Amplify y dónde se cambia la URL de la app.
+  8. **Medición de visitas con Cloudflare Web Analytics** (gratuito, sin cookies y sin datos personales): visitas a la página, de dónde vienen y desde qué dispositivo. El identificador del sitio se carga al construir (variable de build); si falta, la página se publica sin medición. El script es el único JavaScript de la página, se carga diferido y no impide leer ni navegar.
+  9. **Documentación:** sección nueva en [docs/despliegue.md](../../docs/despliegue.md) con cómo construir y ver la landing localmente, cómo se despliega en Amplify y dónde se cambia la URL de la app.
 
 - **Excluye:**
   - Cambios en la app (`F-01`..`F-09`): la ruta `/`, `/ingresar` y «Elegir rol» quedan como están. En particular, **no** se preselecciona el rol desde la landing (por ejemplo `/ingresar?rol=motociclista`); queda como posible mejora futura.
   - Delegar el dominio en NIC.ar, crear la zona DNS y conectar `app.motoenvios.com.ar`: los hace `F-10`. Esta feature sólo agrega los registros de la raíz y `www` en esa zona.
-  - Formularios que guarden datos personales (lista de espera, «dejanos tu contacto», alta de comercios desde la landing), cookies propias, analítica o píxeles de terceros. Si se quieren, se especifican aparte porque traen obligaciones de datos personales (Ley 25.326) y de aviso de cookies.
+  - Formularios que guarden datos personales (lista de espera, «dejanos tu contacto», alta de comercios desde la landing), cookies propias, analítica distinta de la del punto 9 del alcance, o píxeles publicitarios. Si se quieren, se especifican aparte porque traen obligaciones de datos personales (Ley 25.326) y de aviso de cookies.
   - Precios o montos concretos: la tarifa, la comisión y el Recargo son provisorios (`DEC-08`, PRD §11).
   - Operar en más de una ciudad dentro de la app (varias Zonas de servicio, precios por ciudad): la app sigue limitada a Puerto Iguazú (PRD §5). Sumar ciudades al producto es una feature aparte; esta landing sólo comunica la visión nacional.
   - Formulario «Avisame cuando llegue a mi ciudad»: guarda datos personales; queda para una feature aparte (ver exclusión de formularios).
@@ -98,7 +99,9 @@
   - Condición: Lighthouse móvil (configuración por defecto, sin caché) sobre la landing publicada.
     - Resultado: Rendimiento ≥ 90, Accesibilidad ≥ 95, Buenas prácticas ≥ 90 y SEO ≥ 95.
   - Condición: primera carga.
-    - Resultado: ≤ 300 KB transferidos en total y ninguna fuente descargada.
+    - Resultado: ≤ 300 KB transferidos en total (incluido el script de medición) y ninguna fuente descargada.
+  - Condición: build sin el identificador de Cloudflare Web Analytics.
+    - Resultado: la página no carga el script de medición y funciona igual.
   - Condición: navegación sólo con teclado.
     - Resultado: se llega a todos los CTA con foco visible y en orden lógico.
   - Condición: modo oscuro del sistema.
@@ -137,7 +140,7 @@ Propuesta para revisar con `@hemcaceres`; el tono sigue la voz de [EXPERIENCE.md
   3. «Se entrega con PIN.» Quien recibe dicta un código de 4 dígitos y listo.
 - **Para comercios:** «Despachá sin depender de tu cadete.» Viñetas: «Una moto en minutos, también de noche y los fines de semana», «Seguimiento en vivo para vos y tu cliente», «Pagás a fin de mes con cuenta corriente y ves cuánto gastaste». CTA: «Pedir un envío».
 - **Para particulares:** «¿Tenés que mandar algo y no podés salir?» Viñetas: «Llaves, documentos, un regalo: de un punto a otro de tu ciudad», «Pagás con Mercado Pago», «Te avisamos cuando se entregó». CTA: «Pedir un envío».
-- **Para repartidores:** «Ganá plata con tu moto, cuando vos quieras.» Viñetas: «Te ponés disponible y te llegan envíos cerca tuyo», «Ves cuánto ganás antes de aceptar», «Plus en horarios de mucha demanda». Requisitos: «DNI con foto, CVU o CBU y moto propia». CTA: «Quiero repartir».
+- **Para repartidores:** «Ganá plata con tu moto, cuando vos quieras.» Viñetas: «Te ponés disponible y te llegan envíos cerca tuyo», «Ves cuánto ganás antes de aceptar», «Plus en horarios de mucha demanda». Requisitos: «Para registrarte necesitás tu DNI con foto, tu CVU o CBU y un teléfono». CTA: «Quiero repartir».
 - **Zonas habilitadas:** «Vamos habilitando zonas de a poco en la Argentina.» Con zonas cargadas: «Ya funciona en: …» y «Muy pronto en: …».
 - **Preguntas frecuentes (borrador):**
   - «¿Qué puedo mandar?» — Paquetes que entren en una moto. No compramos cosas por vos.
@@ -177,6 +180,8 @@ Respondidas por `@hemcaceres` el 2026-12-12 en conversación, sobre opciones pro
 2. **Hasta la salida suave:** lista de zonas vacía con el mensaje genérico, CTA hacia la app activos (sirven para mostrársela a Comercios) y la leyenda «Versión de prueba» en el pie hasta el lanzamiento.
 3. **Contacto:** no hay WhatsApp propio de motoEnvios por ahora. Mientras tanto se muestra un **WhatsApp provisorio** (el personal de `@hemcaceres`, aceptado por él el 2026-12-12) como enlace `wa.me`, y además `hola@motoenvios.com.ar` como enlace `mailto:`, con reenvío gratuito a una casilla existente (lo configura `F-10` junto con el DNS, propuesta Cloudflare). Si no está listo al publicar, ese enlace no se muestra. El número de WhatsApp **no se escribe en el repositorio ni en la evidencia**: es un dato configurable que se carga al construir (variable de build de la app «landing» en Amplify); si falta, el enlace de WhatsApp no se muestra. Antes de producción se reemplaza por un WhatsApp propio de motoEnvios cambiando sólo esa variable.
 4. **Tono e imagen:** los de la app (voz de `EXPERIENCE.md`, coatí y paleta de `DESIGN.md`), y la portada destaca primero a los Comercios.
+5. **Medición:** Cloudflare Web Analytics, gratuito y sin cookies (2026-12-12).
+6. **Requisitos para repartir:** la landing menciona sólo lo que hoy pide la app; nada de licencia ni seguro, siguiendo el esquema tipo Uber (2026-12-12).
 
 ## Preguntas abiertas
 
