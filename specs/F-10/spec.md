@@ -139,7 +139,7 @@ Ninguna.
 
 ## Aprobación del contrato
 
-- **Estado:** Aprobada. `@hemcaceres` mergeó el PR #30 de spec de `F-10` en `main` (`6dc04d4`) el 2026-12-12.
+- **Estado:** Aprobada. `@hemcaceres` mergeó el PR #30 de spec de `F-10` en `main` (`6dc04d4`) el 2026-12-12. La resolución de quién implementa (`DEC-21`, pregunta resuelta 6) y las correcciones `VER-F10-01` y `-04` se incorporaron en el PR #31 y quedan aprobadas con su merge.
 - **Quién decide:** `@hemcaceres` en el PR de spec de `F-10` (`DEC-13`).
 - **Referencia:** pedido de `@hemcaceres` en conversación el 2026-12-12 (cambio de nombre, registro de `motoenvios.com.ar` y «preparemos todo»). Ese pedido inicia la propuesta; no aprueba este contrato ni autoriza implementar o desplegar.
 

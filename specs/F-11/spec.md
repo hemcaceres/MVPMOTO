@@ -45,7 +45,7 @@
   6. **Hosting en AWS Amplify (`DEC-16`, región `us-east-2`, plan gratuito)** como **sitio estático aparte** de la app (`DEC-19`, elegido por `@hemcaceres`):
      - Código fuente en una carpeta propia de este repositorio (propuesta: `landing/`), sin dependencias del código de la app ni de Supabase, sin secretos ni variables de servidor.
      - Sólo planes gratuitos (pauta de `@hemcaceres` del 2026-12-12 hasta pasar a producción).
-     - Una app de Amplify separada para la landing, rama `main`, con construcción automática desactivada y despliegue manual disparado por `@hemcaceres`, igual que la app (`DEC-16` y guía de `F-09`).
+     - Una app de Amplify separada para la landing, rama `main`, con construcción automática desactivada y despliegue manual disparado por `@hemcaceres`, igual que la app (*Auto build* desactivado según `F-09`, spec y [docs/despliegue.md](../../docs/despliegue.md); confirmación de cada despliegue según `DEC-17`).
      - Sin tocar el [amplify.yml](../../amplify.yml) ni el build de la app actual salvo que la verificación técnica `T-001` demuestre que hace falta. Si hace falta, el cambio se acota y se comprueba que la app sigue construyendo igual.
   7. **Dominio raíz y `www`:** en la zona DNS que crea `F-10` (proveedor según `DEC-20` de `F-10`; propuesta Cloudflare Free), cargar los registros de `motoenvios.com.ar` y `www.motoenvios.com.ar` que pida Amplify para la app «landing», con certificado administrado por Amplify y `www` redirigido a la raíz. Los carga el operador en la consola; ningún token del proveedor de DNS va al repositorio.
   8. **Medición de visitas con Cloudflare Web Analytics** (gratuito, sin cookies y sin datos personales): visitas a la página, de dónde vienen y desde qué dispositivo. El identificador del sitio se carga al construir (variable de build); si falta, la página se publica sin medición. El script es el único JavaScript de la página, se carga diferido y no impide leer ni navegar.
@@ -147,7 +147,8 @@ Propuesta para revisar con `@hemcaceres`; el tono sigue la voz de [EXPERIENCE.md
   - «¿Cuánto cuesta?» — Depende de la distancia; ves el precio antes de confirmar. De noche y en horarios de mucha demanda hay un recargo que va completo al repartidor.
   - «¿Cómo pago?» — Comercios: cuenta corriente mensual. Particulares: Mercado Pago.
   - «¿En qué ciudades funciona?» — Lo habilitamos por zonas. Mirá la lista de zonas habilitadas; si tu ciudad no está, ya va a llegar.
-  - «¿Qué pasa si no hay moto?» — Si nadie lo toma en unos minutos, el pedido se cancela solo y, si pagaste, te devolvemos la plata. (Sin número fijo: el plazo es configurable por el Administrador, `config.expiracion_buscando_minutos`, `F-08`.)
+  - «¿Qué pasa si no hay moto?» — Si nadie lo toma en unos minutos, el pedido se cancela solo y, si pagaste, te devolvemos la plata.
+  - Nota del borrador (no va en la landing): no se publica un número fijo porque el plazo lo configura el Administrador (`config.expiracion_buscando_minutos`, `F-08`).
   - «¿Cómo me registro para repartir?» — Tocá «Quiero repartir», ingresá con tu email y cargá tu DNI y tu CVU o CBU.
 - **Pie:** «motoEnvios · Argentina · Escribinos por WhatsApp · hola@motoenvios.com.ar · Versión de prueba».
 
@@ -187,3 +188,11 @@ Respondidas por `@hemcaceres` el 2026-12-12 en conversación, sobre opciones pro
 ## Preguntas abiertas
 
 Ninguna.
+
+## Aprobación del contrato
+
+- **Estado:** Pendiente.
+- **Quién decide:** `@hemcaceres` en el PR #31 de spec de `F-11` (`DEC-13`); la aprobación se da con su merge.
+- **Referencia:** pedidos de `@hemcaceres` en conversación el 2026-12-12 (landing en `motoenvios.com.ar`, mensaje nacional y respuestas a las preguntas). Esos pedidos inician la propuesta; no aprueban este contrato ni autorizan implementar o desplegar.
+
+El estado de implementación se consulta en el [catálogo](../index.md); el detalle en [tareas](tasks.md) y las comprobaciones en [evidencia](evidence.md).

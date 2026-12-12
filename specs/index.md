@@ -25,7 +25,7 @@ Estados: Propuesta (proposed), Discovery, Especificada, Aprobada, En implementac
 - **Trabajo activo:** `F-09` en implementación. Contrato, `DEC-16` y `DEC-17` aprobados en PR #26 (`196b13a`). `T-002` (`APP_ENV`/`APP_BASE_URL`) y `T-003` (`amplify.yml`, prueba de secretos en el bundle) implementadas en el PR de implementación; guía del spike en [docs/despliegue.md](../docs/despliegue.md).
 - **Siguiente acción:**
   1. Supabase remoto (`T-005`, `us-east-2`), luego `T-006`..`T-010` y revisión independiente `T-011`.
-  2. `F-10` (cambio de marca y dominio propio): implementación por el equipo de `@hemcaceres` (`DEC-21`), revisión independiente `P-06` y despliegue confirmado por `@hemcaceres`.
+  2. `F-10` (cambio de marca y dominio propio): implementa el equipo de `@hemcaceres` (`DEC-21`); `T-001`..`T-004` cuando `@hemcaceres` lo decida y `T-005` en adelante (mudanza de dominio) sólo con `F-09` Verificada. Revisión independiente `P-06` y despliegue confirmado por `@hemcaceres`.
   3. `F-11`: `@hemcaceres` aprueba (o pide cambios) el PR #31 de spec (implementa el equipo de `@hemcaceres`, `DEC-21`). Sin implementación hasta entonces.
 
 ## Publicación
