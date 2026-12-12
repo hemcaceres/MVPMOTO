@@ -23,7 +23,7 @@
      3. **Cómo funciona:** tres pasos (pedís, una moto cercana lo retira, lo seguís en el mapa y se entrega con PIN).
      4. **Para comercios:** salida inmediata sin cadete propio, seguimiento en vivo, Cuenta corriente mensual con historial y gasto del mes.
      5. **Para particulares:** mandar algo dentro de la ciudad en minutos, pago con Mercado Pago, aviso de entrega.
-     6. **Para repartidores (Motociclistas):** horarios propios, Ganancia visible antes de aceptar, Plus en Franja crítica; requisitos: sólo lo que hoy pide la app al registrarse (nombre, teléfono, DNI con foto y CVU/CBU), sin licencia, seguro ni otros requisitos que la app no pide.
+     6. **Para repartidores (Motociclistas):** horarios propios, Ganancia visible antes de aceptar, Plus en Franja crítica; requisitos: tener una moto (propia o no) y lo que hoy pide la app al registrarse (nombre, teléfono, DNI con foto y CVU/CBU). motoEnvios no impone requisitos propios: licencia, seguro y demás los rige la legislación vigente para manejar una moto, y la landing no los menciona.
      7. **Zonas habilitadas:** lista de zonas (ciudades) donde funciona el servicio, con su estado (`disponible` o `muy pronto`). La lista sale de **un único archivo de datos** del sitio (nombre, provincia, estado), de modo que habilitar una zona o cambiar su estado no requiere tocar el diseño ni otros textos. **La lista puede estar vacía:** mientras lo esté, la sección muestra sólo «Vamos habilitando zonas de a poco en la Argentina». Hasta la salida suave la lista queda vacía (`@hemcaceres`, 2026-12-12).
      8. **Preguntas frecuentes:** 4 a 6 preguntas (ver textos borrador).
      9. **Pie:** contacto por WhatsApp (número configurable al construir, ver «Preguntas resueltas», punto 3) y `hola@motoenvios.com.ar` si el reenvío está listo, año y la leyenda «Versión de prueba» hasta el lanzamiento.
@@ -140,7 +140,7 @@ Propuesta para revisar con `@hemcaceres`; el tono sigue la voz de [EXPERIENCE.md
   3. «Se entrega con PIN.» Quien recibe dicta un código de 4 dígitos y listo.
 - **Para comercios:** «Despachá sin depender de tu cadete.» Viñetas: «Una moto en minutos, también de noche y los fines de semana», «Seguimiento en vivo para vos y tu cliente», «Pagás a fin de mes con cuenta corriente y ves cuánto gastaste». CTA: «Pedir un envío».
 - **Para particulares:** «¿Tenés que mandar algo y no podés salir?» Viñetas: «Llaves, documentos, un regalo: de un punto a otro de tu ciudad», «Pagás con Mercado Pago», «Te avisamos cuando se entregó». CTA: «Pedir un envío».
-- **Para repartidores:** «Ganá plata con tu moto, cuando vos quieras.» Viñetas: «Te ponés disponible y te llegan envíos cerca tuyo», «Ves cuánto ganás antes de aceptar», «Plus en horarios de mucha demanda». Requisitos: «Para registrarte necesitás tu DNI con foto, tu CVU o CBU y un teléfono». CTA: «Quiero repartir».
+- **Para repartidores:** «Ganá plata con tu moto, cuando vos quieras.» Viñetas: «Te ponés disponible y te llegan envíos cerca tuyo», «Ves cuánto ganás antes de aceptar», «Plus en horarios de mucha demanda». Requisitos: «Necesitás una moto, tu DNI con foto, tu CVU o CBU y un teléfono». CTA: «Quiero repartir».
 - **Zonas habilitadas:** «Vamos habilitando zonas de a poco en la Argentina.» Con zonas cargadas: «Ya funciona en: …» y «Muy pronto en: …».
 - **Preguntas frecuentes (borrador):**
   - «¿Qué puedo mandar?» — Paquetes que entren en una moto. No compramos cosas por vos.
@@ -181,7 +181,7 @@ Respondidas por `@hemcaceres` el 2026-12-12 en conversación, sobre opciones pro
 3. **Contacto:** no hay WhatsApp propio de motoEnvios por ahora. Mientras tanto se muestra un **WhatsApp provisorio** (el personal de `@hemcaceres`, aceptado por él el 2026-12-12) como enlace `wa.me`, y además `hola@motoenvios.com.ar` como enlace `mailto:`, con reenvío gratuito a una casilla existente (lo configura `F-10` junto con el DNS, propuesta Cloudflare). Si no está listo al publicar, ese enlace no se muestra. El número de WhatsApp **no se escribe en el repositorio ni en la evidencia**: es un dato configurable que se carga al construir (variable de build de la app «landing» en Amplify); si falta, el enlace de WhatsApp no se muestra. Antes de producción se reemplaza por un WhatsApp propio de motoEnvios cambiando sólo esa variable.
 4. **Tono e imagen:** los de la app (voz de `EXPERIENCE.md`, coatí y paleta de `DESIGN.md`), y la portada destaca primero a los Comercios.
 5. **Medición:** Cloudflare Web Analytics, gratuito y sin cookies (2026-12-12).
-6. **Requisitos para repartir:** la landing menciona sólo lo que hoy pide la app; nada de licencia ni seguro, siguiendo el esquema tipo Uber (2026-12-12).
+6. **Requisitos para repartir:** tener una moto (no importa si es propia) y lo que hoy pide la app; motoEnvios no impone requisitos propios y la landing no menciona licencia ni seguro, que rige la legislación vigente (esquema tipo Uber, 2026-12-12).
 
 ## Preguntas abiertas
 
