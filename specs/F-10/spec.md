@@ -16,6 +16,7 @@
 - **Incluye:**
   1. **Nombre visible.** Reemplazar «motoMandado» por el nombre elegido (pregunta abierta 1) en todo texto que ve una persona:
      - Metadatos y PWA: [app/layout.tsx](../../app/layout.tsx) (título, `applicationName`, título de Apple) y [app/manifest.ts](../../app/manifest.ts) (`name`, `short_name`).
+     - **Descripción de marca neutra, sin ciudad:** la marca apunta a toda Argentina y Puerto Iguazú es sólo la ciudad del lanzamiento inicial (`@hemcaceres`, 2026-12-12). El título y la `description` de [app/layout.tsx](../../app/layout.tsx), la `description` de [app/manifest.ts](../../app/manifest.ts) y la primera línea de [README.md](../../README.md) dejan de nombrar Puerto Iguazú. Por ejemplo: «Moto Envíos — Envíos y mandados en moto» / «Pedí un envío en moto y seguilo en vivo.».
      - Pantallas: [components/app-shell.tsx](../../components/app-shell.tsx), [app/ingresar/ingresar-form.tsx](../../app/ingresar/ingresar-form.tsx), [app/elegir-rol/elegir-rol-flow.tsx](../../app/elegir-rol/elegir-rol-flow.tsx), [app/(admin)/admin/page.tsx](../../app/(admin)/admin/page.tsx), el comprobante [app/(cliente)/cliente/envios/[id]/comprobante/page.tsx](../../app/(cliente)/cliente/envios/[id]/comprobante/page.tsx) y los textos alternativos del coatí ([components/coati-illustration.tsx](../../components/coati-illustration.tsx), [app/(cliente)/cliente/cliente-pedido-flow.tsx](../../app/(cliente)/cliente/cliente-pedido-flow.tsx)).
      - Notificaciones push: título por defecto en [public/sw.js](../../public/sw.js) y [modules/despacho/index.ts](../../modules/despacho/index.ts).
      - Mercado Pago: título del ítem de la preferencia en [modules/pagos/actions.ts](../../modules/pagos/actions.ts) (lo ve el pagador en el checkout).
@@ -42,6 +43,7 @@
   - Historia: `evidence.md` de features anteriores, migraciones, PRD, brief, informes y mockups de `docs/01..05` salvo [DESIGN.md](../../docs/05-ux/DESIGN.md). Quedan como antecedentes con el nombre de su época.
   - Renombrar el proyecto de Supabase (`mvpmoto`), la app de Amplify, la app de prueba de Mercado Pago o el repositorio. Son cosméticos y opcionales; el operador puede hacerlo sin cambiar este contrato.
   - Cambios de comportamiento de `F-01`..`F-09`, credenciales de producción de Mercado Pago y migraciones.
+  - Textos operativos que nombran Puerto Iguazú dentro de la app (mapas, ejemplos de dirección, mensaje de fuera de zona, encabezados del panel de Admin y del Motociclista) y el centro del mapa fijo en el código. Hoy son correctos porque hay una sola Zona de servicio. Volverlos dependientes de la ciudad corresponde a una feature futura de varias ciudades, que se propone por separado.
   - Registro de marca ante el INPI. Es una decisión del negocio fuera del software.
 
 ## Comportamiento y aceptación
@@ -49,13 +51,14 @@
 - **AC-001** — Nombre visible en la app:
   - Condición: navegador móvil (390×844) recorriendo ingreso, elegir rol, inicio de Cliente, comprobante, panel de Admin y título de la pestaña.
     - Resultado: se lee el nombre nuevo y en ningún lugar «motoMandado».
+    - Resultado: el título de la pestaña y la descripción de la página no nombran una ciudad.
   - Condición: búsqueda en `app/`, `components/`, `modules/`, `integrations/`, `lib/`, `public/`, `supabase/templates/`, `supabase/config.jsonc` y `README.md`.
     - Resultado: cero apariciones de `moto ?mandado` (sin distinguir mayúsculas) fuera de la lista de identificadores internos excluidos.
 - Comprobación prevista de AC-001: E2E existentes ajustados al nombre nuevo en CI, `grep` con la lista de excluidos registrado en `evidence.md`, y capturas `ac001-*.png` en `specs/F-10/artifacts/`.
 
 - **AC-002** — App instalable:
   - Condición: `GET /manifest.webmanifest`.
-    - Resultado: `name` y `short_name` con el nombre nuevo; `short_name` de 12 caracteres o menos.
+    - Resultado: `name` y `short_name` con el nombre nuevo; `short_name` de 12 caracteres o menos; `description` sin ciudad.
   - Condición: instalar la PWA desde `app.motoenvios.com.ar` en un teléfono real.
     - Resultado: el ícono de inicio muestra el nombre nuevo.
 - Comprobación prevista de AC-002: prueba técnica del manifest y captura `ac002-*.png` de la pantalla de inicio del teléfono.
