@@ -26,7 +26,7 @@ Acordado por el usuario el 2026-11-28:
   - Disponibilidad de Motociclista, Ofertas cercanas con ampliación de radio, aceptación atómica, seguimiento en vivo (app abierta ≤ 15 s), retiro, entrega con PIN de 4 dígitos y `No entregado`.
   - Expiración a los 10 min, cancelaciones (Cliente y Motociclista con suspensión 3 en 7 días), Web Push/sonido, libro `movimientos`, historial/comprobante no fiscal/gasto mensual y configuración dinámica (`config`).
 - **Exclusiones del prototipo (PRD §5–6):** facturación fiscal electrónica (ARCA/AFIP) in-app, split automático de pagos (Mercado Pago marketplace OAuth), pagos reales en producción, KYC automático, compras por encargo, trámites, catálogos/menús, manejo de dinero del producto, cadetes con turno/sueldo, seguimiento GPS en segundo plano, apps nativas, calificaciones, pedidos por WhatsApp y operación fuera de Puerto Iguazú.
-- **Desarrollo local primero + feature de despliegue:** las pruebas iniciales corren **100% en local con Docker** (`npx supabase start` + Mailpit + Next.js); la vinculación de servicios en nube (Supabase Free remoto, SMTP Resend/Brevo, Vercel Hobby, credenciales reales de pruebas externas) queda agrupada en la feature `F-09` ([catálogo](../specs/index.md)).
+- **Desarrollo local primero + feature de despliegue:** las pruebas iniciales corren **100% en local con Docker** (`npx supabase start` + Mailpit + Next.js); la vinculación de servicios en nube (Supabase Free remoto, SMTP Brevo, AWS Amplify Hosting, credenciales reales de pruebas externas) queda agrupada en la feature `F-09` ([catálogo](../specs/index.md)).
 
 ## Modalidad de trabajo
 
@@ -37,7 +37,7 @@ Acordado por el usuario el 2026-11-28:
 ## Arquitectura, datos y restricciones
 
 - **Estilo:** Monolito modular en Next.js 16 (App Router + TypeScript) con núcleo de dominio en Postgres/Supabase (funciones SQL/RPC `security definer` + RLS + outbox transaccional `tareas_salientes` despachada vía `pg_cron` + `pg_net`).
-- **Stack acordado (prototipo):** Next.js 16 (`with-supabase`), Supabase (Postgres + PostGIS, Auth OTP, Realtime Postgres Changes, Storage privado para DNI, `pg_cron`, `pg_net`), Vercel Hobby (solo no comercial), Leaflet + tiles OpenStreetMap, OpenRouteService (`driving-car` y geocode/autocomplete), `mercadopago` 3.6.2 (Checkout Pro sandbox), `web-push` (VAPID) y SMTP transaccional (a definir al preparar despliegue en `F-09`; en local Mailpit vía Docker).
+- **Stack acordado (prototipo):** Next.js 16 (`with-supabase`), Supabase (Postgres + PostGIS, Auth OTP, Realtime Postgres Changes, Storage privado para DNI, `pg_cron`, `pg_net`), AWS Amplify Hosting en `us-east-2` (`DEC-16`; antes Vercel Hobby), Leaflet + tiles OpenStreetMap, OpenRouteService (`driving-car` y geocode/autocomplete), `mercadopago` 3.6.2 (Checkout Pro sandbox), `web-push` (VAPID) y SMTP transaccional Brevo (`DEC-04`; en local Mailpit vía Docker).
 - **Seguridad y datos sensibles:** tablas separadas `motociclistas_privado` (DNI, CVU/CBU) y `envio_pines` (PIN), bucket privado `dni-documentos` para fotos de DNI, primer Administrador asignado por `seed.sql` controlado (`DEC-11`), cero secretos en cliente, cero datos reales en pruebas/evidencia.
 - **Decisiones registradas:** ver [docs/decisions.md](decisions.md).
 
@@ -98,5 +98,5 @@ Todos los comandos se ejecutan desde la raíz del repositorio con Docker Desktop
 
 ## Operación y límites
 
-- **Límites del entorno gratuito:** Vercel Hobby no admite uso comercial; Supabase Free se pausa tras 7 días sin uso (deteniendo `pg_cron`), no incluye PITR y tiene tope gratuito de Realtime; los tiles públicos de OpenStreetMap no admiten uso comercial/intensivo; `pg_net` está marcado en beta.
+- **Límites del entorno gratuito:** plan gratuito de AWS limitado a `us-east-2` (ver [despliegue](despliegue.md)); Mercado Pago sólo con credenciales de prueba; Supabase Free se pausa tras 7 días sin uso (deteniendo `pg_cron`), no incluye PITR y tiene tope gratuito de Realtime; los tiles públicos de OpenStreetMap no admiten uso comercial/intensivo; `pg_net` está marcado en beta.
 - **Paso a piloto real (`SM-2b`):** requiere completar `F-09`, validar los 4 supuestos de PRD §8, resolver cobro real/split y facturación, realizar consulta legal (seguro/monotributo) y migrar a hosting/planes comerciales.

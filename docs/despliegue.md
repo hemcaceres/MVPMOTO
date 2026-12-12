@@ -2,7 +2,9 @@
 
 Guía reproducible para desplegar motoMandado en AWS Amplify Hosting con Supabase remoto ([F-09](../specs/F-09/spec.md), `DEC-16`). Ningún valor secreto va en este documento, en el repositorio, en el chat ni en la evidencia: se cargan sólo en las consolas.
 
-> Estado: borrador. Por ahora cubre el spike `T-001`. Supabase remoto, servicios externos, bootstrap del Administrador, despacho, webhook, humo, rollback y costos se completan en `T-005`..`T-010`.
+Entorno actual: app de Amplify `d3eetjkveshnd5` (rama `main`, `https://main.d3eetjkveshnd5.amplifyapp.com`) y proyecto de Supabase `mvpmoto` (ref `xjeuzcxmiehfipkewmnu`), ambos en `us-east-2`. Orden recomendado para un entorno nuevo: spike de Amplify → Supabase remoto → variables y servicios externos → deploy → Administrador → despachador → humo.
+
+Regla clave: Amplify fija las variables en el build ([amplify.yml](../amplify.yml) las copia a `.env.production`). **Cualquier cambio de variable requiere un deploy nuevo** para que la app lo vea.
 
 ## Prerrequisitos
 
@@ -53,6 +55,59 @@ Con la URL `https://main.<id>.amplifyapp.com` (abrir con el usuario y contraseñ
 
 Registrar resultados y capturas en [evidence.md](../specs/F-09/evidence.md) (`T-001`), sin contraseñas ni secretos.
 
+## Supabase remoto (`T-005`)
+
+1. **Proyecto.** Supabase → *New project* en la organización del equipo, plan Free, región **`us-east-2`** (la misma que Amplify). Guardar la contraseña de la base sólo en el gestor del equipo.
+2. **Migraciones.** Lo normal es `npx supabase link --project-ref <ref>` + `npx supabase db push` (sin `seed.sql`). Si no hay CLI o red, se concatena `supabase/migrations/0001..00NN` dentro de `begin; … commit;`, se ejecuta en el *SQL Editor* y después se registran las versiones en `supabase_migrations.schema_migrations` para que el historial remoto coincida con el repositorio. **Nunca** ejecutar `seed.sql` en remoto.
+
+   SQL para registrar las versiones en el camino alternativo (una fila por archivo, mismo formato que la CLI):
+
+   ```sql
+   insert into supabase_migrations.schema_migrations (version, name, statements)
+   values ('0001', 'nombre_del_archivo_sin_0001_ni_.sql', '{}'), ('0002', '…', '{}') -- … hasta la última
+   on conflict (version) do nothing;
+   ```
+
+   Comprobar con `select version, name from supabase_migrations.schema_migrations order by version;` que coincide con `supabase/migrations/`.
+3. **Comprobación (sólo lectura):** extensiones `postgis`, `pg_cron`, `pg_net`, `btree_gist`; job `generar_ofertas_cada_minuto` activo (un solo job con tres pasos: `expirar_envios`, `generar_ofertas`, `disparar_despachador_outbox`); bucket `dni-documentos` privado; `auth.users` vacío.
+4. **Auth → URL Configuration:** *Site URL* = `APP_BASE_URL`; *Redirect URLs* = `APP_BASE_URL/**`.
+5. **Auth → SMTP propio (Brevo, `DEC-04`):** en Brevo, *SMTP & API* → *SMTP keys* → crear una clave propia para Supabase (no activar el bloqueo por IP). En Supabase, *Authentication* → *Emails* → *SMTP Settings*: host `smtp-relay.brevo.com`, puerto `587`, usuario = login SMTP de Brevo, contraseña = la clave SMTP, remitente verificado en Brevo, nombre `motoMandado`.
+6. **Plantillas:** *Confirm signup* y *Magic Link* con asunto `Tu código de ingreso a motoMandado` y el cuerpo de `supabase/templates/confirmation.html` y `magic_link.html` (usan `{{ .Token }}`).
+7. **Proveedor Email:** activo, *Email OTP* activo, largo `6`, expiración `3600` s (igual que `supabase/config.jsonc`).
+
+## Variables de entorno de Amplify
+
+*Hosting* → *Environment variables* → *Manage variables*, todas para «todas las ramas». Sin valores en este documento.
+
+| Variable | Destino | Origen del valor |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Cliente (build) | Supabase → *Project Settings* → *API* (`https://<ref>.supabase.co`) |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Cliente (build) | Supabase → *API Keys* → *Publishable key* (`sb_publishable_…`) |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Cliente (build) | Clave pública VAPID (ver abajo) |
+| `APP_ENV` | Servidor (runtime) | `production` una vez cargados los servicios reales (con `production` la app rechaza los `stub`) |
+| `APP_BASE_URL` | Servidor (runtime) | `https://main.<id>.amplifyapp.com` (https obligatorio en `production`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Servidor (runtime) | Supabase → *API Keys* → *Secret key* (`sb_secret_…`), copiada de panel a panel |
+| `DISPATCH_SECRET` | Servidor (runtime) | `select encode(extensions.gen_random_bytes(32), 'hex');` en el SQL Editor |
+| `ORS_MODE` / `ORS_API_KEY` | Servidor (runtime) | `live` / clave del portal de HeiGIT (openrouteservice) |
+| `MP_MODE` / `MP_ACCESS_TOKEN` | Servidor (runtime) | `live` / *Access Token* de **Prueba** de la app de Mercado Pago |
+| `MP_WEBHOOK_SECRET` | Servidor (runtime) | Clave secreta que da MP al guardar el webhook |
+| `WEBPUSH_MODE` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Servidor (runtime) | `live` / clave privada VAPID / `mailto:` + email del equipo |
+| `_LIVE_UPDATES` | Build | Lo crea Amplify al fijar Node 22 |
+
+`DISPATCH_INTERNAL_URL` y `*_ALLOW_STUB` no se definen en Amplify. Las variables de servidor deben figurar en la lista de [amplify.yml](../amplify.yml); si se agrega una nueva, hay que sumarla ahí.
+
+## Servicios externos (`T-008`)
+
+- **OpenRouteService:** cuenta en el portal de HeiGIT (`openrouteservice.org/dev`); la clave aparece en el panel de la cuenta. La app usa `api.heigit.org` (`api.openrouteservice.org` está deprecado).
+- **VAPID (Web Push):** `npx -y web-push generate-vapid-keys`. Si no hay terminal (CloudShell no está disponible en cuentas AWS nuevas en verificación), se generan en la consola del navegador, en una página `https`, con WebCrypto P-256 (pública = punto sin comprimir en base64url, privada = `d` del JWK); `web-push` las acepta. Las claves no pasan por el chat.
+- **Mercado Pago (sandbox):** en *Developers* → *Crear aplicación*: Pagos online, Checkout Pro, *API de Preferences* (MP avisa que se discontinuará: migrar a Orders es trabajo futuro). Usar las credenciales de **Prueba**. Para que el reembolso funcione en sandbox, la app debe crearse en una cuenta **vendedor de prueba**: con una app en la cuenta real, MP cobra, pero rechaza el reembolso con `401 Unauthorized use of live credentials` (ver evidencia de `T-008`).
+- **Webhook de Mercado Pago:** *Webhooks* → *Configurar notificaciones*, URL `APP_BASE_URL/api/mercadopago`, evento **Pagos**, guardar y copiar la clave secreta a `MP_WEBHOOK_SECRET`. Requiere el sitio **sin contraseña** de Amplify: el basic auth bloquea las notificaciones.
+
+## Deploy y acceso
+
+- Deploy manual: *Overview* → rama `main` → *Redeploy this version* (o *Run build*). Se hace después de cada merge a `main` y de cada cambio de variables.
+- Acceso: el spike usó contraseña; desde `T-006`/`T-008` el sitio es público (*Hosting* → *Access control* → `main` «Publicly viewable»). La URL no se difunde.
+
 ## Primer Administrador remoto (`DEC-11`, `T-007`)
 
 En remoto no se ejecuta `seed.sql`. El primer Administrador se asigna a mano:
@@ -72,3 +127,48 @@ En remoto no se ejecuta `seed.sql`. El primer Administrador se asigna a mano:
 3. Recargar la app y abrir `/admin`: debe mostrar *Resumen operativo* y *Sesión: Administrador*.
 
 No hay otra vía para llegar a `admin`: el `INSERT` directo en `perfiles` está bloqueado por RLS, las RPC de alta sólo crean `comercio`, `particular` o `motociclista`, y el trigger `proteger_rol_perfil` rechaza (`42501`) cualquier cambio de rol hecho por un usuario autenticado que no sea admin.
+
+## Despachador (`T-006`)
+
+1. Generar el secreto (tabla de variables) y cargarlo en Amplify como `DISPATCH_SECRET`.
+2. En el SQL Editor, en una query nueva:
+
+   ```sql
+   select public.configurar_despacho_interno(
+     'https://main.<id>.amplifyapp.com/api/tareas/despachar',
+     '<secreto>'
+   );
+   ```
+
+   Debe devolver `true`. Borrar la query después, para que el secreto no quede guardado.
+3. Deploy para que Amplify tome el secreto.
+4. Comprobar (sólo lectura): `select status_code, left(content::text, 120), created from net._http_response order by created desc limit 5;`. Con trabajo pendiente, `pg_cron` llama cada minuto: `200 {"ok":true,…}` es correcto; `401 «Secreto de despacho inválido.»` indica que Amplify y la base tienen secretos distintos (o falta el deploy).
+
+## Humo
+
+Con un email del equipo y alias `+cliente` (Gmail entrega en la misma casilla, Supabase lo trata como otra cuenta):
+
+1. Ingreso con OTP: llega el mail «Tu código de ingreso a motoMandado» y se entra a `/elegir-rol`.
+2. *Quiero mandar algo* → cotizar un envío en Puerto Iguazú: sugerencias de direcciones, ruta en el mapa y precio (ORS real).
+3. *Pagar y pedir moto* en una ventana de incógnito, con un comprador de prueba de MP y la tarjeta de prueba con titular `APRO`: al volver, el envío queda `Buscando` y `public.pagos` tiene una fila `approved` (sólo el webhook crea esas filas).
+4. Admin (`/admin`): *Resumen operativo* carga; en *Liquidaciones → Reembolsos* aparecen los reembolsos y se pueden reintentar.
+5. `net._http_response` con respuestas `200` del despachador.
+6. `POST /api/health/dispatch` con el `DISPATCH_SECRET` correcto → `200`; con uno incorrecto → `401`.
+
+Un envío pagado sin motociclista expira a los 10 minutos y encola un reembolso automático: es lo esperado.
+
+## Rollback
+
+- **App:** Amplify → rama `main` → historial de implementaciones → elegir una anterior → *Redeploy this version*. Si hubo cambios de variables, volver a dejarlas como estaban antes del deploy.
+- **Base:** las migraciones son sólo hacia adelante. Un error se corrige con una migración nueva, no revirtiendo.
+- **Secretos:** si un secreto se expone, se rota en su consola (Supabase, Brevo, HeiGIT, MP, VAPID o `DISPATCH_SECRET` con `configurar_despacho_interno`), se actualiza en Amplify y se hace deploy.
+
+## Límites y costos
+
+- **AWS:** la cuenta usa el plan gratuito nuevo de AWS, que sólo habilita `us-east-2` (São Paulo bloqueada). CloudShell no está disponible mientras AWS verifica una cuenta nueva (hasta 2 días). Revisar *Billing* → *Free tier* antes de abrir el piloto.
+- **Supabase Free:** se pausa tras 7 días sin uso, y eso detiene `pg_cron` (despacho y expiraciones). Para reactivarlo: Supabase → proyecto → *Restore project* (o *Resume*), esperar a que quede *Active* y comprobar con el humo que `cron.job_run_details` vuelve a correr cada minuto. No incluye PITR. Realtime tiene tope gratuito.
+- **Brevo Free:** tope diario de envíos de mail del plan gratuito.
+- **Mercado Pago:** sólo credenciales de prueba. Para cobrar de verdad hace falta la cuenta del negocio, activar credenciales de producción y una feature aparte.
+- **Tiles de OpenStreetMap:** no admiten uso comercial ni intensivo.
+- **`pg_net`:** marcado en beta por Supabase.
+
