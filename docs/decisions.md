@@ -127,15 +127,23 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
 
 ## DEC-18 — Nombre de la marca (`F-10`)
 - **Fecha:** 2026-12-12
-- **Estado:** Decidida por `@hemcaceres` en conversación el 2026-12-12; se formaliza con la aprobación del PR de spec de `F-10`.
+- **Estado:** Aprobada (`@hemcaceres` la decidió en conversación el 2026-12-12 y mergeó el PR #30 de spec de `F-10` en `main`, `6dc04d4`).
 - **Quién decide:** `@hemcaceres`.
 - **Contexto:** `@hemcaceres` pidió el 2026-12-12 cambiar el nombre «motoMandado» por «Moto Envíos» y registró `motoenvios.com.ar`. La marca apunta a toda Argentina; Puerto Iguazú es la ciudad del lanzamiento inicial.
 - **Alternativas:** «Moto Envíos» (espacio y tilde), «MotoEnvios» y «motoEnvios» (todo junto, sin tilde) y «motoEnvíos».
 - **Resolución:** «motoEnvios», en camel case: todo junto, `m` minúscula, sólo la `E` mayúscula y sin tilde, como el dominio y como el nombre anterior «motoMandado». Cabe en el `short_name` de la PWA (10 caracteres).
 
+## DEC-19 — Landing page como sitio estático aparte en AWS Amplify (`F-11`)
+- **Fecha:** 2026-12-12
+- **Estado:** Propuesta. `@hemcaceres` eligió la opción (b) en conversación el 2026-12-12; queda firme al aprobar y mergear el PR de spec de `F-11`.
+- **Quién decide:** `@hemcaceres`.
+- **Contexto:** `@hemcaceres` quiere una landing en `motoenvios.com.ar` con enlaces para empezar a usar la app. La app Next.js ya corre en AWS Amplify (`DEC-16`) y su raíz `/` redirige a `/ingresar` sin sesión (`F-01`). `F-10` conecta el dominio y propone la app en `app.motoenvios.com.ar`. `DEC-18` y `DEC-20` son de `F-10`; `DEC-21` cubre `F-10` y `F-11`.
+- **Alternativas consideradas:** (a) ruta pública dentro de la misma app Next.js: un solo despliegue, pero cambia el comportamiento de `/` aprobado en `F-01`, cada cambio de texto redespliega la app y la página pasa por SSR y `proxy.ts`; (b) sitio estático en una carpeta propia del repositorio, servido por una segunda app de Amplify en el dominio raíz: despliegue y ciclo de cambios independientes, sin secretos ni base de datos y más liviano; (c) servicio de páginas de terceros (constructor visual): rápido de editar, pero fuera de AWS y del repositorio. Se propone (b).
+- **Resolución propuesta:** la landing es un sitio 100 % estático en una carpeta propia de este repositorio (propuesta `landing/`), publicado por una app de Amplify separada en `us-east-2` con despliegue manual, en `motoenvios.com.ar` y `www` redirigido a la raíz. La app sigue en su app de Amplify en `app.motoenvios.com.ar`. Riesgo a validar en `T-001` de `F-11`: convivencia de dos apps de Amplify sobre el mismo repositorio con el `amplify.yml` actual. Si no es viable, se reabre esta decisión.
+
 ## DEC-20 — Proveedor de DNS para `motoenvios.com.ar` (`F-10`)
 - **Fecha:** 2026-12-12
-- **Estado:** Decidida por `@hemcaceres` en conversación el 2026-12-12; se formaliza con la aprobación del PR de spec de `F-10`.
+- **Estado:** Aprobada (`@hemcaceres` la decidió en conversación el 2026-12-12 y mergeó el PR #30 de spec de `F-10` en `main`, `6dc04d4`).
 - **Quién decide:** `@hemcaceres`.
 - **Contexto:** NIC Argentina sólo delega el dominio a servidores de nombres; no aloja registros. La app irá en `app.motoenvios.com.ar` (Amplify) y la landing de `F-11` en la raíz.
 - **Alternativas:**
@@ -143,9 +151,9 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
   - Amazon Route 53: integrado con Amplify; la zona cuesta alrededor de USD 0,50 por mes, fuera de la capa gratuita.
 - **Resolución:** Cloudflare Free, porque `@hemcaceres` pidió una opción gratuita. Los registros de Amplify van en modo «sólo DNS».
 
-## DEC-21 — Responsables de `F-10`
+## DEC-21 — Responsables de `F-10` y `F-11`
 - **Fecha:** 2026-12-12
-- **Estado:** Propuesta
+- **Estado:** Decidida por `@hemcaceres` en conversación el 2026-12-12 (Fernando Chamorro no puede tomar tareas); se formaliza con el merge del PR #31.
 - **Quién decide:** `@hemcaceres`.
-- **Contexto:** la dinámica acordada es que `@hemcaceres` define el producto, el equipo de Fernando Chamorro lo construye y el equipo de `@hemcaceres` lo despliega en Amplify. `@hemcaceres` consulta el 2026-12-12 si Fernando y sus agentes pueden tomar `F-10`.
-- **Resolución propuesta:** implementa el equipo de Fernando si está disponible; si no, el equipo de `@hemcaceres`. En ambos casos revisa otro agente que no haya implementado (`P-06`), las consolas (DNS, Amplify, Supabase, Mercado Pago, Brevo) las opera quien tenga las cuentas y cada despliegue lo confirma `@hemcaceres` en el momento (`DEC-17`).
+- **Contexto:** `DEC-17` ya registra que Fernando Chamorro terminó su participación en el proyecto. La propuesta original de esta decisión (PR #30) dejaba a su equipo como opción para `F-10`; `@hemcaceres` confirmó el 2026-12-12 que no puede tomar tareas.
+- **Resolución:** implementa el equipo de `@hemcaceres` (`@hemcaceres` y sus agentes) tanto `F-10` como `F-11`. Revisa (`P-06`) otro agente que no haya implementado los cambios. Las consolas (DNS, Amplify, Supabase, Mercado Pago, Brevo) las opera quien tenga las cuentas y cada despliegue lo confirma `@hemcaceres` en el momento (`DEC-17`).
