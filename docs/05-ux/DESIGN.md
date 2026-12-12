@@ -171,7 +171,7 @@ La única elevación es la **hoja inferior** sobre el mapa: una sombra suave hac
 - **Botón de acción del Motociclista:** 64 px de alto, con texto `title` ("Retiré el paquete", "Entregar"). Ocupa todo el ancho, abajo, al alcance del pulgar.
 - **Hoja inferior:** superficie blanca con esquinas superiores redondeadas y un tirador. Puede estar a media altura o expandida.
 - **Insignia de estado:** forma de píldora. Buscando en gris, Aceptado y Retirado en tinta, Entregado en verde selva, Cancelado y No entregado en gris con texto.
-- **Insignia de Recargo:** píldora ocre con el texto "Franja nocturna +$X" o "Plus +$X".
+- **Insignia de Recargo:** píldora ocre con el texto "Recargo +$X" (Cliente) o "Plus +$X" (Motociclista). No nombra el horario, porque una Franja crítica puede ser de día (ver `ERR-F02-04`).
 - **Desglose de precio:** filas con la etiqueta en `ink-secondary` y el monto alineado a la derecha. El total va en `price`.
 - **Campo PIN:** cuatro casillas grandes en `pin`, que abren el teclado numérico.
 - **Marcador de moto:** círculo de tierra colorada con la silueta del coatí sobre una moto, orientado según el rumbo.
