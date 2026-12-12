@@ -1,13 +1,14 @@
 # F-10 — evidencia
 
-Historia de actividades, cambios, ejecuciones y revisiones de `F-10` (cambio de marca a «MotoEnvios» y dominio propio). El estado vigente y la siguiente acción se consultan en el [catálogo](../index.md); el [contrato](spec.md) y las [tareas](tasks.md) detallan qué se verifica.
+Historia de actividades, cambios, ejecuciones y revisiones de `F-10` (cambio de marca a «motoEnvios» y dominio propio). El estado vigente y la siguiente acción se consultan en el [catálogo](../index.md); el [contrato](spec.md) y las [tareas](tasks.md) detallan qué se verifica.
 
 ## Registro de actividades por rol
 
 | Fecha | Etapa | Rol SDD | Agente responsable | Salida real |
 |---|---|---|---|---|
 | 2026-12-12 | Propuesta y especificación (`P-04`) | Leader / Analyst | Agente de `@hemcaceres` (Claude Code) | Relevó dónde aparece el nombre y qué depende del dominio, y redactó la propuesta de [spec.md](spec.md) (`AC-001`..`AC-009`) y [tasks.md](tasks.md) (`T-001`..`T-009`), con las propuestas `DEC-18`, `DEC-20` y `DEC-21` en [decisions.md](../../docs/decisions.md). Contrato pendiente de aprobación; sin código, configuración ni despliegue. |
-| 2026-12-12 | Propuesta y especificación (`P-04`) | Leader / Analyst | Agente de `@hemcaceres` (Claude Code) | Registró las respuestas de `@hemcaceres` en conversación: nombre «MotoEnvios» (`DEC-18`), DNS en Cloudflare Free (`DEC-20`) y email con dominio propio (recepción por Cloudflare Email Routing, envío por Brevo). Agregó que la descripción de marca no nombre una ciudad. Sigue abierta `DEC-21` (quién implementa). |
+| 2026-12-12 | Propuesta y especificación (`P-04`) | Leader / Analyst | Agente de `@hemcaceres` (Claude Code) | Registró las respuestas de `@hemcaceres` en conversación: nombre «motoEnvios» (`DEC-18`), DNS en Cloudflare Free (`DEC-20`) y email con dominio propio (recepción por Cloudflare Email Routing, envío por Brevo). Agregó que la descripción de marca no nombre una ciudad. Sigue abierta `DEC-21` (quién implementa). |
+| 2026-12-12 | Propuesta y especificación (`P-04`) | Leader / Analyst | Agente de `@hemcaceres` (Claude Code) | `@hemcaceres` corrigió la grafía a «motoEnvios» (camel case con `m` minúscula); se actualizó en spec, tareas, catálogo y `DEC-18`. |
 
 ## Hallazgos de discovery (2026-12-12)
 

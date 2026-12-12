@@ -130,8 +130,8 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
 - **Estado:** Decidida por `@hemcaceres` en conversación el 2026-12-12; se formaliza con la aprobación del PR de spec de `F-10`.
 - **Quién decide:** `@hemcaceres`.
 - **Contexto:** `@hemcaceres` pidió el 2026-12-12 cambiar el nombre «motoMandado» por «Moto Envíos» y registró `motoenvios.com.ar`. La marca apunta a toda Argentina; Puerto Iguazú es la ciudad del lanzamiento inicial.
-- **Alternativas:** «Moto Envíos» (espacio y tilde), «MotoEnvios» (todo junto, sin tilde) y «motoEnvíos».
-- **Resolución:** «MotoEnvios», con mayúscula en la E y sin tilde, igual que el dominio. Cabe en el `short_name` de la PWA (10 caracteres).
+- **Alternativas:** «Moto Envíos» (espacio y tilde), «MotoEnvios» y «motoEnvios» (todo junto, sin tilde) y «motoEnvíos».
+- **Resolución:** «motoEnvios», en camel case: todo junto, `m` minúscula, sólo la `E` mayúscula y sin tilde, como el dominio y como el nombre anterior «motoMandado». Cabe en el `short_name` de la PWA (10 caracteres).
 
 ## DEC-20 — Proveedor de DNS para `motoenvios.com.ar` (`F-10`)
 - **Fecha:** 2026-12-12

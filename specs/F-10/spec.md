@@ -1,11 +1,11 @@
-# F-10 — Cambio de marca a «MotoEnvios» y dominio propio `app.motoenvios.com.ar`
+# F-10 — Cambio de marca a «motoEnvios» y dominio propio `app.motoenvios.com.ar`
 
 ## Origen y necesidad
 
-- **Pedido:** `@hemcaceres` en conversación el 2026-12-12: cambiar el nombre de la aplicación de «motoMandado» a «Moto Envíos»; el 2026-12-12 eligió la grafía «MotoEnvios» (ver «Preguntas resueltas»). Ese mismo día registró el dominio `motoenvios.com.ar` en NIC Argentina. La idea es que el dominio raíz sea una landing page con acceso a la aplicación.
+- **Pedido:** `@hemcaceres` en conversación el 2026-12-12: cambiar el nombre de la aplicación de «motoMandado» a «Moto Envíos»; el 2026-12-12 eligió la grafía «motoEnvios» (ver «Preguntas resueltas»). Ese mismo día registró el dominio `motoenvios.com.ar` en NIC Argentina. La idea es que el dominio raíz sea una landing page con acceso a la aplicación.
 - **Antecedentes:** [F-09](../F-09/spec.md) (despliegue en AWS Amplify `us-east-2`, Supabase remoto, Brevo, Mercado Pago sandbox y Web Push), [DEC-04](../../docs/decisions.md) (Brevo, con el riesgo aceptado de OTP en spam sin dominio autenticado) y [DEC-16](../../docs/decisions.md) (Amplify Hosting).
 - **Actores y necesidad:**
-  - **Comercios, Particulares y Motociclistas** necesitan reconocer la marca «MotoEnvios» en la app, en los emails de ingreso, en las notificaciones y en el cobro de Mercado Pago, y entrar por una dirección fácil de recordar.
+  - **Comercios, Particulares y Motociclistas** necesitan reconocer la marca «motoEnvios» en la app, en los emails de ingreso, en las notificaciones y en el cobro de Mercado Pago, y entrar por una dirección fácil de recordar.
   - **El operador del entorno** (equipo de `@hemcaceres`) necesita que el cambio de dirección no rompa el ingreso por OTP, el webhook de Mercado Pago ni el despacho de `pg_cron`.
 - **Reparto de dominios:**
   - `app.motoenvios.com.ar` → la aplicación (esta feature).
@@ -14,9 +14,9 @@
 ## Alcance y exclusiones
 
 - **Incluye:**
-  1. **Nombre visible.** Reemplazar «motoMandado» por «MotoEnvios» (`DEC-18`) en todo texto que ve una persona:
+  1. **Nombre visible.** Reemplazar «motoMandado» por «motoEnvios» (`DEC-18`) en todo texto que ve una persona:
      - Metadatos y PWA: [app/layout.tsx](../../app/layout.tsx) (título, `applicationName`, título de Apple) y [app/manifest.ts](../../app/manifest.ts) (`name`, `short_name`).
-     - **Descripción de marca neutra, sin ciudad:** la marca apunta a toda Argentina y Puerto Iguazú es sólo la ciudad del lanzamiento inicial (`@hemcaceres`, 2026-12-12). El título y la `description` de [app/layout.tsx](../../app/layout.tsx), la `description` de [app/manifest.ts](../../app/manifest.ts) y la primera línea de [README.md](../../README.md) dejan de nombrar Puerto Iguazú. Por ejemplo: «MotoEnvios — Envíos y mandados en moto» / «Pedí un envío en moto y seguilo en vivo.».
+     - **Descripción de marca neutra, sin ciudad:** la marca apunta a toda Argentina y Puerto Iguazú es sólo la ciudad del lanzamiento inicial (`@hemcaceres`, 2026-12-12). El título y la `description` de [app/layout.tsx](../../app/layout.tsx), la `description` de [app/manifest.ts](../../app/manifest.ts) y la primera línea de [README.md](../../README.md) dejan de nombrar Puerto Iguazú. Por ejemplo: «motoEnvios — Envíos y mandados en moto» / «Pedí un envío en moto y seguilo en vivo.».
      - Pantallas: [components/app-shell.tsx](../../components/app-shell.tsx), [app/ingresar/ingresar-form.tsx](../../app/ingresar/ingresar-form.tsx), [app/elegir-rol/elegir-rol-flow.tsx](../../app/elegir-rol/elegir-rol-flow.tsx), [app/(admin)/admin/page.tsx](../../app/(admin)/admin/page.tsx), el comprobante [app/(cliente)/cliente/envios/[id]/comprobante/page.tsx](../../app/(cliente)/cliente/envios/[id]/comprobante/page.tsx) y los textos alternativos del coatí ([components/coati-illustration.tsx](../../components/coati-illustration.tsx), [app/(cliente)/cliente/cliente-pedido-flow.tsx](../../app/(cliente)/cliente/cliente-pedido-flow.tsx)).
      - Notificaciones push: título por defecto en [public/sw.js](../../public/sw.js) y [modules/despacho/index.ts](../../modules/despacho/index.ts).
      - Mercado Pago: título del ítem de la preferencia en [modules/pagos/actions.ts](../../modules/pagos/actions.ts) (lo ve el pagador en el checkout).
@@ -61,7 +61,7 @@
 
 - **AC-002** — App instalable:
   - Condición: `GET /manifest.webmanifest`.
-    - Resultado: `name` y `short_name` «MotoEnvios» (10 caracteres); `description` sin ciudad.
+    - Resultado: `name` y `short_name` «motoEnvios» (10 caracteres); `description` sin ciudad.
   - Condición: instalar la PWA desde `app.motoenvios.com.ar` en un teléfono real.
     - Resultado: el ícono de inicio muestra el nombre nuevo.
 - Comprobación prevista de AC-002: prueba técnica del manifest y captura `ac002-*.png` de la pantalla de inicio del teléfono.
@@ -126,7 +126,7 @@
 
 Respondidas por `@hemcaceres` el 2026-12-12 en conversación, sobre opciones con recomendación preparadas por su agente.
 
-1. **Nombre: «MotoEnvios»** (`DEC-18`): todo junto, con mayúscula en la E y sin tilde, igual que el dominio `motoenvios.com.ar`. Motivo: en el uso cotidiano la tilde se omite y así marca y dominio coinciden. Descartadas: «Moto Envíos» y «motoEnvíos».
+1. **Nombre: «motoEnvios»** (`DEC-18`): camel case, todo junto, `m` minúscula, sólo la `E` mayúscula y sin tilde, igual que el dominio `motoenvios.com.ar`. Motivo: en el uso cotidiano la tilde se omite y así marca y dominio coinciden. Descartadas: «Moto Envíos», «motoEnvios» y «motoEnvíos».
 2. **DNS: Cloudflare Free** (`DEC-20`). Motivo: `@hemcaceres` pidió una opción gratuita. Descartada: Route 53 (costo mensual).
 3. **Email con dominio propio: sí.** El equipo no tiene casilla en el dominio; se recibe por reenvío de Cloudflare y se envía por Brevo (punto 5 del alcance).
 
