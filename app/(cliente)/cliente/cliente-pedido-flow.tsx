@@ -841,7 +841,7 @@ export function ClientePedidoFlow({
               {cotizacion.enFranjaCritica && (
                 <div className="flex items-center">
                   <span className="inline-flex items-center rounded-full bg-brand-ocre px-3 py-1 text-xs font-semibold text-on-status-warning">
-                    Franja nocturna +{formatArsFromCents(cotizacion.recargoCentavos)}
+                    Recargo +{formatArsFromCents(cotizacion.recargoCentavos)}
                   </span>
                 </div>
               )}

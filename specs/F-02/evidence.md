@@ -222,3 +222,20 @@ Historia de actividades, cambios, errores, ejecuciones y revisiones de `F-02` (C
   - `npx tsx tests/err-f02-03-ors.test.ts && npx tsx tests/f02-rpc.test.ts` → **exit code `0`**.
   - `npx supabase db reset && npx playwright test --config=tests/e2e/playwright.config.ts tests/e2e/f02.spec.ts` → **exit code `0`** (`2 passed (15.6s)`, `specs/F-02/artifacts` restaurado limpio, puerto `3000` libre).
   - **Dictamen:** **`APROBADA`** sobre `VER-F02-01` (0 bloqueantes). `F-02` recupera estado **`Verificada`** en `specs/index.md` previo al merge de PR #19 (`DEC-13`).
+
+
+## Error `ERR-F02-04` — La insignia de recargo dice «Franja nocturna» también fuera de la noche
+
+- **Fecha de registro:** 2026-12-12
+- **Origen:** prueba de aceptación de `F-09` en producción, observación `O-02` de [`specs/F-09/evidence.md`](../F-09/evidence.md) (cotización de `AC-009`, sábado de día). Registrado a pedido de `@hemcaceres`.
+- **Reproducción conocida:** con `config.franjas_criticas` que incluya un tramo diurno (la configuración de producción incluye sábado y domingo todo el día), un Comercio cotiza un envío dentro de ese tramo en `/cliente` → pantalla «Confirmar envío».
+- **Esperado:** la insignia ocre describe el recargo sin afirmar un horario que puede no ser cierto (el PRD define Franja crítica como «horarios configurados, por ejemplo noches y fines de semana»).
+- **Observado:** la insignia dice «Franja nocturna +$ 800» un sábado de día ([captura](../F-09/artifacts/ac009-cotizacion-ors-390.png)). El monto y el cálculo son correctos; sólo el texto es engañoso.
+- **Reportado vs. reproducido:** lo reportado es la captura de `AC-009`. No lo reproduje de nuevo; lo confirmé leyendo el código: `app/(cliente)/cliente/cliente-pedido-flow.tsx:844` muestra el texto fijo «Franja nocturna» siempre que `enFranjaCritica` es verdadero, sin mirar qué tramo aplicó.
+- **Contraste con el contrato:** el código **cumple** el contrato aprobado. El texto sale literal de `docs/05-ux/DESIGN.md` («Insignia de Recargo: … "Franja nocturna +$X"») y del ejemplo de tono de `docs/05-ux/EXPERIENCE.md`; `F-02` `AC-003` sólo exige «insignia ocre de recargo cuando corresponde». El defecto está en la guía de UX, que asumió que toda franja crítica es nocturna, mientras el PRD y la configuración de `F-08` permiten tramos diurnos.
+- **Alcance:** sólo la pantalla «Confirmar envío» del Cliente. Las demás pantallas ya usan textos neutros: «Recargo +$X» (`/cliente/envios`), «Recargo franja crítica» (comprobante), «Franja crítica» (Admin) y «Plus +$X» (Motociclista).
+- **Corrección propuesta:** como cambia el texto acordado en la guía de UX, según `P-05` requiere aprobación del contrato modificado antes de implementarla. Opciones presentadas: «Recargo +$X» (igual que `/cliente/envios`) o «Franja crítica +$X».
+- **Aprobación (2026-12-12):** `@hemcaceres` eligió «Recargo +$X» y autorizó subir el cambio y abrir el PR.
+- **Corrección (`T-011`):** la insignia de `cliente-pedido-flow.tsx` dice «Recargo +$X». En `docs/05-ux/DESIGN.md` la Insignia de Recargo pasa a «Recargo +$X» (Cliente) o «Plus +$X» (Motociclista), sin nombrar el horario. En `docs/05-ux/EXPERIENCE.md` se cambiaron el ejemplo de tono, el paso 4 del Flow 1 y el título del Flow 4 («Eric ajusta las Franjas críticas»). En los mockups `docs/05-ux/mockups/key-cliente-confirmar.html` e `index.html` la insignia pasa a «Recargo»; el título del escenario «Confirmar · Franja nocturna» se conserva porque ese escenario es a las 22:00. No cambia el cálculo, la lógica de `enFranjaCritica` ni otras pantallas.
+- **Comprobación posterior:** `grep` sin otras apariciones de «Franja nocturna» en `app/`, `components/`, `modules/`, `tests/` ni `docs/05-ux/`, salvo el título del escenario nocturno del mockup; las pruebas E2E no buscan ese texto. `npx tsc --noEmit -p .` y `eslint` sobre el archivo cambiado sin errores; validador de estructura rc=0. CI en el PR. No hay captura del resultado corregido: requiere el stack local con Docker o un despliegue, que no hice.
+- **Estado:** corrección en PR, pendiente de revisión independiente (`T-012`). `F-02` queda `En verificación` hasta su dictamen.

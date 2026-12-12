@@ -79,7 +79,7 @@ Textos breves, con voseo rioplatense. La marca vive en DESIGN.md.
 | "Buscando moto cerca…" | "Procesando su solicitud" |
 | "Tito va para la farmacia." | "Repartidor asignado" |
 | "Dale este PIN a quien recibe: 4821" | "Código de verificación de entrega" |
-| "Franja nocturna +$X" | "Recargo por tarifa dinámica" |
+| "Recargo +$X" | "Recargo por tarifa dinámica" |
 | "No encontramos moto. Te devolvimos la plata." | "Error: timeout de asignación" |
 | "El precio cambió. Revisalo antes de pedir." | "PRECIO_CAMBIO" |
 | Frases cortas, el nombre de la persona, montos claros | Tecnicismos, signos de exclamación, códigos de error visibles |
@@ -162,7 +162,7 @@ El contraste visual está en DESIGN.md.
 1. Graciela abre motoMandado. Inicio muestra el mapa con su farmacia como Origen.
 2. Toca "¿A dónde lo llevamos?" y escribe "Av. Vic". Elige la dirección y ajusta el pin.
 3. Toca el chip **Remedio** y carga el nombre y el teléfono de la Destinataria.
-4. En Confirmar ve el Precio y la insignia ocre "Franja nocturna +$X", y toca **Pedir moto**. Como tiene cuenta corriente, no paga.
+4. En Confirmar ve el Precio y la insignia ocre "Recargo +$X", y toca **Pedir moto**. Como tiene cuenta corriente, no paga.
 5. Seguimiento muestra "Buscando moto cerca…" y el PIN. Graciela se lo dicta a la señora por teléfono.
 6. **Clímax:** "Tito va para la farmacia", con la moto acercándose en el mapa.
 7. Más tarde, "Entregado a las 22:14".
@@ -187,7 +187,7 @@ Falla: la Destinataria no está. Tito toca "Llamar al cliente", no consigue el P
 3. Confirma y paga con Mercado Pago. Al volver ve "Estamos confirmando tu pago…" y después "Buscando moto cerca…".
 4. **Clímax:** "Entregado a las 13:05", con el comprobante para descargar.
 
-### Flow 4 — Eric ajusta la Franja nocturna (FR-15)
+### Flow 4 — Eric ajusta las Franjas críticas (FR-15)
 
 1. En el panel, Configuración → Franjas críticas.
 2. Cambia el horario de 21:00 a 20:00 y guarda.
