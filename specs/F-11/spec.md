@@ -24,9 +24,9 @@
      4. **Para comercios:** salida inmediata sin cadete propio, seguimiento en vivo, Cuenta corriente mensual con historial y gasto del mes.
      5. **Para particulares:** mandar algo dentro de la ciudad en minutos, pago con Mercado Pago, aviso de entrega.
      6. **Para repartidores (Motociclistas):** horarios propios, Ganancia visible antes de aceptar, Plus en Franja crítica; requisitos (DNI con foto, CVU/CBU, moto propia).
-     7. **Zonas habilitadas:** lista de zonas (ciudades) donde funciona el servicio, con su estado (`disponible` o `muy pronto`). La lista sale de **un único archivo de datos** del sitio (nombre, provincia, estado), de modo que habilitar una zona o cambiar su estado no requiere tocar el diseño ni otros textos. **La lista puede estar vacía:** mientras lo esté, la sección muestra sólo «Vamos habilitando zonas de a poco en la Argentina». Al cargar el sitio por primera vez la lista queda vacía, salvo que `@hemcaceres` decida mostrar Puerto Iguazú como «muy pronto» (pregunta abierta 2).
+     7. **Zonas habilitadas:** lista de zonas (ciudades) donde funciona el servicio, con su estado (`disponible` o `muy pronto`). La lista sale de **un único archivo de datos** del sitio (nombre, provincia, estado), de modo que habilitar una zona o cambiar su estado no requiere tocar el diseño ni otros textos. **La lista puede estar vacía:** mientras lo esté, la sección muestra sólo «Vamos habilitando zonas de a poco en la Argentina». Hasta la salida suave la lista queda vacía (`@hemcaceres`, 2026-12-12).
      8. **Preguntas frecuentes:** 4 a 6 preguntas (ver textos borrador).
-     9. **Pie:** contacto (canal a definir, pregunta abierta 3), año, y la leyenda de estado del servicio que corresponda (pregunta abierta 2).
+     9. **Pie:** contacto `hola@motoenvios.com.ar` si el reenvío está listo, año y la leyenda «Versión de prueba» hasta el lanzamiento.
   2. **Llamadas a la acción (CTA) hacia la app**, todas con enlaces normales (sin JavaScript obligatorio) a la URL de la app definida por `F-10` (propuesta: `https://app.motoenvios.com.ar`):
      - «Pedir un envío» → pantalla de ingreso de la app (`/ingresar`).
      - «Quiero repartir» → misma pantalla de ingreso (`/ingresar`).
@@ -42,7 +42,7 @@
      - Favicon e ícono táctil (`apple-touch-icon`).
      - Datos estructurados `Organization` (JSON-LD) con nombre, URL y logo. Sin dirección física ni teléfono hasta que se defina el contacto.
   5. **Rendimiento y accesibilidad para un Android de gama media con datos móviles (PRD §7):** peso total de la primera carga ≤ 300 KB transferidos (HTML, CSS, imágenes y JS si hubiera), imágenes en SVG o WebP con dimensiones declaradas, contraste AA, áreas de toque ≥ 48 px, navegación completa con teclado y textos alternativos.
-  6. **Hosting en AWS Amplify (`DEC-16`, región `us-east-2`, plan gratuito)** como **sitio estático aparte** de la app (propuesta `DEC-19`, pregunta abierta 1):
+  6. **Hosting en AWS Amplify (`DEC-16`, región `us-east-2`, plan gratuito)** como **sitio estático aparte** de la app (`DEC-19`, elegido por `@hemcaceres`):
      - Código fuente en una carpeta propia de este repositorio (propuesta: `landing/`), sin dependencias del código de la app ni de Supabase, sin secretos ni variables de servidor.
      - Una app de Amplify separada para la landing, rama `main`, con construcción automática desactivada y despliegue manual disparado por `@hemcaceres`, igual que la app (`DEC-17`).
      - Sin tocar el [amplify.yml](../../amplify.yml) ni el build de la app actual salvo que la verificación técnica `T-001` demuestre que hace falta. Si hace falta, el cambio se acota y se comprueba que la app sigue construyendo igual.
@@ -122,7 +122,7 @@
 
 ## Textos borrador
 
-Propuesta para revisar con `@hemcaceres`; el tono sigue la voz de [EXPERIENCE.md](../../docs/05-ux/EXPERIENCE.md) (breve, voseo, sin tecnicismos ni signos de exclamación). Se ajustan según las preguntas abiertas 2 y 4 sin reabrir el contrato.
+Propuesta para revisar con `@hemcaceres`; el tono sigue la voz de [EXPERIENCE.md](../../docs/05-ux/EXPERIENCE.md) (breve, voseo, sin tecnicismos ni signos de exclamación). Ajustar la redacción no reabre el contrato.
 
 - **`<title>`:** «MotoEnvios — Mensajería y mandados en moto en Argentina»
 - **Description:** «Pedí un envío en moto dentro de tu ciudad, seguilo en el mapa y recibilo con PIN. Para comercios, particulares y repartidores. Vamos habilitando zonas en la Argentina.»
@@ -145,7 +145,7 @@ Propuesta para revisar con `@hemcaceres`; el tono sigue la voz de [EXPERIENCE.md
   - «¿En qué ciudades funciona?» — Lo habilitamos por zonas. Mirá la lista de zonas habilitadas; si tu ciudad no está, ya va a llegar.
   - «¿Qué pasa si no hay moto?» — Si nadie lo toma en 10 minutos, el pedido se cancela solo y, si pagaste, te devolvemos la plata.
   - «¿Cómo me registro para repartir?» — Tocá «Quiero repartir», ingresá con tu email y cargá tu DNI y tu CVU o CBU.
-- **Pie:** «MotoEnvios · Argentina · [contacto] · [leyenda de estado del servicio]».
+- **Pie:** «MotoEnvios · Argentina · hola@motoenvios.com.ar · Versión de prueba».
 
 ## Diseño y dependencias
 
@@ -157,7 +157,7 @@ Propuesta para revisar con `@hemcaceres`; el tono sigue la voz de [EXPERIENCE.md
   | `https://www.motoenvios.com.ar/` | Redirección a la raíz | Amplify (configuración de dominio) |
   | `https://app.motoenvios.com.ar/` | App Next.js (`F-01`..`F-09`) | App de Amplify existente (SSR) |
 
-- **Por qué sitio estático aparte (propuesta `DEC-19`):** la landing cambia de textos seguido y no necesita sesión ni base de datos. Separada, se despliega sin tocar la app, carga más rápido (sin SSR), no expone variables de servidor y no modifica la lógica de `/` de la app (`F-01`). La alternativa de una ruta pública dentro de la misma app se describe en la pregunta abierta 1.
+- **Por qué sitio estático aparte (propuesta `DEC-19`):** la landing cambia de textos seguido y no necesita sesión ni base de datos. Separada, se despliega sin tocar la app, carga más rápido (sin SSR), no expone variables de servidor y no modifica la lógica de `/` de la app (`F-01`). La alternativa de una ruta pública dentro de la misma app fue descartada (ver «Preguntas resueltas»).
 - **Tecnología de la landing:** la elige el equipo que implemente, con estas restricciones: salida 100 % estática, sin JavaScript obligatorio para leer y navegar, sin fuentes descargadas, y reutilizando los tokens de color de `DESIGN.md`. HTML y CSS planos alcanzan; si se usa un generador, que corra con Node 22 (`DEC-02`).
 - **Monorepo en Amplify:** dos apps de Amplify sobre el mismo repositorio requieren que cada una construya su carpeta. Cómo convive eso con el [amplify.yml](../../amplify.yml) de la raíz (formato de monorepo con `appRoot`, o ajustes de build en la consola) se confirma en la verificación técnica `T-001` antes de comprometer el resto.
 - **Dependencias:**
@@ -167,16 +167,15 @@ Propuesta para revisar con `@hemcaceres`; el tono sigue la voz de [EXPERIENCE.md
 - **Seguridad y datos:** la landing no guarda datos ni usa cookies propias. Las capturas de evidencia enmascaran emails (`DEC-07`).
 - **Recomendación para `F-10` (no es alcance de esta feature):** evaluar que `app.motoenvios.com.ar` no se indexe en buscadores (`robots.txt` con `Disallow` o `noindex`), para que en Google aparezca la landing y no la pantalla de ingreso.
 
+## Preguntas resueltas
+
+Respondidas por `@hemcaceres` el 2026-12-12 en conversación, sobre opciones propuestas por su agente.
+
+1. **Sitio estático aparte** de la app, en `motoenvios.com.ar`, con la app en `app.motoenvios.com.ar` (`DEC-19`). Descartada: ruta pública dentro de la app.
+2. **Hasta la salida suave:** lista de zonas vacía con el mensaje genérico, CTA hacia la app activos (sirven para mostrársela a Comercios) y la leyenda «Versión de prueba» en el pie hasta el lanzamiento.
+3. **Contacto:** no hay WhatsApp del equipo por ahora. Se usa `hola@motoenvios.com.ar` como enlace `mailto:`, con reenvío gratuito a una casilla existente (lo configura `F-10` junto con el DNS, propuesta Cloudflare). Si no está listo al publicar, el pie va sin contacto. Un WhatsApp se puede sumar después cambiando sólo el pie, sin reabrir el contrato.
+4. **Tono e imagen:** los de la app (voz de `EXPERIENCE.md`, coatí y paleta de `DESIGN.md`), y la portada destaca primero a los Comercios.
+
 ## Preguntas abiertas
 
-Para `@hemcaceres` (decisiones de producto). Cada una trae la opción propuesta.
-
-1. **¿Sitio estático aparte o ruta dentro de la app?**
-   - Propuesta: sitio estático aparte en `motoenvios.com.ar` y la app en `app.motoenvios.com.ar` (`DEC-19`).
-   - Alternativa: la landing como página pública de la misma app Next.js (por ejemplo, `/` sin sesión muestra la landing en vez de mandar a `/ingresar`), un solo despliegue y un solo dominio. Contra: cambia el comportamiento de `/` aprobado en `F-01`, cada cambio de texto obliga a redesplegar la app y la landing hereda el SSR.
-2. **¿Qué mostramos hasta habilitar la primera zona?** La salida suave en Puerto Iguazú es más adelante, los pagos están en modo de prueba y falta la consulta legal (PRD §9, §11).
-   - Propuesta: lista de zonas vacía (mensaje genérico), CTA a la app activos (sirven para la demo a Comercios y para que repartidores se registren antes) y una leyenda discreta en el pie: «Versión de prueba».
-   - Alternativas: mostrar ya Puerto Iguazú como «muy pronto», o publicar la landing sin CTA a la app hasta la salida suave.
-3. **¿Qué contacto mostramos?** Opciones: WhatsApp (enlace `wa.me`), email con dominio propio, Instagram, o ninguno por ahora. `@hemcaceres` no tiene todavía un email del equipo y le interesa uno con dominio propio (2026-12-12). Propuesta: `hola@motoenvios.com.ar` como enlace `mailto:`, con reenvío gratuito a una casilla existente (por ejemplo, el reenvío de email de Cloudflare si `F-10` delega el DNS ahí). Configurar ese reenvío es parte del dominio (`F-10`) o una tarea chica aparte; si no está listo al publicar, el pie va sin contacto.
-4. **¿Tono y protagonistas?** Propuesta: el de la app (directo, voseo, coatí como símbolo) y priorizar a los Comercios en la portada, porque son el segmento principal. Alternativa: portada neutra con tres botones iguales (Comercio, Particular, Repartidor).
-5. **¿Quién la construye?** Fernando y sus agentes si pueden; si no, el equipo de `@hemcaceres`. El contrato no depende de esa elección; el revisor independiente `P-06` debe ser otro agente que no la haya implementado.
+1. **¿Quién la construye?** Fernando y sus agentes si pueden (`@hemcaceres` espera su respuesta); si no, el equipo de `@hemcaceres`. El contrato no depende de esa elección; el revisor independiente `P-06` debe ser otro agente que no la haya implementado.
