@@ -1,6 +1,6 @@
 # F-11 — Landing page pública de motoEnvios en `motoenvios.com.ar`
 
-> Nombre de marca: **motoEnvios** (camel case con la primera letra en minúscula: sólo la «E» mayúscula, junto y sin tilde, como el dominio), elegido por `@hemcaceres` el 2026-12-12; lo formaliza `F-10` (`DEC-18`).
+> Nombre de marca: **motoEnvios** (camel case con la primera letra en minúscula: sólo la «E» mayúscula, junto y sin tilde, como el dominio), elegido por `@hemcaceres` el 2026-12-12 y formalizado en `F-10` (`DEC-18`, aprobada en el PR #30).
 
 ## Origen y necesidad
 
@@ -45,7 +45,7 @@
   6. **Hosting en AWS Amplify (`DEC-16`, región `us-east-2`, plan gratuito)** como **sitio estático aparte** de la app (`DEC-19`, elegido por `@hemcaceres`):
      - Código fuente en una carpeta propia de este repositorio (propuesta: `landing/`), sin dependencias del código de la app ni de Supabase, sin secretos ni variables de servidor.
      - Sólo planes gratuitos (pauta de `@hemcaceres` del 2026-12-12 hasta pasar a producción).
-     - Una app de Amplify separada para la landing, rama `main`, con construcción automática desactivada y despliegue manual disparado por `@hemcaceres`, igual que la app (`DEC-17`).
+     - Una app de Amplify separada para la landing, rama `main`, con construcción automática desactivada y despliegue manual disparado por `@hemcaceres`, igual que la app (`DEC-16` y guía de `F-09`).
      - Sin tocar el [amplify.yml](../../amplify.yml) ni el build de la app actual salvo que la verificación técnica `T-001` demuestre que hace falta. Si hace falta, el cambio se acota y se comprueba que la app sigue construyendo igual.
   7. **Dominio raíz y `www`:** en la zona DNS que crea `F-10` (proveedor según `DEC-20` de `F-10`; propuesta Cloudflare Free), cargar los registros de `motoenvios.com.ar` y `www.motoenvios.com.ar` que pida Amplify para la app «landing», con certificado administrado por Amplify y `www` redirigido a la raíz. Los carga el operador en la consola; ningún token del proveedor de DNS va al repositorio.
   8. **Medición de visitas con Cloudflare Web Analytics** (gratuito, sin cookies y sin datos personales): visitas a la página, de dónde vienen y desde qué dispositivo. El identificador del sitio se carga al construir (variable de build); si falta, la página se publica sin medición. El script es el único JavaScript de la página, se carga diferido y no impide leer ni navegar.
@@ -147,7 +147,7 @@ Propuesta para revisar con `@hemcaceres`; el tono sigue la voz de [EXPERIENCE.md
   - «¿Cuánto cuesta?» — Depende de la distancia; ves el precio antes de confirmar. De noche y en horarios de mucha demanda hay un recargo que va completo al repartidor.
   - «¿Cómo pago?» — Comercios: cuenta corriente mensual. Particulares: Mercado Pago.
   - «¿En qué ciudades funciona?» — Lo habilitamos por zonas. Mirá la lista de zonas habilitadas; si tu ciudad no está, ya va a llegar.
-  - «¿Qué pasa si no hay moto?» — Si nadie lo toma en 10 minutos, el pedido se cancela solo y, si pagaste, te devolvemos la plata.
+  - «¿Qué pasa si no hay moto?» — Si nadie lo toma en unos minutos, el pedido se cancela solo y, si pagaste, te devolvemos la plata. (Sin número fijo: el plazo es configurable por el Administrador, `config.expiracion_buscando_minutos`, `F-08`.)
   - «¿Cómo me registro para repartir?» — Tocá «Quiero repartir», ingresá con tu email y cargá tu DNI y tu CVU o CBU.
 - **Pie:** «motoEnvios · Argentina · Escribinos por WhatsApp · hola@motoenvios.com.ar · Versión de prueba».
 
@@ -169,7 +169,7 @@ Propuesta para revisar con `@hemcaceres`; el tono sigue la voz de [EXPERIENCE.md
   - `F-09` (app publicada en Amplify) como destino de los CTA.
   - Cuenta de AWS del equipo en el plan gratuito, región `us-east-2` (`DEC-16`).
 - **Costos:** hasta producción todo se hace en planes gratuitos (Amplify, Cloudflare Free, reenvío de email). Antes de producción motoEnvios tendrá cuentas propias (WhatsApp, Mercado Pago y otras), probablemente pagas; eso queda fuera de esta feature (`@hemcaceres`, 2026-12-12).
-- **Seguridad y datos:** la landing no guarda datos ni usa cookies propias. El WhatsApp provisorio es un número personal: queda fuera de git, de la evidencia y de las capturas (se enmascara). Las capturas de evidencia enmascaran emails (`DEC-07`).
+- **Seguridad y datos:** la landing no guarda datos ni usa cookies propias. El WhatsApp provisorio es un número personal: queda fuera de git, de la evidencia y de las capturas (se enmascara). Al publicarse en el HTML el número es público y puede recibir spam. Es un riesgo conocido mientras sea provisorio; se reemplaza por un número de motoEnvios antes de producción. Las capturas de evidencia enmascaran emails (`DEC-07`).
 - **Recomendación para `F-10` (no es alcance de esta feature):** evaluar que `app.motoenvios.com.ar` no se indexe en buscadores (`robots.txt` con `Disallow` o `noindex`), para que en Google aparezca la landing y no la pantalla de ingreso.
 
 ## Preguntas resueltas
@@ -182,7 +182,8 @@ Respondidas por `@hemcaceres` el 2026-12-12 en conversación, sobre opciones pro
 4. **Tono e imagen:** los de la app (voz de `EXPERIENCE.md`, coatí y paleta de `DESIGN.md`), y la portada destaca primero a los Comercios.
 5. **Medición:** Cloudflare Web Analytics, gratuito y sin cookies (2026-12-12).
 6. **Requisitos para repartir:** tener una moto (no importa si es propia) y lo que hoy pide la app; motoEnvios no impone requisitos propios y la landing no menciona licencia ni seguro, que rige la legislación vigente (esquema tipo Uber, 2026-12-12).
+7. **Quién la construye** (`DEC-21`): el equipo de `@hemcaceres`, porque Fernando Chamorro no puede tomar tareas (`@hemcaceres`, 2026-12-12; ver también `DEC-17`). Revisa (`P-06`) otro agente que no la haya implementado.
 
 ## Preguntas abiertas
 
-1. **¿Quién la construye?** Fernando y sus agentes si pueden (`@hemcaceres` espera su respuesta); si no, el equipo de `@hemcaceres`. El contrato no depende de esa elección; el revisor independiente `P-06` debe ser otro agente que no la haya implementado.
+Ninguna.
