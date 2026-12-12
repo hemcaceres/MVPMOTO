@@ -10,6 +10,7 @@ Historia de actividades, cambios, ejecuciones y revisiones de `F-09` (despliegue
 | 2026-12-11 | Discovery y especificación (`P-02`) | Leader / Analyst | Agente de `@hemcaceres` (Claude Code) | Preparó pros y contras de las tres preguntas abiertas; `@hemcaceres` eligió Brevo (`DEC-04`), `sa-east-1` para Supabase y Amplify, y contraseña de Amplify sólo durante el spike. Se registraron en [spec.md](spec.md) («Preguntas resueltas») y en `DEC-04`. El contrato sigue pendiente de aprobación. |
 | 2026-12-11 | Discovery y especificación (`P-02`) | Leader | Agente de `@hemcaceres` (Claude Code) | `@hemcaceres` informó que Fernando Chamorro terminó su participación. Se quitó la aprobación de `@joseferchamorro` como requisito del PR #26 y la revisión `P-06` de `DEC-17`/`T-011` pasa a otro agente independiente designado por `@hemcaceres`. |
 | 2026-12-11 | Implementación (`P-03`) | Leader / Developer | Agente de `@hemcaceres` (Claude Code) | Confirmó la aprobación del contrato (PR #26 mergeado por `@hemcaceres`, `196b13a`). Implementó `T-002` (`lib/config/app-env.ts`, candados de Mercado Pago y Web Push, URL de despacho y de pago, `.env.example`, `docs/project.md`, CI con `APP_ENV=local`) y `T-003` (`amplify.yml`, `tests/f09-bundle-secrets.ts`). Redactó la sección del spike de [docs/despliegue.md](../../docs/despliegue.md). Autocontrol, no revisión independiente. Sin despliegue: el entorno del agente no tiene credenciales válidas de AWS (`sts get-caller-identity` → `InvalidClientTokenId`). |
+| 2026-12-12 | Revisión independiente (`P-06`) | Verifier | Agente revisor designado por `@hemcaceres` (Claude Code, hilo aparte; no implementó F-09) | Dictamen «Aprobado con observaciones» sobre el PR #32 y lo mergeado (PR #26, #28, #29). F-09 sigue En verificación hasta cerrar R-01..R-03. Detalle en «`T-011` — Revisión independiente». |
 
 ## Hallazgos de discovery (2026-12-11)
 
@@ -108,3 +109,55 @@ Ejecutado por `@hemcaceres` en la consola de AWS, guiado paso a paso por su agen
 - **Despachador con secreto incorrecto** (curl): `POST /api/tareas/despachar` con `x-dispatch-secret: incorrecto` → `401 UNAUTHORIZED`.
 - **AC-011 (push real): no ejecutado.** Necesita un motociclista de prueba suscripto en un teléfono real. Las tareas `push_cliente` sí se procesaron (`hecha`) en `T-006`. Queda pendiente de `@hemcaceres`, o como limitación si así lo decide.
 
+### `T-011` — Revisión independiente `P-06` (2026-12-12)
+
+- **Revisor:** agente designado por `@hemcaceres` el 2026-12-12 (`DEC-17`), en un hilo aparte. No implementó ni desplegó nada de `F-09`. Rol: Verifier.
+- **Alcance revisado:** [spec.md](spec.md) (contrato aprobado en PR #26), [tasks.md](tasks.md), esta evidencia, el diff del PR #32 (`5e2eaac`), lo mergeado en PR #28 y #29 (`amplify.yml`, `lib/config/app-env.ts`, candados de MP y Web Push, rutas `/api/mercadopago`, `/api/tareas/despachar`, `/api/health/dispatch`), [docs/despliegue.md](../../docs/despliegue.md) y las 8 capturas nuevas `ac00x-*-390.png`.
+
+#### Comprobaciones propias del revisor
+
+- `npx tsx tests/f09-config.test.ts` sobre `5e2eaac` → `F-09 config: 22 casos OK` (AC-001, AC-002).
+- CI del PR #28: run [48801803235](https://github.com/hemcaceres/MVPMOTO/actions/runs/48801803235) `success` sobre `de366d3` (AC-003; incluye `f09-bundle-secrets`, AC-005 parte local). No se repitió el build local.
+- Búsqueda de secretos en el árbol y en todo el historial git (patrones `sb_secret_…`, `APP_USR-…`, `xkeysib-…`, JWT, VAPID privada): sin valores reales. Sólo aparecen valores sintéticos de CI (`ci-stub-…`) y la URL pública de Amplify.
+- `amplify.yml`: imprime sólo nombres (`echo "runtime: $v"`), nunca valores; `*_ALLOW_STUB` fuera de la allowlist.
+- Webhook de MP: HMAC-SHA256 con `timingSafeEqual`, control de antigüedad de `ts`, `data.id` de query y cuerpo deben coincidir, y el pago se consulta a MP (`obtenerPagoMp`), no se confía en el cuerpo. Despachador: secreto comparado con `timingSafeEqual`, `500 CONFIG_ERROR` si falta.
+- Supabase remoto (consultas de sólo lectura con el conector, 2026-12-12 ~19:55Z): 22 migraciones registradas; `pg_cron`, `pg_net`, `postgis`; 1 job activo; 0 usuarios `@motomandado.test`; bucket `dni-documentos` privado; 1 Administrador; `despacho_config` cargada; `tareas_salientes` = 2 `hecha` y 2 `fallida` (los reembolsos de la limitación conocida). Las 20 funciones `admin_*` y `forzar_estado_admin` verifican `es_admin()`.
+- Capturas 390×844 inspeccionadas: email y teléfono tapados; ningún secreto visible. Confirman lo que la evidencia describe.
+
+#### Dictamen por criterio
+
+| AC | Dictamen | Base |
+|---|---|---|
+| AC-001, AC-002 | Cumple | Prueba repetida por el revisor (22/22) y búsqueda de `VERCEL_`. |
+| AC-003 | Cumple | CI `success` en el PR #28. |
+| AC-004 | Cumple, con desvío | Build en Amplify, redirecciones y SSR con sesión a 390×844 en celular emulado. |
+| AC-005 | **Parcial** | Bundle sin secretos (script + CI). Falta la revisión del log real de Amplify (R-03). |
+| AC-006 | Cumple | Repetido por el revisor. Desvío de procedimiento (SQL Editor en vez de `db push`) documentado y aceptable. |
+| AC-007 | Cumple | `401` con secreto viejo e incorrecto, `200` con el correcto, tareas procesadas. |
+| AC-008 | Cumple, con desvío | OTP por Brevo, bootstrap, escalada vía API rechazada (`42501`). Celular emulado. |
+| AC-009 | Cumple, con desvío | Cotización ORS real. «Fuera de zona» no se pudo elegir desde la UI; cubierto en servidor por `tests/err-f02-03-ors.test.ts`. |
+| AC-010 | Cumple | Pago sandbox aprobado vía webhook firmado (escritorio) y `401` con firma inválida y vencida. Reembolso: limitación aceptada por `@hemcaceres`. |
+| AC-011 | **No ejecutado** | Push en teléfono real pendiente de decisión de `@hemcaceres` (R-01). |
+| AC-012 | Cumple, con observaciones | La guía se puede seguir: cubre cada paso, variable y destino, sin valores ni rutas locales. Huecos menores en O-03. |
+
+#### Hallazgos
+
+Pendientes para pasar F-09 a Verificada (no son defectos del código; son comprobaciones o decisiones que faltan):
+
+- **R-01 — AC-011 push real.** Elegir: probarlo en un teléfono real (motociclista de prueba suscripto + envío cercano) o aceptarlo como limitación registrada.
+- **R-02 — Teléfono real.** La spec pide teléfono real y la aceptación se hizo en un celular emulado. `@hemcaceres` debe aceptar el desvío por escrito o hacer una pasada rápida en su teléfono.
+- **R-03 — Log de Amplify (AC-005).** Falta mirar el log del último build y confirmar que sólo muestra nombres (`runtime: …`) y ningún valor. Riesgo bajo por cómo está escrito `amplify.yml`, pero el AC lo pide.
+
+Observaciones (no impiden aceptar):
+
+- **O-01 — Seguimiento desactualizado.** En [tasks.md](tasks.md), `T-003` todavía dice «falta build real», `T-005` «En curso» y `T-006`/`T-008` «Pendiente», aunque esta evidencia los muestra hechos. En [spec.md](spec.md), «Aprobación del contrato» sigue «Pendiente» aunque el PR #26 se mergeó. Corregir en `P-07`.
+- **O-02 — Rótulo «Franja nocturna».** `app/(cliente)/cliente/cliente-pedido-flow.tsx:844` muestra siempre «Franja nocturna» para cualquier recargo de franja, incluido el sábado de día. El cálculo es correcto. Es un error de texto de `F-02`/`F-03`, fuera del alcance de `F-09`: registrarlo como `ERR-…`.
+- **O-03 — Guía (AC-012), huecos menores:** el camino alternativo de migraciones menciona registrar versiones en `supabase_migrations.schema_migrations` sin dar el SQL; el humo no incluye el `200` de `/api/health/dispatch` con el secreto correcto; conviene una línea sobre cómo reactivar Supabase si se pausó por 7 días sin uso.
+- **O-04 — Asesor de seguridad de Supabase:** 11 funciones de triggers sin `search_path` fijo (WARN) y 51 RPC `SECURITY DEFINER` invocables por `authenticated` (son la API prevista; las de admin verifican `es_admin()`). Sugerencia para una feature de endurecimiento antes del piloto, no para `F-09`.
+- **O-05 — `mp_preference_id` vacío** en la fila de `pagos` (ya anotado en `T-008`). Revisar en la futura migración a la API de Orders.
+
+#### Conclusión
+
+**Aprobado con observaciones.** El PR #32 se puede mergear. `F-09` queda **En verificación** hasta cerrar R-01, R-02 y R-03; con eso y O-01 corregido, el revisor confirma el cierre sin repetir la revisión completa.
+
+**Actualización (2026-12-12, agente de `@hemcaceres`, revisión de los PR #32 y #33):** O-01 (seguimiento) y O-03 (huecos de la guía) quedaron corregidas en `11a4ad3`, posterior a esta revisión; lo comprobó la revisión del PR #32 en `f6178b6`, que se mergeó en `main` (`fed77db`). Siguen abiertos R-01 y R-02 (`@hemcaceres` los está probando en otra sesión) y R-03, y falta la confirmación de este revisor sobre el delta `5e2eaac..f6178b6`.
