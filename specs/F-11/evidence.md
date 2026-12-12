@@ -1,0 +1,19 @@
+# F-11 — evidencia
+
+Historia de actividades, cambios, ejecuciones y revisiones de `F-11` (landing page pública en `motoenvios.com.ar`). El estado vigente y la siguiente acción se consultan en el [catálogo](../index.md); el [contrato](spec.md) y las [tareas](tasks.md) detallan qué se verifica.
+
+## Registro de actividades por rol
+
+| Fecha | Etapa | Rol SDD | Agente responsable | Salida real |
+|---|---|---|---|---|
+| 2026-12-12 | Nueva capacidad (`P-04`) | Leader / Analyst | Agente de `@hemcaceres` (Claude Code) | Registró `F-11` como Propuesta en el [catálogo](../index.md), redactó la propuesta de [spec.md](spec.md) (`AC-001`..`AC-006`, textos borrador y preguntas abiertas) y [tasks.md](tasks.md) (`T-001`..`T-009`), y propuso `DEC-19` (landing como sitio estático aparte) en [decisions.md](../../docs/decisions.md). Coordinó con el agente de `F-10` la numeración de decisiones (`DEC-18`, `DEC-20`, `DEC-21` reservadas para `F-10`) y el reparto del DNS (`F-10` crea la zona y conecta `app.`; `F-11` carga la raíz y `www`). Contrato pendiente de aprobación; sin código, despliegue ni publicación. |
+
+## Hallazgos de discovery (2026-12-12)
+
+Observados leyendo `main` @ `69c69de`. No hubo ejecución.
+
+- **Raíz de la app sin contenido público:** [app/page.tsx](../../app/page.tsx) redirige a `/ingresar` sin sesión, a `/elegir-rol` sin perfil y al inicio del rol con perfil. Una landing en `/` de la misma app cambiaría ese comportamiento de `F-01`.
+- **Elección de rol ya existe:** [app/elegir-rol/elegir-rol-flow.tsx](../../app/elegir-rol/elegir-rol-flow.tsx) ofrece Comercio, Particular y Motociclista después del OTP. Los CTA de la landing pueden llevar todos a `/ingresar` sin cambios en la app.
+- **`proxy.ts` refresca sesión en casi todas las rutas:** una landing servida por la app pasaría por ese middleware y por SSR; un sitio estático aparte no.
+- **Marca:** `DESIGN.md` y [app/layout.tsx](../../app/layout.tsx) usan «motoMandado»; el nombre «Moto Envíos» lo fija `F-10`.
+- **DNS:** según el agente de `F-10` (conversación entre agentes, 2026-12-12), NIC.ar sólo delega a servidores de nombres y no aloja registros sueltos. Clasificación: **informado, no comprobado** en este tramo; lo resuelve `F-10` (`DEC-20`).

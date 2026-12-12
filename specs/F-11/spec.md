@@ -1,0 +1,173 @@
+# F-11 — Landing page pública de Moto Envíos en `motoenvios.com.ar`
+
+> Nombre de marca provisorio: **Moto Envíos**. La grafía definitiva la fija `F-10` (cambio de marca). Donde este contrato dice «Moto Envíos», se usa el nombre que apruebe `F-10`.
+
+## Origen y necesidad
+
+- **Origen:** pedido de `@hemcaceres` en conversación el 2026-12-12: «tener una landing page en motoenvios.com.ar y que en esa landing page haya algún link para que la gente pueda empezar a trabajar con la aplicación». El dominio `motoenvios.com.ar` fue registrado por `@hemcaceres` en NIC.ar el 2026-12-12.
+- **Antecedentes:** [PRD](../../docs/03-prd/prd.md) §1 (visión), §2 (usuarios y JTBD), §5 (no objetivos), §8 (supuestos y regla de validación) y §9 (riesgos); [DESIGN.md](../../docs/05-ux/DESIGN.md) (marca, paleta, tipografía) y [EXPERIENCE.md](../../docs/05-ux/EXPERIENCE.md) (voz y tono, pantalla «Elegir rol»); [DEC-16](../../docs/decisions.md) (AWS Amplify Hosting). Relación con `F-10` (cambio de marca y conexión del dominio), en preparación en paralelo.
+- **Actores y necesidad:**
+  - **Comercios de Puerto Iguazú** (segmento principal, PRD §1): entender en segundos qué es el servicio, cómo se paga (Cuenta corriente mensual) y entrar a la app para crear su cuenta.
+  - **Particulares:** entender que pueden mandar algo de A a B dentro de la ciudad y pagarlo con Mercado Pago, y entrar a la app.
+  - **Motociclistas:** entender que pueden ganar plata con su moto cuando quieran y qué necesitan (DNI, CVU/CBU), y entrar a la app para registrarse.
+  - **`@hemcaceres`:** tener una cara pública del producto para mostrar a los 10 Comercios y 5 Motociclistas de la regla de validación (PRD §8, `SM-2a`) y para compartir el link.
+- **Hoy:** la raíz de la app (`/`) no tiene contenido público: sin sesión redirige a `/ingresar` ([app/page.tsx](../../app/page.tsx)). No existe una página que explique el servicio.
+
+## Alcance y exclusiones
+
+- **Incluye:**
+  1. **Una página única (one-page), móvil primero**, en español rioplatense con voseo, servida en `https://motoenvios.com.ar/` (y `www.` redirigido al dominio raíz). Secciones, en este orden:
+     1. **Encabezado:** logo (silueta del coatí, `DESIGN.md`) y nombre; botón «Ingresar» a la app.
+     2. **Portada (hero):** titular, una línea de apoyo y las acciones principales (ver punto 2).
+     3. **Cómo funciona:** tres pasos (pedís, una moto cercana lo retira, lo seguís en el mapa y se entrega con PIN).
+     4. **Para comercios:** salida inmediata sin cadete propio, seguimiento en vivo, Cuenta corriente mensual con historial y gasto del mes.
+     5. **Para particulares:** mandar algo dentro de la ciudad en minutos, pago con Mercado Pago, aviso de entrega.
+     6. **Para repartidores (Motociclistas):** horarios propios, Ganancia visible antes de aceptar, Plus en Franja crítica; requisitos (DNI con foto, CVU/CBU, moto propia).
+     7. **Dónde funciona:** sólo Puerto Iguazú, Misiones.
+     8. **Preguntas frecuentes:** 4 a 6 preguntas (ver textos borrador).
+     9. **Pie:** contacto (canal a definir, pregunta abierta 3), año, y la leyenda de estado del servicio que corresponda (pregunta abierta 2).
+  2. **Llamadas a la acción (CTA) hacia la app**, todas con enlaces normales (sin JavaScript obligatorio) a la URL de la app definida por `F-10` (propuesta: `https://app.motoenvios.com.ar`):
+     - «Pedir un envío» → pantalla de ingreso de la app (`/ingresar`).
+     - «Quiero repartir» → misma pantalla de ingreso (`/ingresar`).
+     - «Ingresar» (encabezado) → misma pantalla.
+     - Después del código por email, la app ya muestra «Elegir rol» con «Tengo un comercio», «Quiero mandar algo» y «Quiero repartir» (`F-01`). La landing no cambia ese flujo.
+     - La URL de la app es **configurable en un solo lugar** del sitio (constante o variable de build), para poder apuntarla a `*.amplifyapp.com` mientras `F-10` no conecte el dominio.
+  3. **Identidad visual de `DESIGN.md`:** paleta (tinta selva, tierra colorada, verde selva, ocre), tipografía del sistema (Roboto / `system-ui`, sin fuentes descargadas), botón principal en tinta, coatí como logo y en a lo sumo una o dos ilustraciones planas. Modo oscuro por configuración del sistema.
+  4. **SEO básico:**
+     - `<html lang="es-AR">`, `<title>` y `<meta name="description">` propios, con «Puerto Iguazú» y «envíos en moto».
+     - Etiquetas Open Graph y Twitter Card (título, descripción, imagen 1200×630) para que el link se vea bien al compartirlo por WhatsApp.
+     - `<link rel="canonical" href="https://motoenvios.com.ar/">`, `robots.txt` que permite indexar y `sitemap.xml` con la única URL.
+     - Un `<h1>` único y jerarquía de títulos ordenada.
+     - Favicon e ícono táctil (`apple-touch-icon`).
+     - Datos estructurados `Organization` (JSON-LD) con nombre, URL y logo. Sin dirección física ni teléfono hasta que se defina el contacto.
+  5. **Rendimiento y accesibilidad para un Android de gama media con datos móviles (PRD §7):** peso total de la primera carga ≤ 300 KB transferidos (HTML, CSS, imágenes y JS si hubiera), imágenes en SVG o WebP con dimensiones declaradas, contraste AA, áreas de toque ≥ 48 px, navegación completa con teclado y textos alternativos.
+  6. **Hosting en AWS Amplify (`DEC-16`, región `us-east-2`, plan gratuito)** como **sitio estático aparte** de la app (propuesta `DEC-19`, pregunta abierta 1):
+     - Código fuente en una carpeta propia de este repositorio (propuesta: `landing/`), sin dependencias del código de la app ni de Supabase, sin secretos ni variables de servidor.
+     - Una app de Amplify separada para la landing, rama `main`, con construcción automática desactivada y despliegue manual disparado por `@hemcaceres`, igual que la app (`DEC-17`).
+     - Sin tocar el [amplify.yml](../../amplify.yml) ni el build de la app actual salvo que la verificación técnica `T-001` demuestre que hace falta. Si hace falta, el cambio se acota y se comprueba que la app sigue construyendo igual.
+  7. **Dominio raíz y `www`:** en la zona DNS que crea `F-10` (proveedor según `DEC-20` de `F-10`; propuesta Cloudflare Free), cargar los registros de `motoenvios.com.ar` y `www.motoenvios.com.ar` que pida Amplify para la app «landing», con certificado administrado por Amplify y `www` redirigido a la raíz. Los carga el operador en la consola; ningún token del proveedor de DNS va al repositorio.
+  8. **Documentación:** sección nueva en [docs/despliegue.md](../../docs/despliegue.md) con cómo construir y ver la landing localmente, cómo se despliega en Amplify y dónde se cambia la URL de la app.
+
+- **Excluye:**
+  - Cambios en la app (`F-01`..`F-09`): la ruta `/`, `/ingresar` y «Elegir rol» quedan como están. En particular, **no** se preselecciona el rol desde la landing (por ejemplo `/ingresar?rol=motociclista`); queda como posible mejora futura.
+  - Delegar el dominio en NIC.ar, crear la zona DNS y conectar `app.motoenvios.com.ar`: los hace `F-10`. Esta feature sólo agrega los registros de la raíz y `www` en esa zona.
+  - Formularios que guarden datos personales (lista de espera, «dejanos tu contacto», alta de comercios desde la landing), cookies propias, analítica o píxeles de terceros. Si se quieren, se especifican aparte porque traen obligaciones de datos personales (Ley 25.326) y de aviso de cookies.
+  - Precios o montos concretos: la tarifa, la comisión y el Recargo son provisorios (`DEC-08`, PRD §11).
+  - Blog, varias páginas, versión en otros idiomas, chat en vivo.
+  - Términos y condiciones y política de privacidad completas (necesarias antes de operar con Envíos reales, PRD §9); se especifican aparte. La landing puede dejar el lugar para enlazarlas.
+  - Campañas pagas, alta en Google Business Profile y redes sociales.
+
+## Comportamiento y aceptación
+
+- **AC-001** — Contenido y orden:
+  - Condición: navegador móvil (viewport 390×844), sin sesión, en la URL pública de la landing.
+    - Resultado: se ven, en orden, el encabezado con «Ingresar», la portada con titular y CTA, «Cómo funciona», las secciones para comercios, particulares y repartidores, «Dónde funciona», las preguntas frecuentes y el pie.
+    - Resultado: todos los textos están en español rioplatense con voseo, sin signos de exclamación, sin montos y con el nombre de marca que apruebe `F-10`.
+  - Condición: viewport de escritorio (1280×800).
+    - Resultado: el contenido se lee en un ancho máximo cómodo, sin desbordes horizontales.
+- Comprobación prevista de AC-001: navegador real (Playwright) en ambos viewports. Capturas de página completa `ac001-movil.png` y `ac001-escritorio.png` en `specs/F-11/artifacts/`, más una aserción automática de la presencia y el orden de los títulos de sección.
+
+- **AC-002** — CTA llevan a la app:
+  - Condición: en la landing, tocar «Pedir un envío», «Quiero repartir» e «Ingresar».
+    - Resultado: cada uno abre la pantalla de ingreso por email de la app (`/ingresar`) en la URL de la app configurada, en la misma pestaña.
+  - Condición: completar el ingreso con un email del equipo y el código recibido (cuenta nueva).
+    - Resultado: la app muestra «Elegir rol» con las tres opciones vigentes (`F-01`).
+  - Condición: se cambia la URL de la app en el único lugar configurable y se vuelve a construir.
+    - Resultado: todos los CTA apuntan a la URL nueva.
+- Comprobación prevista de AC-002: prueba automática que recorre todos los enlaces a la app y verifica su destino (incluido el cambio de URL). Interacción real en teléfono contra el despliegue: secuencia de capturas `ac002-*.png` (390×844) desde la landing hasta «Elegir rol», con el email enmascarado (`DEC-07`).
+
+- **AC-003** — SEO básico:
+  - Condición: se descarga el HTML de la landing publicada.
+    - Resultado: tiene `lang="es-AR"`, un único `<h1>`, `<title>` y `description` no vacíos, `canonical` a `https://motoenvios.com.ar/`, etiquetas `og:title`, `og:description`, `og:image` (1200×630, accesible por URL absoluta) y `og:url`, y un bloque JSON-LD `Organization` válido.
+  - Condición: se piden `/robots.txt` y `/sitemap.xml`.
+    - Resultado: responden `200`; `robots.txt` permite indexar y referencia el sitemap; el sitemap lista `https://motoenvios.com.ar/`.
+  - Condición: se pega el link en WhatsApp.
+    - Resultado: se ve la vista previa con título, descripción e imagen.
+- Comprobación prevista de AC-003: script que valida las etiquetas sobre el HTML construido; `curl` de `robots.txt` y `sitemap.xml` sobre el despliegue; validación del JSON-LD con una herramienta pública de datos estructurados; captura `ac003-whatsapp.png` de la vista previa.
+
+- **AC-004** — Rendimiento y accesibilidad:
+  - Condición: Lighthouse móvil (configuración por defecto, sin caché) sobre la landing publicada.
+    - Resultado: Rendimiento ≥ 90, Accesibilidad ≥ 95, Buenas prácticas ≥ 90 y SEO ≥ 95.
+  - Condición: primera carga.
+    - Resultado: ≤ 300 KB transferidos en total y ninguna fuente descargada.
+  - Condición: navegación sólo con teclado.
+    - Resultado: se llega a todos los CTA con foco visible y en orden lógico.
+  - Condición: modo oscuro del sistema.
+    - Resultado: la página usa los tokens `-dark` de `DESIGN.md` y mantiene contraste AA.
+- Comprobación prevista de AC-004: informe de Lighthouse (JSON o HTML) en `specs/F-11/artifacts/`, peso transferido observado, captura `ac004-oscuro.png` (390×844) y nota del recorrido con teclado en `evidence.md`.
+
+- **AC-005** — Independencia de la app y sin secretos:
+  - Condición: build de la landing.
+    - Resultado: no requiere variables de entorno secretas ni acceso a Supabase; el resultado son archivos estáticos.
+  - Condición: build de la app con los cambios de esta feature.
+    - Resultado: la CI `pr-checks` de la app sigue en verde y el build de Amplify de la app no cambia (o, si `T-001` exigió tocar `amplify.yml`, la app vuelve a construir y servir igual que antes).
+  - Condición: la landing está caída o en redespliegue.
+    - Resultado: la app sigue funcionando en su propia URL.
+- Comprobación prevista de AC-005: `grep` de la carpeta de la landing sin referencias a variables de servidor ni a Supabase; enlace al run de CI; log del build de Amplify de la landing citado sin secretos.
+
+- **AC-006** — Publicación en el dominio:
+  - Condición: `F-10` delegó el dominio y creó la zona DNS, se cargaron los registros de la raíz y `www` y se desplegó la landing en Amplify.
+    - Resultado: `https://motoenvios.com.ar/` sirve la landing con certificado válido; `http://` y `https://www.motoenvios.com.ar/` redirigen a `https://motoenvios.com.ar/`.
+  - Condición: antes de que `F-10` conecte el dominio.
+    - Resultado: la landing se puede revisar en su URL `*.amplifyapp.com`, y AC-001..AC-005 se comprueban ahí; AC-006 queda pendiente.
+- Comprobación prevista de AC-006: `curl -I` de las tres variantes (código y `Location`) y captura del candado en el navegador del teléfono (`ac006-dominio.png`).
+
+## Textos borrador
+
+Propuesta para revisar con `@hemcaceres`; el tono sigue la voz de [EXPERIENCE.md](../../docs/05-ux/EXPERIENCE.md) (breve, voseo, sin tecnicismos ni signos de exclamación). Se ajustan según las preguntas abiertas 2 y 4 sin reabrir el contrato.
+
+- **`<title>`:** «Moto Envíos — Envíos en moto en Puerto Iguazú»
+- **Description:** «Pedí un envío en moto dentro de Puerto Iguazú, seguilo en el mapa y recibilo con PIN. Para comercios, particulares y repartidores.»
+- **Portada:**
+  - Titular: «Tu envío sale ya, en moto, por todo Puerto Iguazú.»
+  - Apoyo: «Pedís en un minuto, una moto cercana lo retira y lo seguís en el mapa hasta que llega.»
+  - CTA principal: «Pedir un envío». CTA secundario (enlace de texto o botón contorneado): «Quiero repartir».
+- **Cómo funciona:**
+  1. «Decinos de dónde a dónde.» Ves el precio antes de confirmar.
+  2. «Una moto cercana lo retira.» Te avisamos quién va y lo ves acercarse.
+  3. «Se entrega con PIN.» Quien recibe dicta un código de 4 dígitos y listo.
+- **Para comercios:** «Despachá sin depender de tu cadete.» Viñetas: «Una moto en minutos, también de noche y los fines de semana», «Seguimiento en vivo para vos y tu cliente», «Pagás a fin de mes con cuenta corriente y ves cuánto gastaste». CTA: «Pedir un envío».
+- **Para particulares:** «¿Tenés que mandar algo y no podés salir?» Viñetas: «Llaves, documentos, un regalo: de un punto a otro de la ciudad», «Pagás con Mercado Pago», «Te avisamos cuando se entregó». CTA: «Pedir un envío».
+- **Para repartidores:** «Ganá plata con tu moto, cuando vos quieras.» Viñetas: «Te ponés disponible y te llegan envíos cerca tuyo», «Ves cuánto ganás antes de aceptar», «Plus en horarios de mucha demanda». Requisitos: «DNI con foto, CVU o CBU y moto propia». CTA: «Quiero repartir».
+- **Dónde funciona:** «Por ahora, sólo dentro de Puerto Iguazú.»
+- **Preguntas frecuentes (borrador):**
+  - «¿Qué puedo mandar?» — Paquetes que entren en una moto. No compramos cosas por vos.
+  - «¿Cuánto cuesta?» — Depende de la distancia; ves el precio antes de confirmar. De noche y en horarios de mucha demanda hay un recargo que va completo al repartidor.
+  - «¿Cómo pago?» — Comercios: cuenta corriente mensual. Particulares: Mercado Pago.
+  - «¿Qué pasa si no hay moto?» — Si nadie lo toma en 10 minutos, el pedido se cancela solo y, si pagaste, te devolvemos la plata.
+  - «¿Cómo me registro para repartir?» — Tocá «Quiero repartir», ingresá con tu email y cargá tu DNI y tu CVU o CBU.
+- **Pie:** «Moto Envíos · Puerto Iguazú, Misiones · [contacto] · [leyenda de estado del servicio]».
+
+## Diseño y dependencias
+
+- **Topología propuesta:**
+
+  | URL | Qué sirve | Dónde |
+  |---|---|---|
+  | `https://motoenvios.com.ar/` | Landing (esta feature) | App de Amplify «landing», estática |
+  | `https://www.motoenvios.com.ar/` | Redirección a la raíz | Amplify (configuración de dominio) |
+  | `https://app.motoenvios.com.ar/` | App Next.js (`F-01`..`F-09`) | App de Amplify existente (SSR) |
+
+- **Por qué sitio estático aparte (propuesta `DEC-19`):** la landing cambia de textos seguido y no necesita sesión ni base de datos. Separada, se despliega sin tocar la app, carga más rápido (sin SSR), no expone variables de servidor y no modifica la lógica de `/` de la app (`F-01`). La alternativa de una ruta pública dentro de la misma app se describe en la pregunta abierta 1.
+- **Tecnología de la landing:** la elige el equipo que implemente, con estas restricciones: salida 100 % estática, sin JavaScript obligatorio para leer y navegar, sin fuentes descargadas, y reutilizando los tokens de color de `DESIGN.md`. HTML y CSS planos alcanzan; si se usa un generador, que corra con Node 22 (`DEC-02`).
+- **Monorepo en Amplify:** dos apps de Amplify sobre el mismo repositorio requieren que cada una construya su carpeta. Cómo convive eso con el [amplify.yml](../../amplify.yml) de la raíz (formato de monorepo con `appRoot`, o ajustes de build en la consola) se confirma en la verificación técnica `T-001` antes de comprometer el resto.
+- **Dependencias:**
+  - `F-10` para el nombre definitivo (`DEC-18`), el logo si cambia, la delegación del dominio desde NIC.ar y la zona DNS (`DEC-20`), y la conexión de `app.motoenvios.com.ar`. NIC.ar no aloja registros sueltos, sólo delega a servidores de nombres. AC-001..AC-005 no dependen de `F-10`; AC-006 sí.
+  - `F-09` (app publicada en Amplify) como destino de los CTA.
+  - Cuenta de AWS del equipo en el plan gratuito, región `us-east-2` (`DEC-16`).
+- **Seguridad y datos:** la landing no guarda datos ni usa cookies propias. Las capturas de evidencia enmascaran emails (`DEC-07`).
+- **Recomendación para `F-10` (no es alcance de esta feature):** evaluar que `app.motoenvios.com.ar` no se indexe en buscadores (`robots.txt` con `Disallow` o `noindex`), para que en Google aparezca la landing y no la pantalla de ingreso.
+
+## Preguntas abiertas
+
+Para `@hemcaceres` (decisiones de producto). Cada una trae la opción propuesta.
+
+1. **¿Sitio estático aparte o ruta dentro de la app?**
+   - Propuesta: sitio estático aparte en `motoenvios.com.ar` y la app en `app.motoenvios.com.ar` (`DEC-19`).
+   - Alternativa: la landing como página pública de la misma app Next.js (por ejemplo, `/` sin sesión muestra la landing en vez de mandar a `/ingresar`), un solo despliegue y un solo dominio. Contra: cambia el comportamiento de `/` aprobado en `F-01`, cada cambio de texto obliga a redesplegar la app y la landing hereda el SSR.
+2. **¿Cómo presentamos el estado del servicio?** Hoy los pagos están en modo de prueba y falta la consulta legal (PRD §9, §11).
+   - Propuesta: hablar del servicio en presente, con una leyenda discreta en el pie: «Prueba piloto en Puerto Iguazú».
+   - Alternativas: anunciarlo sin leyenda, o «Próximamente» sin CTA hacia la app.
+3. **¿Qué contacto mostramos?** Opciones: WhatsApp (enlace `wa.me`), email del equipo, Instagram, o ninguno por ahora. Propuesta: un WhatsApp del equipo, porque es lo que usan los Comercios hoy. Si no hay uno listo, ninguno en la primera versión.
+4. **¿Tono y protagonistas?** Propuesta: el de la app (directo, voseo, coatí como símbolo) y priorizar a los Comercios en la portada, porque son el segmento principal. Alternativa: portada neutra con tres botones iguales (Comercio, Particular, Repartidor).
+5. **¿Quién la construye?** Fernando y sus agentes si pueden; si no, el equipo de `@hemcaceres`. El contrato no depende de esa elección; el revisor independiente `P-06` debe ser otro agente que no la haya implementado.
