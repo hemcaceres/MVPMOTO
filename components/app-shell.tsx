@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { CoatiLogo } from '@/components/coati-illustration';
 import { SignOutButton } from '@/components/sign-out-button';
+import { MARCA } from '@/lib/marca';
 
 export type NavIconName =
   | 'home'
@@ -113,7 +114,7 @@ export function AdminShell({
           <div className="flex items-center gap-3 pb-4">
             <CoatiLogo className="h-9 w-9 shrink-0" />
             <div>
-              <p className="text-base font-bold text-ink-primary">motoMandado</p>
+              <p className="text-base font-bold text-ink-primary">{MARCA}</p>
               <p className="text-xs text-ink-secondary">Panel Administrador</p>
             </div>
           </div>

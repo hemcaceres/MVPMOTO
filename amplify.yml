@@ -16,7 +16,7 @@ frontend:
         - |
           : > .env.production
           for v in \
-            APP_ENV APP_BASE_URL \
+            APP_ENV APP_BASE_URL APP_HOSTS_ANTERIORES \
             SUPABASE_SERVICE_ROLE_KEY DISPATCH_SECRET \
             ORS_MODE ORS_API_KEY \
             MP_MODE MP_ACCESS_TOKEN MP_WEBHOOK_SECRET \

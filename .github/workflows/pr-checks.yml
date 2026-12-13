@@ -41,6 +41,8 @@ jobs:
         run: npx tsx tests/f09-mp-detalle.test.ts
       - name: F-09 sin secretos en el bundle del cliente (AC-005)
         run: npx tsx tests/f09-bundle-secrets.ts
+      - name: F-10 marca motoEnvios y redirección del dominio viejo (AC-001, AC-002, AC-006)
+        run: npx tsx tests/f10-marca.test.ts
       - name: F-11 landing (build estático y pruebas)
         run: node landing/build.mjs && node landing/test.mjs
 

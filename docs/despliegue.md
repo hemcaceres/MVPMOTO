@@ -85,13 +85,14 @@ Registrar resultados y capturas en [evidence.md](../specs/F-09/evidence.md) (`T-
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Cliente (build) | Supabase → *API Keys* → *Publishable key* (`sb_publishable_…`) |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Cliente (build) | Clave pública VAPID (ver abajo) |
 | `APP_ENV` | Servidor (runtime) | `production` una vez cargados los servicios reales (con `production` la app rechaza los `stub`) |
-| `APP_BASE_URL` | Servidor (runtime) | `https://main.<id>.amplifyapp.com` (https obligatorio en `production`) |
+| `APP_BASE_URL` | Servidor (runtime) | `https://app.motoenvios.com.ar` desde `F-10` (antes `https://main.<id>.amplifyapp.com`; https obligatorio en `production`) |
+| `APP_HOSTS_ANTERIORES` | Servidor (runtime) | Hosts viejos que redirigen `308` a `APP_BASE_URL`, separados por coma, sin `https://` (`main.<id>.amplifyapp.com`). Vacía: no redirige |
 | `SUPABASE_SERVICE_ROLE_KEY` | Servidor (runtime) | Supabase → *API Keys* → *Secret key* (`sb_secret_…`), copiada de panel a panel |
 | `DISPATCH_SECRET` | Servidor (runtime) | `select encode(extensions.gen_random_bytes(32), 'hex');` en el SQL Editor |
 | `ORS_MODE` / `ORS_API_KEY` | Servidor (runtime) | `live` / clave del portal de HeiGIT (openrouteservice) |
 | `MP_MODE` / `MP_ACCESS_TOKEN` | Servidor (runtime) | `live` / *Access Token* de **Prueba** de la app de Mercado Pago |
 | `MP_WEBHOOK_SECRET` | Servidor (runtime) | Clave secreta que da MP al guardar el webhook |
-| `WEBPUSH_MODE` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Servidor (runtime) | `live` / clave privada VAPID / `mailto:` + email del equipo |
+| `WEBPUSH_MODE` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Servidor (runtime) | `live` / clave privada VAPID / `mailto:soporte@motoenvios.com.ar` desde `F-10` |
 | `_LIVE_UPDATES` | Build | Lo crea Amplify al fijar Node 22 |
 
 `DISPATCH_INTERNAL_URL` y `*_ALLOW_STUB` no se definen en Amplify. Las variables de servidor deben figurar en la lista de [amplify.yml](../amplify.yml); si se agrega una nueva, hay que sumarla ahí.
@@ -172,6 +173,48 @@ Un envío pagado sin motociclista expira a los 10 minutos y encola un reembolso 
 - **Tiles de OpenStreetMap:** no admiten uso comercial ni intensivo.
 - **`pg_net`:** marcado en beta por Supabase.
 
+
+## Dominio propio de la app `app.motoenvios.com.ar` (F-10)
+
+La app vive en `https://app.motoenvios.com.ar`. La raíz `motoenvios.com.ar` y `www` son de la landing (sección siguiente). Todo en planes gratuitos.
+
+### 1. Delegar el dominio a Cloudflare (`T-005`)
+
+NIC Argentina no aloja registros DNS: sólo delega el dominio a servidores de nombres (`DEC-20`).
+
+1. Cloudflare → *Agregar un dominio* → `motoenvios.com.ar` → plan **Free**. Seguir sin cambiar registros. Cloudflare muestra dos servidores de nombres (`*.ns.cloudflare.com`).
+2. NIC Argentina (`nic.ar`) → *Mis dominios* → `motoenvios.com.ar` → *Delegar* → cargar los dos servidores de nombres de Cloudflare (sólo el *host*; IPv4/IPv6 vacíos).
+3. Esperar a que Cloudflare marque la zona como **Activa** (minutos a horas). Comprobar con `dig NS motoenvios.com.ar +short`.
+
+### 2. Conectar el subdominio en Amplify (`T-005`)
+
+1. Amplify → app → *Hosting* → *Custom domains* → *Add domain* → `motoenvios.com.ar` → *Comprobar la disponibilidad* → elegir **«Configuración manual»** (no «Crear una zona alojada en Route 53»: crea una zona paga; si se creó por error, borrarla en Route 53 → *Zonas alojadas* antes de 12 h). Configurar **sólo** el subdominio `app` → rama `main`; desmarcar la raíz y `www` (son de la landing). Elegir certificado administrado por Amplify.
+2. La consola muestra dos registros `CNAME`: el de verificación del certificado (`_xxxx…` → `…acm-validations.aws.`) y el de `app` → `…cloudfront.net`. Cargarlos en Cloudflare → *DNS* → *Registros* con **proxy desactivado (nube gris, «Sólo DNS»)**. En el nombre va sólo la parte anterior a `.motoenvios.com.ar`.
+3. **No borrar nunca** el `CNAME` de verificación: sin él Amplify no renueva el certificado.
+4. Esperar el estado *Available*. Comprobar con `curl -I https://app.motoenvios.com.ar` (`200` o `307` a `/ingresar`, certificado válido).
+
+### 3. Email con el dominio (`T-006`)
+
+- **Recibir:** Cloudflare → *Email* → *Email Routing* → activar y crear las reglas `soporte@` y `hola@` → casilla del equipo (verificar la casilla destino desde el correo que manda Cloudflare). Cloudflare agrega sus registros `MX` y un `TXT` SPF.
+- **Enviar:** Brevo → *Configuración* → *Remitentes, dominio, IP* → *Dominios* → agregar `motoenvios.com.ar` (sin subdominio con marca, método **Manual**) → cargar en Cloudflare los registros que indique, todos «DNS only»: `TXT @` (código Brevo), `CNAME brevo1._domainkey` y `brevo2._domainkey` (DKIM) y `TXT _dmarc`. Con la zona activa: *Verificar registros* → *Autenticar dominio*. Crear el remitente `no-responder@motoenvios.com.ar`.
+- **Un solo SPF:** si Brevo pide SPF, se agrega su `include:` al `TXT` SPF que creó Email Routing (por ejemplo `v=spf1 include:_spf.mx.cloudflare.net include:spf.brevo.com ~all`). Dos registros SPF invalidan ambos.
+- **Supabase** → *Authentication* → *Emails* → *SMTP Settings*: *Sender email* `no-responder@motoenvios.com.ar`, *Sender name* `motoEnvios`. En *Email Templates*, pegar asunto y cuerpo de [supabase/templates/](../supabase/templates/) y de los asuntos de [supabase/config.jsonc](../supabase/config.jsonc).
+
+### 4. Mudar la app al dominio (`T-007`), en este orden
+
+1. Supabase → *Authentication* → *URL Configuration* → *Redirect URLs*: **agregar** `https://app.motoenvios.com.ar/**` (la URL vieja queda hasta el final).
+2. Amplify → variables: `APP_BASE_URL=https://app.motoenvios.com.ar`, `APP_HOSTS_ANTERIORES=main.<id>.amplifyapp.com` (host viejo, sin `https://`), `VAPID_SUBJECT=mailto:soporte@motoenvios.com.ar`. Deploy manual confirmado por `@hemcaceres`.
+3. Mercado Pago → app → *Webhooks*: URL `https://app.motoenvios.com.ar/api/mercadopago`. Si MP genera una clave secreta nueva, actualizar `MP_WEBHOOK_SECRET` y volver a desplegar.
+4. SQL Editor: actualizar la URL de `private.despacho_config` con `public.configurar_despacho_interno(...)` (ver [Despachador](#despachador-t-006)), con `https://app.motoenvios.com.ar/api/tareas/despachar` y el mismo `DISPATCH_SECRET`.
+5. Supabase → *Site URL*: `https://app.motoenvios.com.ar`.
+6. Comprobar: ingreso por OTP, pago de prueba con webhook, humo del despachador y `curl -I https://main.<id>.amplifyapp.com/ingresar` → `308` a `https://app.motoenvios.com.ar/ingresar` (las rutas `/api/*` no redirigen).
+7. Recién después de la aceptación (`T-008`), quitar la URL vieja de *Redirect URLs*.
+
+Quien ya usaba la app desde la dirección vieja debe volver a ingresar, instalar la PWA y activar avisos desde `app.motoenvios.com.ar`.
+
+### Volver atrás
+
+Volver `APP_BASE_URL` a `https://main.<id>.amplifyapp.com`, borrar `APP_HOSTS_ANTERIORES` y desplegar; restaurar *Site URL*, webhook de Mercado Pago y `despacho_config`. El dominio puede quedar configurado sin uso.
 
 ## Landing `motoenvios.com.ar` (F-11)
 

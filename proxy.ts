@@ -1,8 +1,19 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import type { Database } from '@/lib/database.types';
+import { resolverRedireccionCanonica } from '@/lib/config/redireccion';
 
 export async function proxy(request: NextRequest) {
+  // F-10 (AC-006): la dirección vieja redirige al dominio propio antes de tocar la sesión.
+  const destino = resolverRedireccionCanonica(
+    request.headers.get('x-forwarded-host') ?? request.headers.get('host'),
+    request.nextUrl.pathname,
+    request.nextUrl.search,
+  );
+  if (destino) {
+    return NextResponse.redirect(destino, 308);
+  }
+
   let supabaseResponse = NextResponse.next({
     request,
   });

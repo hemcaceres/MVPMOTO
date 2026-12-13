@@ -1,5 +1,5 @@
 ---
-name: motoMandado
+name: motoEnvios
 description: Envíos en moto en Puerto Iguazú. Directo como Uber, con identidad de la selva misionera y un coatí como símbolo.
 status: final
 created: '2026-11-28'
@@ -120,7 +120,7 @@ components:
 
 ## Brand & Style
 
-motoMandado se usa en el mostrador de una farmacia un sábado a la noche y arriba de una moto bajo el sol de Misiones. La interfaz es **directa como Uber**: el mapa ocupa la pantalla, hay una sola acción principal a la vista, alto contraste y nada que distraiga del próximo paso.
+motoEnvios se usa en el mostrador de una farmacia un sábado a la noche y arriba de una moto bajo el sol de Misiones. La interfaz es **directa como Uber**: el mapa ocupa la pantalla, hay una sola acción principal a la vista, alto contraste y nada que distraiga del próximo paso.
 
 La identidad sale de la selva. El **coatí** es el símbolo de la marca: curioso, rápido y conoce todos los caminos. La paleta toma la **tierra colorada** de Misiones, el **verde selva** y el **ocre** del pelaje del coatí y del sol. La marca aparece en el logo, el marcador de la moto, la línea de la ruta y las ilustraciones de los estados vacíos. Nunca compite con la acción principal.
 
