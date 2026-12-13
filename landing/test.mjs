@@ -177,7 +177,7 @@ caso('AC-005: la landing no depende de la app, Supabase ni secretos', () => {
   const archivos = [];
   const recorrer = (d) => {
     for (const f of readdirSync(d)) {
-      if (f === 'dist' || f === 'node_modules') continue;
+      if (f === 'dist' || f === '.next' || f === 'node_modules') continue;
       const p = join(d, f);
       if (statSync(p).isDirectory()) recorrer(p);
       else if (/\.(mjs|html|css|json|svg)$/.test(f)) archivos.push(p);

@@ -189,11 +189,11 @@ Las zonas habilitadas se editan en [landing/zonas.json](../landing/zonas.json). 
 
 ### Verificación técnica `T-001`: segunda app de Amplify en el mismo repositorio
 
-Objetivo: que una segunda app de Amplify construya sólo `landing/` sin tocar el build de la app. La app actual sigue leyendo el [amplify.yml](../amplify.yml) de la raíz; la landing tiene el suyo en [landing/amplify.yml](../landing/amplify.yml) (formato monorepo, `appRoot: landing`).
+Objetivo: que una segunda app de Amplify construya sólo `landing/` sin cambiar el build de la app. Comprobado el 2026-12-13: Amplify usa siempre el [amplify.yml](../amplify.yml) de la raíz, aun en modo monorepo (un `amplify.yml` dentro de `landing/` se ignora). Por eso el de la raíz tiene una condición: con `AMPLIFY_MONOREPO_APP_ROOT=landing` construye la landing y la deja en `.next` (el directorio de artefactos declarado); sin esa variable corre los mismos pasos de `F-09`.
 
 1. Amplify (región `us-east-2`) → *Create new app* → *GitHub* → `hemcaceres/mvpmoto`, rama `main`.
 2. Marcar *Mi aplicación es un Monorepo* y escribir `landing` como carpeta raíz.
-3. En *Build settings*, revisar qué comandos muestra Amplify. Lo esperado es `node build.mjs` y `node test.mjs` con salida `dist`. Si muestra `npm ci` / `npm run build` (los de la app), **no desplegar** y avisar: hay que pasar al plan B.
+3. En *Build settings* Amplify muestra el `amplify.yml` de la raíz (`npm run build`, salida `.next`): es lo esperado, la condición elige la landing en el build.
 4. Nombre de la app: `motoenvios-landing`. Variables de entorno (*Advanced settings*), todas opcionales:
 
    | Variable | Valor |
@@ -205,9 +205,9 @@ Objetivo: que una segunda app de Amplify construya sólo `landing/` sin tocar el
    | `LANDING_CF_ANALYTICS_TOKEN` | token del sitio en Cloudflare Web Analytics (ver abajo) |
 
 5. *Guardar y desplegar*. Después: *Branch settings* de `main` → desactivar *Auto build* y *Previews* (los siguientes deploys se disparan a mano con *Run build*).
-6. Comprobar: el log del build muestra `F-11 landing: … casos OK`; la URL `https://main.<id>.amplifyapp.com` muestra la landing; la app existente no cambió (su último deploy sigue igual).
+6. Comprobar: el log del build muestra `landing: sin dependencias` y `F-11 landing: … casos OK`; la URL `https://main.<id>.amplifyapp.com` muestra la landing; la app existente no cambió (su último deploy sigue igual).
 
-**Plan B** si Amplify no toma `landing/amplify.yml`: convertir el `amplify.yml` de la raíz al formato monorepo con dos entradas, o publicar la landing con *Deploy without Git* (subir `landing/dist` en un zip). Cualquiera de los dos se consulta antes, porque toca el build de la app o cambia la forma de desplegar acordada en `F-11` (se reabre `DEC-19`).
+**Plan B** si la condición no alcanza (por ejemplo, si Amplify trata la app «landing» como Next.js SSR): publicar la landing con *Deploy without Git* (subir `landing/dist` en un zip) o en un repositorio aparte. Se consulta antes, porque cambia la forma de desplegar acordada en `F-11` (se reabre `DEC-19`).
 
 ### Medición con Cloudflare Web Analytics
 
