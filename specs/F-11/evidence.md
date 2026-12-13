@@ -109,3 +109,16 @@ Rol: Verifier. Agente revisor de `@hemcaceres` (Claude Code) que no participó e
 - **`REV-F11-O09`:** el borrador de zonas decía «Ya funciona en: …» y «Muy pronto en: …»; la implementación usa una lista con etiqueta por zona. Equivale al contrato («con su estado»).
 
 El Developer corrige `REV-F11-I01` y registra la comprobación; este revisor confirma su cierre y el de las comprobaciones pendientes, sin repetir toda la revisión.
+
+## Correcciones de la revisión independiente (P-07, 2026-12-13)
+
+- **Contraste de la etiqueta «Disponible» en modo oscuro:** usaba texto blanco sobre `--selva` oscuro (#5FAF7A), con un contraste de alrededor de 2,6:1. Se agregó `--on-selva`: #FFFFFF en claro (8,64:1 sobre #1E5631) y #0E1410 en oscuro (7,01:1 sobre #5FAF7A). `node landing/test.mjs`: 14 casos OK.
+- **Vista previa al compartir:** `og:image`, `canonical` y `sitemap.xml` apuntaban a `https://motoenvios.com.ar`, que todavía no está conectado. En Cloudflare Pages se cargó `LANDING_SITE_URL=https://motoenvios.pages.dev` de forma temporal. En `T-007` se borra la variable para volver al dominio final.
+
+## Confirmación del revisor sobre `40aab20` (`P-06`, 2026-12-13)
+
+Rol: Verifier (el mismo agente revisor independiente). Sólo se revisa lo corregido.
+
+- **`REV-F11-I01`: cerrado.** Build con una zona `disponible` y otra `muy pronto` en Playwright (390×844): en modo oscuro la etiqueta queda con texto `#0E1410` sobre `#5FAF7A` (alrededor de 7:1, cumple AA) y en claro con `#FFFFFF` sobre `#1E5631`. `node landing/test.mjs`: 14 casos OK.
+- **`REV-F11-O01`: atendida.** En la landing publicada (Chrome), `og:image` y `canonical` apuntan a `https://motoenvios.pages.dev/` y `og.png` responde `200`, y el CSS publicado ya incluye `--on-selva`. Queda pendiente la captura `ac003-whatsapp.png` y borrar `LANDING_SITE_URL` en `T-007`.
+- Siguen pendientes para Verificada: `ac002`, `ac003-whatsapp.png` y la validación del JSON-LD, la CI en verde del head final, cargar el contacto y AC-006 (después de `F-10`).
