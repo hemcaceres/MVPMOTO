@@ -115,6 +115,7 @@ El Developer corrige `REV-F11-I01` y registra la comprobación; este revisor con
 - **Contraste de la etiqueta «Disponible» en modo oscuro:** usaba texto blanco sobre `--selva` oscuro (#5FAF7A), con un contraste de alrededor de 2,6:1. Se agregó `--on-selva`: #FFFFFF en claro (8,64:1 sobre #1E5631) y #0E1410 en oscuro (7,01:1 sobre #5FAF7A). `node landing/test.mjs`: 14 casos OK.
 - **Vista previa al compartir:** `og:image`, `canonical` y `sitemap.xml` apuntaban a `https://motoenvios.com.ar`, que todavía no está conectado. En Cloudflare Pages se cargó `LANDING_SITE_URL=https://motoenvios.pages.dev` de forma temporal. En `T-007` se borra la variable para volver al dominio final.
 - **WhatsApp de contacto (2026-12-13 02:36 ART):** `@hemcaceres` cargó `LANDING_WHATSAPP` él mismo en Cloudflare Pages (*Settings → Variables and secrets*, producción). El agente no vio ni escribió el número. Después de reintentar el despliegue de producción, `https://motoenvios.pages.dev` muestra el enlace «Escribinos por WhatsApp» en «Contacto» (verificado en Chrome). El número no figura en el repositorio ni en esta evidencia.
+- **Celular real (2026-12-13 02:39 ART):** `@hemcaceres` abrió `https://motoenvios.pages.dev/?v=2` en su celular, en modo oscuro: portada, botones y moto se ven bien, sin desborde. Captura: [ac004-celular-real-oscuro.png](artifacts/ac004-celular-real-oscuro.png).
 
 ## Confirmación del revisor sobre `40aab20` (`P-06`, 2026-12-13)
 
