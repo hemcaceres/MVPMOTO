@@ -13,6 +13,7 @@ import type {
   CancelarEnvioMotociclistaResult,
   PreferenciaPagoEnvio,
 } from './types';
+import { MARCA } from '@/lib/marca';
 
 export async function crearPreferenciaPagoEnvioAction(
   envioId: string
@@ -69,7 +70,7 @@ export async function crearPreferenciaPagoEnvioAction(
     const retornoUrl = `${baseUrl}/cliente/envios/${id}?pago=retorno`;
     const pref = await crearPreferenciaMp({
       envioId: id,
-      titulo: `motoMandado — ${envio.descripcion_paquete}`.slice(0, 120),
+      titulo: `${MARCA} — ${envio.descripcion_paquete}`.slice(0, 120),
       precioCentavos: envio.precio_centavos,
       payerEmail: user.email ?? undefined,
       backUrls: {

@@ -1,4 +1,4 @@
-# Contexto del producto — motoMandado
+# Contexto del producto — motoEnvios
 
 ## Antecedentes y problema
 

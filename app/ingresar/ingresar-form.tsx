@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { CoatiLogo } from '@/components/coati-illustration';
 import { ErrorBanner } from '@/components/error-banner';
 import { enviarOtpEmail, verificarOtpEmail } from '@/modules/cuentas/actions';
+import { MARCA } from '@/lib/marca';
 
 export function IngresarForm() {
   const router = useRouter();
@@ -67,7 +68,7 @@ export function IngresarForm() {
       <div className="mb-8 flex flex-col items-start gap-3">
         <CoatiLogo className="h-12 w-12" />
         <h1 className="text-[28px] font-bold leading-tight text-ink-primary">
-          Ingresá a motoMandado
+          Ingresá a {MARCA}
         </h1>
         <p className="text-base text-ink-secondary">
           {step === 'email'

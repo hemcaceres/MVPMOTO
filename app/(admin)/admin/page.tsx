@@ -11,6 +11,7 @@ import {
 import { ErrorBanner } from '@/components/error-banner';
 import { obtenerResumenOperativoAdmin } from '@/modules/admin/queries';
 import { obtenerEstadoCuenta } from '@/modules/cuentas/queries';
+import { MARCA } from '@/lib/marca';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +33,7 @@ export default async function AdminPage() {
             Resumen operativo
           </h1>
           <p className="mt-1 text-base text-ink-secondary">
-            Estado en tiempo real de motoMandado en Puerto Iguazú.
+            Estado en tiempo real de {MARCA} en Puerto Iguazú.
           </p>
         </div>
 

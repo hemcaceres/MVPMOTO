@@ -1,10 +1,11 @@
 import type { MetadataRoute } from 'next';
+import { MARCA, MARCA_DESCRIPCION } from '@/lib/marca';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'motoMandado',
-    short_name: 'motoMandado',
-    description: 'Envíos en moto en Puerto Iguazú.',
+    name: MARCA,
+    short_name: MARCA,
+    description: MARCA_DESCRIPCION,
     start_url: '/',
     display: 'standalone',
     background_color: '#FFFFFF',

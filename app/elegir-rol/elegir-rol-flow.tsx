@@ -12,6 +12,7 @@ import {
   registrarMotociclista,
   registrarParticular,
 } from '@/modules/cuentas/actions';
+import { MARCA } from '@/lib/marca';
 
 type RolSeleccionado = 'comercio' | 'particular' | 'motociclista' | null;
 
@@ -196,7 +197,7 @@ export function ElegirRolFlow({
             <CoatiLogo className="h-10 w-10 shrink-0" />
             <div>
               <h1 className="text-[20px] font-bold leading-tight text-ink-primary">
-                {rol === null ? '¿Cómo vas a usar motoMandado?' : 'Completá tus datos'}
+                {rol === null ? `¿Cómo vas a usar ${MARCA}?` : 'Completá tus datos'}
               </h1>
               {email && <p className="text-xs text-ink-secondary">{email}</p>}
             </div>
