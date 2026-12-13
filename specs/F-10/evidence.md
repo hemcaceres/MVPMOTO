@@ -35,3 +35,8 @@ Rama `claude/project-thread-xxmzh5` sobre `main` @ `79bc266`. Comandos en el ent
 - **Regresión local:** `npx tsx tests/f09-config.test.ts` (24 casos OK), `npm run typecheck` y `npm run lint` (exit 0), `npm run build` OK y `npx tsx tests/f09-bundle-secrets.ts` (0 coincidencias). Las suites con Supabase y E2E corren en CI (`T-004`).
 - **Ajuste de diseño:** la redirección usa la lista explícita `APP_HOSTS_ANTERIORES` en lugar de «cualquier host distinto de `APP_BASE_URL`», para no entrar en bucle si Amplify entrega un host interno. Mismo comportamiento contratado (`AC-006`); se aclaró en la spec.
 - **Pendiente:** comprobación real de `AC-001`..`AC-007` sobre `app.motoenvios.com.ar` (`T-005`..`T-008`) y revisión independiente (`T-009`).
+
+## Regresión `T-004` y DNS `T-005` (2026-12-13)
+
+- **AC-008:** CI `pr-checks` en verde sobre `5e12386` (PR #44): «Tipos, lint y build» y «Supabase local, RPC/RLS y E2E» en `success` ([run 49134567295](https://github.com/hemcaceres/MVPMOTO/actions/runs/49134567295)).
+- **T-005 (procedimiento manual, `@hemcaceres` guiado por su agente):** zona `motoenvios.com.ar` creada en Cloudflare plan Free, sin registros previos; servidores de nombres asignados `arvind.ns.cloudflare.com` y `brenda.ns.cloudflare.com`. En NIC Argentina → *Mis dominios* → *Delegaciones* se cargaron esos dos hosts sin IPv4/IPv6 y se ejecutaron los cambios; el listado muestra «Delegado: SI» (capturas compartidas por `@hemcaceres` en conversación; no contienen secretos). Confirma el dato inferido de discovery: NIC Argentina sólo delega. El entorno del agente no puede consultar DNS públicos (red restringida); la activación se comprueba en Cloudflare.
