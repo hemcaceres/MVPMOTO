@@ -139,3 +139,12 @@ Rol: Verifier (el mismo agente revisor independiente). Sólo se revisa lo correg
 
 - **Recorrido real (AC-002):** `@hemcaceres` abrió `https://motoenvios.pages.dev` en su celular (Android, Chrome, modo oscuro), tocó «Pedir un envío», ingresó con un alias nuevo de su email (cuenta nueva, no administradora) y el código recibido, y la app mostró «¿Cómo vas a usar motoMandado?» con las tres opciones vigentes: «Tengo un comercio», «Quiero mandar algo» y «Quiero repartir» (`F-01`). Captura [ac002-elegir-rol.png](artifacts/ac002-elegir-rol.png), con el email enmascarado por el revisor antes de versionarla (`DEC-07`). La app todavía muestra la marca anterior y «Puerto Iguazú»; lo resuelve `F-10` (`REV-F11-O08`).
 - **Confirmación del revisor independiente (`P-06`):** AC-001..AC-005 quedan satisfechos con evidencia en `main`: capturas y pruebas (AC-001), CTA probados y recorrido real (AC-002), etiquetas, vista previa de WhatsApp y JSON-LD válido (AC-003), Lighthouse/PageSpeed, teclado y contraste en modo oscuro (AC-004), y CI en verde e independencia de la app (AC-005). `REV-F11-I01` está cerrado y las observaciones `REV-F11-O02`..`O09` no impiden aceptar. `F-11` queda pendiente sólo de AC-006 (dominio, `T-007` después de `F-10`), que confirmará este revisor sin repetir la revisión.
+
+## Confirmación del revisor: AC-006 (2026-12-13)
+
+Rol: Verifier (revisor independiente `P-06`). Comprobado en Chrome, porque el entorno del agente no alcanza el dominio por su política de red:
+
+- `http://www.motoenvios.com.ar/?prueba=1` redirige a `https://motoenvios.com.ar/?prueba=1` (conserva la consulta). `http://motoenvios.com.ar/` y `https://www.motoenvios.com.ar/` redirigen a `https://motoenvios.com.ar/`. La página carga por HTTPS sin aviso de certificado.
+- En `https://motoenvios.com.ar/`, `canonical`, `og:image` y `sitemap.xml` apuntan a `https://motoenvios.com.ar/`, y `robots.txt` responde `200`. Los 6 CTA van a `https://app.motoenvios.com.ar/ingresar`.
+- `https://app.motoenvios.com.ar/ingresar` muestra «Ingresá a motoEnvios» con el título «motoEnvios — Envíos y mandados en moto» (marca de `F-10`).
+- **AC-006: satisfecho.** Con esto, y con AC-001..AC-005 ya confirmados, la revisión independiente no tiene pendientes que impidan marcar `F-11` como Verificada. La repetición de `ac002` hasta «Elegir rol» con el dominio final (`T-007`) es una comprobación de continuidad: el recorrido ya se probó desde la landing (`ac002-elegir-rol.png`) y el cambio de URL de los CTA está cubierto por `test.mjs` y por esta comprobación.
