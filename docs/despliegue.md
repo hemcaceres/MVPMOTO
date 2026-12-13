@@ -172,3 +172,65 @@ Un envío pagado sin motociclista expira a los 10 minutos y encola un reembolso 
 - **Tiles de OpenStreetMap:** no admiten uso comercial ni intensivo.
 - **`pg_net`:** marcado en beta por Supabase.
 
+
+## Landing `motoenvios.com.ar` (F-11)
+
+Sitio estático aparte de la app ([F-11](../specs/F-11/spec.md), `DEC-19`). Código en [landing/](../landing/README.md); no usa secretos ni Supabase.
+
+### Construir y ver localmente
+
+```bash
+node landing/build.mjs     # genera landing/dist/
+node landing/test.mjs      # pruebas de contenido, enlaces, SEO y peso
+npx http-server landing/dist -p 8099   # abrir http://127.0.0.1:8099/
+```
+
+Las zonas habilitadas se editan en [landing/zonas.json](../landing/zonas.json). Las variables `LANDING_*` están en [landing/README.md](../landing/README.md).
+
+### Por qué no está en Amplify (`T-001`, 2026-12-13)
+
+AWS rechazó crear una segunda app de Amplify: «Failed to create app. You have reached the maximum number of apps in this account». El plan gratuito de la cuenta admite una sola app, que es la de motoEnvios. La landing se publica en **Cloudflare Pages**, que es gratuito (decisión de `@hemcaceres`, `DEC-19`). El `amplify.yml` y la app de Amplify no cambian.
+
+### Publicar en Cloudflare Pages
+
+Requiere la cuenta de Cloudflare del equipo (la misma del DNS, `DEC-20`).
+
+1. Cloudflare → *Workers & Pages* → *Create* → *Pages* → *Connect to Git* → autorizar GitHub → repositorio `hemcaceres/mvpmoto`.
+2. *Set up builds and deployments*:
+
+   | Campo | Valor |
+   |---|---|
+   | Project name | `motoenvios` (la URL queda `https://motoenvios.pages.dev`) |
+   | Production branch | `main` |
+   | Framework preset | `None` |
+   | Build command | `node build.mjs && node test.mjs` |
+   | Build output directory | `dist` |
+   | Root directory (advanced) | `landing` |
+
+3. *Environment variables* (todas opcionales salvo `NODE_VERSION`):
+
+   | Variable | Valor |
+   |---|---|
+   | `NODE_VERSION` | `22` |
+   | `LANDING_APP_URL` | URL vigente de la app: hoy `https://main.d3eetjkveshnd5.amplifyapp.com`; con `F-10`, `https://app.motoenvios.com.ar` |
+   | `LANDING_WHATSAPP` | número provisorio, sólo dígitos con `549…` (no se escribe en el repositorio ni en la evidencia) |
+   | `LANDING_CONTACT_EMAIL` | `hola@motoenvios.com.ar`, cuando el reenvío de `F-10` funcione |
+   | `LANDING_CF_ANALYTICS_TOKEN` | token del sitio en Cloudflare Web Analytics (ver abajo) |
+
+4. *Save and Deploy*. Después, en *Settings* → *Builds* → *Build watch paths*: incluir sólo `landing/*` (así los cambios de la app no reconstruyen la landing).
+5. Comprobar: el log del build muestra `F-11 landing: … casos OK` y `https://motoenvios.pages.dev` muestra la landing. Cada push a una rama con cambios en `landing/` genera una vista previa `https://<rama>.motoenvios.pages.dev`.
+
+Publicación: al mergear en `main` la landing se publica sola (cada merge lo decide `@hemcaceres`). Para volver atrás: *Deployments* → elegir uno anterior → *Rollback to this deployment*. Un cambio de variable requiere *Retry deployment*.
+
+### Medición con Cloudflare Web Analytics
+
+Cloudflare → *Analytics & Logs* → *Web Analytics* → *Add a site* → `motoenvios.com.ar` → elegir el fragmento JavaScript. Copiar sólo el valor de `token` del fragmento a `LANDING_CF_ANALYTICS_TOKEN` en Pages y volver a desplegar. Es gratuito y no usa cookies. Sin esa variable, la página no carga ningún script.
+
+### Dominio raíz y `www` (`T-007`, después de `F-10`)
+
+Requiere que `F-10` haya delegado `motoenvios.com.ar` a Cloudflare y que la zona esté activa.
+
+1. Pages → proyecto `motoenvios` → *Custom domains* → *Set up a custom domain* → `motoenvios.com.ar`. Cloudflare crea el registro y el certificado.
+2. `www`: en DNS, registro `CNAME www → motoenvios.com.ar` con proxy activado (nube naranja). En *Rules* → *Redirect Rules* → plantilla *Redirect from WWW to root*, con código `301`.
+3. Cambiar `LANDING_APP_URL` a `https://app.motoenvios.com.ar` y volver a desplegar.
+4. Comprobar con `curl -I http://motoenvios.com.ar` y `curl -I https://www.motoenvios.com.ar` (ambos redirigen a `https://motoenvios.com.ar/`) y `curl -I https://motoenvios.com.ar` (`200`).
