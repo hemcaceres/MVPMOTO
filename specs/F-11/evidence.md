@@ -64,3 +64,48 @@ Rol: Developer (agente de `@hemcaceres`), operando el panel de Cloudflare desde 
 - **URL:** `https://motoenvios.pages.dev` responde con el título «motoEnvios — Mensajería y mandados en moto en Argentina», portada, «Cómo funciona», secciones y pie «Versión de prueba» (verificado en Chrome). El entorno del agente no puede abrir `*.pages.dev` por su política de red, así que se midió con PageSpeed Insights desde Chrome.
 - **AC-004 sobre la URL publicada (PageSpeed Insights, móvil, 2026-12-13 02:25 ART):** Rendimiento 100, Accesibilidad 100, Recomendaciones 100, SEO 100. Captura: [ac004-pagespeed-publicada.jpg](artifacts/ac004-pagespeed-publicada.jpg); informe: https://pagespeed.web.dev/analysis/https-motoenvios-pages-dev/yg96bg8cuw30sbugxjg75b?form_factor=mobile
 - **Pendiente de `T-006`:** recorrido `ac002` desde un CTA publicado hasta «Elegir rol».
+
+## Revisión independiente `P-06` / `T-009` (2026-12-13)
+
+Rol: Verifier. Agente revisor de `@hemcaceres` (Claude Code) que no participó en la spec, la implementación ni la publicación de `F-11`, designado según `DEC-17` y `DEC-21`. Revisado: PR #39 @ `83b195d` contra [spec.md](spec.md) (versión de la rama), el diff completo, `landing/test.mjs`, las capturas de `artifacts/`, la sección «Landing» de [docs/despliegue.md](../../docs/despliegue.md) y la landing publicada.
+
+**Dictamen: `APROBADO CON OBSERVACIONES` para mergear el PR #39.** No hay hallazgos que impidan el merge. `F-11` no queda Verificada: falta corregir `REV-F11-I01` y completar las comprobaciones pendientes de la tabla de abajo.
+
+### Qué se comprobó
+
+- **Pruebas:** `node landing/build.mjs && node landing/test.mjs` en Node 22.23.5 sobre `83b195d`: `F-11 landing: 14 casos OK`. Las pruebas ejercen lo que pide el contrato (orden de secciones, primera pantalla, zonas vacías y cargadas, 6 CTA, cambio de URL en un solo lugar, SEO, peso, medición opcional, contacto opcional, requisitos de repartidor y ausencia de Supabase o secretos).
+- **Navegador real (Playwright, build local):** recorrido con `Tab` en 390×844: «Saltar al contenido», logo, «Ingresar», «Pedir un envío», «Quiero repartir», los 3 CTA de sección y las 6 preguntas, en orden lógico. Sin desborde horizontal (`scrollWidth` 390) con zonas cargadas en modo claro y oscuro.
+- **Landing publicada (Chrome, 2026-12-13):** `https://motoenvios.pages.dev` sirve el título y el `h1` del contrato; 6 CTA, todos a `/ingresar` de la URL vigente de la app; `robots.txt`, `sitemap.xml` y `og.png` responden `200`; sin script de medición; pie «motoEnvios · Argentina · 2026 · Versión de prueba»; zonas vacías con sólo el texto general. Al tocar «Pedir un envío» abre `/ingresar` de la app en la misma pestaña.
+- **Contexto de producto:** marca «motoEnvios» con la grafía de `DEC-18` y prueba que rechaza otras grafías; mensaje nacional sin ciudad fuera de zonas; sitio aparte de la app; «Versión de prueba»; mismo tono y logo del coatí de la app (`landing/src/icon.svg` es idéntico a `public/icon.svg`); comercios primero; requisitos de repartidor sólo los de la app, sin licencia ni seguro; sólo planes gratuitos.
+- **Datos personales:** ni el diff ni la historia de la rama contienen el número de WhatsApp de `@hemcaceres`. El único número es el ficticio de la prueba (`+54 9 11 0000-0000`). Las capturas no muestran datos personales.
+- **Independencia de la app:** fuera de `landing/` sólo cambian `.gitignore`, `eslint.config.mjs`, un paso de `pr-checks` y documentación. `amplify.yml` y el código de la app no cambian.
+- **Guía:** la sección «Landing» de `docs/despliegue.md` alcanza para reconstruir el proyecto de Pages. *Build watch paths* `landing/*` es correcto: en Cloudflare `*` también abarca subcarpetas.
+
+### Hallazgo a corregir antes de Verificada
+
+- **`REV-F11-I01` — Contraste de la etiqueta «Disponible» en modo oscuro.** `.estado-disponible` usa texto `#fff` sobre `--selva` oscuro `#5FAF7A`: contraste de 2,66:1, por debajo de AA (4,5:1). Lo confirmó el navegador con una zona `disponible` en modo oscuro. Hoy no se ve porque `zonas.json` está vacío, pero aparece con la primera zona y AC-004 pide AA en modo oscuro. Arreglo sugerido: en modo oscuro, texto `#0E1410` (`surface-base-dark`) para esa etiqueta, y una captura con zonas cargadas en modo oscuro.
+
+### Comprobaciones pendientes antes de Verificada (no bloquean el merge)
+
+| Pendiente | AC | Qué falta |
+|---|---|---|
+| `ac002-*.png` | AC-002 | Recorrido real en el teléfono desde un CTA publicado hasta «Elegir rol» con un email del equipo (enmascarado). |
+| Vista previa en WhatsApp y JSON-LD | AC-003 | Captura `ac003-whatsapp.png` y validación con una herramienta pública de datos estructurados. Ver `REV-F11-O01`. |
+| CI del head | AC-005 | Enlace al run de `pr-checks` en verde sobre el head final (en este momento el run de `83b195d` está en curso). |
+| Contacto | Alcance 1.9 | Cargar `LANDING_WHATSAPP` y, cuando funcione el reenvío de `F-10`, `LANDING_CONTACT_EMAIL`. Hoy la landing publicada no muestra contacto. |
+| Medición | Alcance 8 | Cargar `LANDING_CF_ANALYTICS_TOKEN` (opcional según el contrato; hoy sin medición). |
+| Dominio | AC-006 | Depende de `F-10` (`T-007`). |
+
+### Observaciones (no bloquean)
+
+- **`REV-F11-O01`:** `canonical`, `og:url`, `og:image`, `robots.txt` y `sitemap.xml` apuntan a `https://motoenvios.com.ar`, que todavía no sirve la landing. Si se comparte `motoenvios.pages.dev` por WhatsApp antes de `F-10`, la vista previa sale sin imagen. Opciones: esperar al dominio para `ac003-whatsapp.png`, o poner por ahora `LANDING_SITE_URL=https://motoenvios.pages.dev` en Pages y sacarla al conectar el dominio.
+- **`REV-F11-O02`:** la evidencia de «Implementación local» dice que `landing/` incluye un `amplify.yml` en formato monorepo; ya no existe en la rama (se quitó en `bd65888`). Conviene aclararlo en esa entrada o en una nota posterior.
+- **`REV-F11-O03`:** en [decisions.md](../../docs/decisions.md), el título de `DEC-19` y la alternativa (b) siguen diciendo Amplify. El cambio a Cloudflare Pages está al final de `DEC-21`. Conviene que `DEC-19` diga Cloudflare Pages o remita al cambio.
+- **`REV-F11-O04`:** en [spec.md](spec.md), «Aprobación del contrato» sigue en «Pendiente» aunque el PR #31 se mergeó (`e87d9ae`), y en «Preguntas resueltas» hay dos puntos numerados 7.
+- **`REV-F11-O05`:** el cambio de proveedor (Amplify → Cloudflare Pages) modifica el alcance 6 y 7, AC-005 y AC-006 del contrato aprobado. Lo eligió `@hemcaceres` en una tarjeta de decisión y queda registrado; su merge del PR #39 aprueba también ese ajuste del contrato.
+- **`REV-F11-O06`:** la prueba de peso de AC-004 suma `index.html` e `icon.svg` más una estimación de 8 KB del script de Cloudflare, en lugar de medirlo. Lo compensa la medición publicada (PageSpeed 100 y 12,7 KB en Lighthouse local).
+- **`REV-F11-O07`:** en la guía, paso 4 del dominio, si `curl -I http://motoenvios.com.ar` no redirige a `https://`, activar *SSL/TLS → Edge Certificates → Always Use HTTPS* en la zona.
+- **`REV-F11-O08`:** hasta `F-10`, los CTA llevan a la app con la marca vieja («motoMandado — Envíos en moto en Puerto Iguazú»). Es esperable y lo resuelve `F-10`; conviene no difundir la landing antes.
+- **`REV-F11-O09`:** el borrador de zonas decía «Ya funciona en: …» y «Muy pronto en: …»; la implementación usa una lista con etiqueta por zona. Equivale al contrato («con su estado»).
+
+El Developer corrige `REV-F11-I01` y registra la comprobación; este revisor confirma su cierre y el de las comprobaciones pendientes, sin repetir toda la revisión.
