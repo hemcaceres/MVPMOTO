@@ -64,3 +64,8 @@ Rol: Developer (agente de `@hemcaceres`), operando el panel de Cloudflare desde 
 - **URL:** `https://motoenvios.pages.dev` responde con el título «motoEnvios — Mensajería y mandados en moto en Argentina», portada, «Cómo funciona», secciones y pie «Versión de prueba» (verificado en Chrome). El entorno del agente no puede abrir `*.pages.dev` por su política de red, así que se midió con PageSpeed Insights desde Chrome.
 - **AC-004 sobre la URL publicada (PageSpeed Insights, móvil, 2026-12-13 02:25 ART):** Rendimiento 100, Accesibilidad 100, Recomendaciones 100, SEO 100. Captura: [ac004-pagespeed-publicada.jpg](artifacts/ac004-pagespeed-publicada.jpg); informe: https://pagespeed.web.dev/analysis/https-motoenvios-pages-dev/yg96bg8cuw30sbugxjg75b?form_factor=mobile
 - **Pendiente de `T-006`:** recorrido `ac002` desde un CTA publicado hasta «Elegir rol».
+
+## Correcciones de la revisión independiente (P-07, 2026-12-13)
+
+- **Contraste de la etiqueta «Disponible» en modo oscuro:** usaba texto blanco sobre `--selva` oscuro (#5FAF7A), con un contraste de alrededor de 2,6:1. Se agregó `--on-selva`: #FFFFFF en claro (8,64:1 sobre #1E5631) y #0E1410 en oscuro (7,01:1 sobre #5FAF7A). `node landing/test.mjs`: 14 casos OK.
+- **Vista previa al compartir:** `og:image`, `canonical` y `sitemap.xml` apuntaban a `https://motoenvios.com.ar`, que todavía no está conectado. En Cloudflare Pages se cargó `LANDING_SITE_URL=https://motoenvios.pages.dev` de forma temporal. En `T-007` se borra la variable para volver al dominio final.
