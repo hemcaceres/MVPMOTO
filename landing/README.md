@@ -14,7 +14,7 @@ npx serve landing/dist          # o cualquier servidor estático
 
 ## Configuración (variables de build)
 
-Todas son opcionales. En Amplify se cargan como variables de entorno de la app «landing».
+Todas son opcionales. En Cloudflare Pages se cargan como variables de entorno del proyecto (*Settings* → *Variables and Secrets*).
 
 | Variable | Para qué | Si falta |
 |---|---|---|

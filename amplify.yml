@@ -1,11 +1,5 @@
 # AWS Amplify Hosting (F-09, DEC-16). Next.js SSR (plataforma WEB_COMPUTE), Node.js 22.
 # Sin secretos: los valores se cargan como variables de entorno de la app en la consola.
-#
-# Este archivo sirve a dos apps de Amplify del mismo repositorio (F-11, T-001):
-# - la app Next.js (sin AMPLIFY_MONOREPO_APP_ROOT): corre exactamente los pasos de F-09;
-# - la landing estática (monorepo con AMPLIFY_MONOREPO_APP_ROOT=landing): construye landing/
-#   sin npm ci y deja el sitio en .next, el directorio de artefactos que este archivo declara.
-# Amplify toma siempre el amplify.yml de la raíz, también en modo monorepo (comprobado en T-001).
 version: 1
 frontend:
   phases:
@@ -13,42 +7,26 @@ frontend:
       commands:
         - nvm use 22 >/dev/null
         - node --version
-        - |
-          if [ "${AMPLIFY_MONOREPO_APP_ROOT:-}" = "landing" ]; then
-            echo "landing: sin dependencias, se omite npm ci"
-          else
-            npm ci
-          fi
+        - npm ci
     build:
       commands:
         # Allowlist explícita de variables de servidor que el runtime SSR necesita.
         # Amplify sólo las expone durante el build; se vuelcan a .env.production
         # sin imprimir valores (sólo los nombres presentes).
         - |
-          if [ "${AMPLIFY_MONOREPO_APP_ROOT:-}" = "landing" ]; then
-            echo "landing: sin variables de servidor"
-          else
-            : > .env.production
-            for v in \
-              APP_ENV APP_BASE_URL \
-              SUPABASE_SERVICE_ROLE_KEY DISPATCH_SECRET \
-              ORS_MODE ORS_API_KEY \
-              MP_MODE MP_ACCESS_TOKEN MP_WEBHOOK_SECRET \
-              WEBPUSH_MODE VAPID_PRIVATE_KEY VAPID_SUBJECT; do
-              if [ -n "${!v+x}" ]; then
-                printf '%s=%s\n' "$v" "${!v}" >> .env.production
-                echo "runtime: $v"
-              fi
-            done
-          fi
-        - |
-          if [ "${AMPLIFY_MONOREPO_APP_ROOT:-}" = "landing" ]; then
-            if [ -f build.mjs ]; then dir=.; else dir=landing; fi
-            echo "landing: cwd $(pwd), fuente $dir"
-            node "$dir/build.mjs" --out .next && node "$dir/test.mjs"
-          else
-            npm run build
-          fi
+          : > .env.production
+          for v in \
+            APP_ENV APP_BASE_URL \
+            SUPABASE_SERVICE_ROLE_KEY DISPATCH_SECRET \
+            ORS_MODE ORS_API_KEY \
+            MP_MODE MP_ACCESS_TOKEN MP_WEBHOOK_SECRET \
+            WEBPUSH_MODE VAPID_PRIVATE_KEY VAPID_SUBJECT; do
+            if [ -n "${!v+x}" ]; then
+              printf '%s=%s\n' "$v" "${!v}" >> .env.production
+              echo "runtime: $v"
+            fi
+          done
+        - npm run build
   artifacts:
     baseDirectory: .next
     files:

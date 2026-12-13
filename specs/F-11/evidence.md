@@ -43,3 +43,12 @@ Rama `claude/project-thread-2sjn5z` sobre `main` @ `1197b65`. Rol: Developer (ag
 - **Pendiente:** `T-001` y `T-006` (consola de Amplify, `@hemcaceres`), revisión de textos (`T-003`), `T-007` después de `F-10`, y `T-009` (revisión independiente).
 
 - **2026-12-13, `T-003`:** `@hemcaceres` respondió «ok» a las capturas `ac001-movil.png`, `ac001-escritorio.png` y `ac004-oscuro.png`, enviadas con la pregunta de si le gustaban los textos y el dibujo de la moto. Se toma como aprobación de textos e ilustración sobre el build local. La revisión sobre la URL publicada sigue en `T-006`.
+
+## `T-001`: intento en Amplify y cambio a Cloudflare Pages (2026-12-13)
+
+Rol: Developer (agente de `@hemcaceres`), operando la consola de AWS desde el Chrome de `@hemcaceres` con su sesión ya iniciada (él inició la sesión; el agente no vio ni escribió credenciales). `@hemcaceres` pidió en el hilo que el agente hiciera la configuración.
+
+- **Monorepo:** en el asistente *Create new app* (repositorio `hemcaceres/MVPMOTO`, rama `claude/project-thread-2sjn5z`, monorepo con raíz `landing`), Amplify mostró el `amplify.yml` de la raíz (`npm run build`, salida `.next`), no el `landing/amplify.yml`. Primero falló con «Not Found» de la API de contenidos de GitHub, hasta que se agregó `landing/package.json`. Conclusión: aun en modo monorepo, Amplify usa el `amplify.yml` de la raíz.
+- **Prueba local de la condición en el `amplify.yml` de la raíz:** se simularon los comandos con `AMPLIFY_MONOREPO_APP_ROOT=landing` desde `landing/` y desde la raíz (ambos generan el sitio y `test.mjs` da OK) y sin la variable (corren `npm ci` y `npm run build` como antes). El cambio se descartó después: el `amplify.yml` vuelve a ser el de `main`.
+- **Creación rechazada:** *Guardar y desplegar* → «Error de compilación. Failed to create app. You have reached the maximum number of apps in this account». La lista de apps sigue mostrando sólo `MVPMOTO` (rama `main`). No se creó nada y la app no cambió.
+- **Decisión:** `@hemcaceres` eligió **Cloudflare Pages (gratis)** en una tarjeta de decisión con tres opciones: Cloudflare Pages, la landing dentro de la app de Amplify, o pasar Amplify a plan pago. Se actualizaron `DEC-19`, [spec.md](spec.md) (alcance 6 y 7, AC-005, AC-006, diseño y «Preguntas resueltas», punto 7), [tasks.md](tasks.md) y [docs/despliegue.md](../../docs/despliegue.md). Con Pages, la landing se publica al mergear en `main`, en lugar del despliegue manual de Amplify. Cada merge lo decide `@hemcaceres`.

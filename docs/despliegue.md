@@ -187,37 +187,50 @@ npx http-server landing/dist -p 8099   # abrir http://127.0.0.1:8099/
 
 Las zonas habilitadas se editan en [landing/zonas.json](../landing/zonas.json). Las variables `LANDING_*` están en [landing/README.md](../landing/README.md).
 
-### Verificación técnica `T-001`: segunda app de Amplify en el mismo repositorio
+### Por qué no está en Amplify (`T-001`, 2026-12-13)
 
-Objetivo: que una segunda app de Amplify construya sólo `landing/` sin cambiar el build de la app. Comprobado el 2026-12-13: Amplify usa siempre el [amplify.yml](../amplify.yml) de la raíz, aun en modo monorepo (un `amplify.yml` dentro de `landing/` se ignora). Por eso el de la raíz tiene una condición: con `AMPLIFY_MONOREPO_APP_ROOT=landing` construye la landing y la deja en `.next` (el directorio de artefactos declarado); sin esa variable corre los mismos pasos de `F-09`.
+AWS rechazó crear una segunda app de Amplify: «Failed to create app. You have reached the maximum number of apps in this account». El plan gratuito de la cuenta admite una sola app, que es la de motoEnvios. La landing se publica en **Cloudflare Pages**, que es gratuito (decisión de `@hemcaceres`, `DEC-19`). El `amplify.yml` y la app de Amplify no cambian.
 
-1. Amplify (región `us-east-2`) → *Create new app* → *GitHub* → `hemcaceres/mvpmoto`, rama `main`.
-2. Marcar *Mi aplicación es un Monorepo* y escribir `landing` como carpeta raíz.
-3. En *Build settings* Amplify muestra el `amplify.yml` de la raíz (`npm run build`, salida `.next`): es lo esperado, la condición elige la landing en el build.
-4. Nombre de la app: `motoenvios-landing`. Variables de entorno (*Advanced settings*), todas opcionales:
+### Publicar en Cloudflare Pages
+
+Requiere la cuenta de Cloudflare del equipo (la misma del DNS, `DEC-20`).
+
+1. Cloudflare → *Workers & Pages* → *Create* → *Pages* → *Connect to Git* → autorizar GitHub → repositorio `hemcaceres/mvpmoto`.
+2. *Set up builds and deployments*:
+
+   | Campo | Valor |
+   |---|---|
+   | Project name | `motoenvios` (la URL queda `https://motoenvios.pages.dev`) |
+   | Production branch | `main` |
+   | Framework preset | `None` |
+   | Build command | `node build.mjs && node test.mjs` |
+   | Build output directory | `dist` |
+   | Root directory (advanced) | `landing` |
+
+3. *Environment variables* (todas opcionales salvo `NODE_VERSION`):
 
    | Variable | Valor |
    |---|---|
-   | `AMPLIFY_MONOREPO_APP_ROOT` | `landing` (Amplify la crea solo al marcar monorepo) |
+   | `NODE_VERSION` | `22` |
    | `LANDING_APP_URL` | URL vigente de la app: hoy `https://main.d3eetjkveshnd5.amplifyapp.com`; con `F-10`, `https://app.motoenvios.com.ar` |
    | `LANDING_WHATSAPP` | número provisorio, sólo dígitos con `549…` (no se escribe en el repositorio ni en la evidencia) |
    | `LANDING_CONTACT_EMAIL` | `hola@motoenvios.com.ar`, cuando el reenvío de `F-10` funcione |
    | `LANDING_CF_ANALYTICS_TOKEN` | token del sitio en Cloudflare Web Analytics (ver abajo) |
 
-5. *Guardar y desplegar*. Después: *Branch settings* de `main` → desactivar *Auto build* y *Previews* (los siguientes deploys se disparan a mano con *Run build*).
-6. Comprobar: el log del build muestra `landing: sin dependencias` y `F-11 landing: … casos OK`; la URL `https://main.<id>.amplifyapp.com` muestra la landing; la app existente no cambió (su último deploy sigue igual).
+4. *Save and Deploy*. Después, en *Settings* → *Builds* → *Build watch paths*: incluir sólo `landing/*` (así los cambios de la app no reconstruyen la landing).
+5. Comprobar: el log del build muestra `F-11 landing: … casos OK` y `https://motoenvios.pages.dev` muestra la landing. Cada push a una rama con cambios en `landing/` genera una vista previa `https://<rama>.motoenvios.pages.dev`.
 
-**Plan B** si la condición no alcanza (por ejemplo, si Amplify trata la app «landing» como Next.js SSR): publicar la landing con *Deploy without Git* (subir `landing/dist` en un zip) o en un repositorio aparte. Se consulta antes, porque cambia la forma de desplegar acordada en `F-11` (se reabre `DEC-19`).
+Publicación: al mergear en `main` la landing se publica sola (cada merge lo decide `@hemcaceres`). Para volver atrás: *Deployments* → elegir uno anterior → *Rollback to this deployment*. Un cambio de variable requiere *Retry deployment*.
 
 ### Medición con Cloudflare Web Analytics
 
-Cloudflare → *Analytics & Logs* → *Web Analytics* → *Add a site* → `motoenvios.com.ar` → elegir el fragmento JavaScript. Copiar sólo el valor de `token` del fragmento a `LANDING_CF_ANALYTICS_TOKEN` en Amplify y hacer deploy. Es gratuito y no usa cookies. Sin esa variable, la página no carga ningún script.
+Cloudflare → *Analytics & Logs* → *Web Analytics* → *Add a site* → `motoenvios.com.ar` → elegir el fragmento JavaScript. Copiar sólo el valor de `token` del fragmento a `LANDING_CF_ANALYTICS_TOKEN` en Pages y volver a desplegar. Es gratuito y no usa cookies. Sin esa variable, la página no carga ningún script.
 
 ### Dominio raíz y `www` (`T-007`, después de `F-10`)
 
-Requiere que `F-10` haya delegado `motoenvios.com.ar` a Cloudflare y la zona esté activa.
+Requiere que `F-10` haya delegado `motoenvios.com.ar` a Cloudflare y que la zona esté activa.
 
-1. Amplify → `motoenvios-landing` → *Hosting* → *Custom domains* → *Add domain* → `motoenvios.com.ar`. Marcar la raíz y `www`, con `www` redirigido a la raíz. Certificado administrado por Amplify.
-2. Amplify muestra los registros a crear: uno de verificación del certificado (`CNAME`) y los de la raíz y `www`. Cargarlos en Cloudflare → DNS en modo **DNS only** (nube gris). En la raíz, Cloudflare acepta `CNAME` (lo aplana).
-3. Esperar el estado *Available* en Amplify. Cambiar `LANDING_APP_URL` a `https://app.motoenvios.com.ar` y hacer deploy.
-4. Comprobar con `curl -I http://motoenvios.com.ar`, `curl -I https://www.motoenvios.com.ar` (ambos redirigen a `https://motoenvios.com.ar/`) y `curl -I https://motoenvios.com.ar` (`200`).
+1. Pages → proyecto `motoenvios` → *Custom domains* → *Set up a custom domain* → `motoenvios.com.ar`. Cloudflare crea el registro y el certificado.
+2. `www`: en DNS, registro `CNAME www → motoenvios.com.ar` con proxy activado (nube naranja). En *Rules* → *Redirect Rules* → plantilla *Redirect from WWW to root*, con código `301`.
+3. Cambiar `LANDING_APP_URL` a `https://app.motoenvios.com.ar` y volver a desplegar.
+4. Comprobar con `curl -I http://motoenvios.com.ar` y `curl -I https://www.motoenvios.com.ar` (ambos redirigen a `https://motoenvios.com.ar/`) y `curl -I https://motoenvios.com.ar` (`200`).
