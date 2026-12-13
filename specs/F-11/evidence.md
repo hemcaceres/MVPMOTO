@@ -126,3 +126,8 @@ Rol: Verifier (el mismo agente revisor independiente). Sólo se revisa lo correg
 - **`REV-F11-O01`: atendida.** En la landing publicada (Chrome), `og:image` y `canonical` apuntan a `https://motoenvios.pages.dev/` y `og.png` responde `200`, y el CSS publicado ya incluye `--on-selva`. Queda pendiente la captura `ac003-whatsapp.png` y borrar `LANDING_SITE_URL` en `T-007`.
 - **Contacto por WhatsApp (sobre `07ec71a`): comprobado.** La landing publicada muestra «Escribinos por WhatsApp» con un enlace `wa.me` bien formado (Chrome; el revisor no anotó el número). El email se carga cuando funcione el reenvío de `F-10`.
 - Siguen pendientes para Verificada: `ac002`, `ac003-whatsapp.png` y la validación del JSON-LD, la CI en verde del head final y AC-006 (después de `F-10`).
+
+## Producción desde `main` (2026-12-13)
+
+- `@hemcaceres` mergeó el PR #39 (`f86ace0`) con CI en verde en el head `048827f` («Tipos, lint y build» y «Supabase local, RPC/RLS y E2E» en éxito).
+- En Cloudflare Pages se cambió la rama de producción de `claude/project-thread-2sjn5z` a `main` (*Settings → Build → Branch control*). Se reintentó el despliegue de `main` @ `f86ace0`, que quedó como producción con resultado *success* (2:56 a. m. ART). `https://motoenvios.pages.dev` muestra la landing con «Escribinos por WhatsApp». Desde ahora, cada merge en `main` que toque `landing/` se publica solo.
