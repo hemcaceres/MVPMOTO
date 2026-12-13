@@ -13,6 +13,7 @@ Historia de actividades, cambios, ejecuciones y revisiones de `F-09` (despliegue
 | 2026-12-12 | Revisión independiente (`P-06`) | Verifier | Agente revisor designado por `@hemcaceres` (Claude Code, hilo aparte; no implementó F-09) | Dictamen «Aprobado con observaciones» sobre el PR #32 y lo mergeado (PR #26, #28, #29). F-09 sigue En verificación hasta cerrar R-01..R-03. Detalle en «`T-011` — Revisión independiente». |
 | 2026-12-12 | Correcciones (`P-07`) | Developer | Agente de `@hemcaceres` (Claude Code, revisor de los PR #28..#33; no implementó F-09) | A pedido de `@hemcaceres`: `VER-F09-03` (nombre del destinatario tapado en [t008-ors-cotizacion-real.png](artifacts/t008-ors-cotizacion-real.png); el original sigue en el historial de git) y `VER-F09-04` (`resolveDispatchUrl` exige `https://` para `DISPATCH_INTERNAL_URL` con `APP_ENV=production`, salvo loopback; `tests/f09-config.test.ts` 24/24). Requiere revisión de otro agente, porque estos cambios los hizo quien revisó. |
 | 2026-12-12 | Decisión | Owner | `@hemcaceres` | Acepta `REV-F09-01` de la revisión independiente del PR #34 ([dictamen](https://github.com/hemcaceres/MVPMOTO/pull/34#issuecomment-7661164025)): la versión original de `t008-ors-cotizacion-real.png`, con el nombre del destinatario, queda en el historial de git (commit `38fd2e3`) y no se reescribe `main`. Riesgo aceptado: repositorio privado; la versión vigente está tapada. |
+| 2026-12-13 | Confirmación de cierre (`P-06`) | Verifier | Mismo agente revisor de `T-011` (no implementó F-09) | Confirmó cerrados R-01..R-03 y O-01 sobre `1197b65`; dictamen final «Aprobado». Ver «Confirmación del revisor (2026-12-13)». |
 
 ## Hallazgos de discovery (2026-12-11)
 
@@ -163,3 +164,16 @@ Observaciones (no impiden aceptar):
 **Aprobado con observaciones.** El PR #32 se puede mergear. `F-09` queda **En verificación** hasta cerrar R-01, R-02 y R-03; con eso y O-01 corregido, el revisor confirma el cierre sin repetir la revisión completa.
 
 **Actualización (2026-12-12, agente de `@hemcaceres`, revisión de los PR #32 y #33):** O-01 (seguimiento) y O-03 (huecos de la guía) quedaron corregidas en `11a4ad3`, posterior a esta revisión; lo comprobó la revisión del PR #32 en `f6178b6`, que se mergeó en `main` (`fed77db`). Siguen abiertos R-01 y R-02 (`@hemcaceres` los está probando en otra sesión) y R-03, y falta la confirmación de este revisor sobre el delta `5e2eaac..f6178b6`.
+
+#### Confirmación del revisor (2026-12-13)
+
+Revisor: el mismo agente de la revisión `P-06` del 2026-12-12. Revisé sólo el delta `5e2eaac..1197b65` que toca F-09, no repetí la revisión completa.
+
+- **R-01 — cerrado, con desvío aceptable.** Push Web real recibido en el Android de `@hemcaceres`. Comprobé en la base que la tarea `a79dfff1…` es `push_cliente` en `hecha`, sin reintentos. La captura no muestra datos personales: el PIN está tapado. Desvío: se probó el push al cliente y no la oferta al motociclista. La captura muestra la pantalla del envío, no la notificación, que confirmó `@hemcaceres`. Lo acepto porque las dos notificaciones usan el mismo envío Web Push con VAPID, y `tests/f06-outbox.test.ts` en CI ya comprueba que el contenido del push no lleva PIN ni teléfonos.
+- **R-02 — cerrado.** `@hemcaceres` aceptó el 2026-12-13 el celular emulado para AC-004 y AC-008..AC-010. Está registrado en `T-009`.
+- **R-03 — cerrado.** La evidencia de AC-005 cita la lectura del log real de la implementación 5: sólo aparece `runtime: <NOMBRE>` y la búsqueda de patrones de secretos no encontró nada. Coincide con lo que hace `amplify.yml`.
+- **O-01 — cerrado.** `tasks.md` (`T-003`, `T-005`, `T-006`, `T-008`, `T-009`) y la «Aprobación del contrato» de `spec.md` reflejan el estado real.
+- **O-02 — cerrado fuera de F-09:** se registró y corrigió como `ERR-F02-04`. **O-03 — cerrado:** la guía ya tiene el SQL del camino alternativo, el `200` de `/api/health/dispatch` en el humo y cómo reactivar Supabase. O-04 y O-05 siguen como sugerencias para features futuras.
+- **Cambio de código del delta (`VER-F09-04`):** `resolveDispatchUrl` exige `https://` en `production`, salvo loopback. Corrí `npx tsx tests/f09-config.test.ts` sobre `1197b65`: `F-09 config: 24 casos OK`. Tuvo su propia revisión independiente en el PR #34.
+
+**Dictamen final: Aprobado.** No quedan hallazgos que impidan pasar `F-09` a Verificada. Las limitaciones aceptadas por `@hemcaceres` son el reembolso sandbox sin vendedor de prueba, el celular emulado y el push probado al cliente.
