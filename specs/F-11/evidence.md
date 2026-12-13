@@ -52,3 +52,13 @@ Rol: Developer (agente de `@hemcaceres`), operando la consola de AWS desde el Ch
 - **Prueba local de la condición en el `amplify.yml` de la raíz:** se simularon los comandos con `AMPLIFY_MONOREPO_APP_ROOT=landing` desde `landing/` y desde la raíz (ambos generan el sitio y `test.mjs` da OK) y sin la variable (corren `npm ci` y `npm run build` como antes). El cambio se descartó después: el `amplify.yml` vuelve a ser el de `main`.
 - **Creación rechazada:** *Guardar y desplegar* → «Error de compilación. Failed to create app. You have reached the maximum number of apps in this account». La lista de apps sigue mostrando sólo `MVPMOTO` (rama `main`). No se creó nada y la app no cambió.
 - **Decisión:** `@hemcaceres` eligió **Cloudflare Pages (gratis)** en una tarjeta de decisión con tres opciones: Cloudflare Pages, la landing dentro de la app de Amplify, o pasar Amplify a plan pago. Se actualizaron `DEC-19`, [spec.md](spec.md) (alcance 6 y 7, AC-005, AC-006, diseño y «Preguntas resueltas», punto 7), [tasks.md](tasks.md) y [docs/despliegue.md](../../docs/despliegue.md). Con Pages, la landing se publica al mergear en `main`, en lugar del despliegue manual de Amplify. Cada merge lo decide `@hemcaceres`.
+
+## `T-006`: primera publicación en Cloudflare Pages (2026-12-13)
+
+Rol: Developer (agente de `@hemcaceres`), operando el panel de Cloudflare desde el Chrome de `@hemcaceres`. Él inició sesión en Cloudflare con GitHub y autorizó la app de Cloudflare sobre `hemcaceres/MVPMOTO`. El agente no vio ni escribió credenciales.
+
+- **Proyecto:** Pages `motoenvios` (cuenta gratuita de `@hemcaceres`), repositorio `hemcaceres/MVPMOTO`, preset *None*, comando `node build.mjs && node test.mjs`, salida `dist`, raíz `landing`, variables `NODE_VERSION=22` y `LANDING_APP_URL` = URL vigente de la app en Amplify. Sin WhatsApp, email ni medición por ahora.
+- **Rama de producción temporal:** `claude/project-thread-2sjn5z`, porque `main` todavía no tiene `landing/`. Al mergear el PR #39 se cambia a `main` (*Settings → Build → Branch control*).
+- **Rutas observadas:** *Build watch paths* = `landing/*`, para que los cambios de la app no disparen builds de la landing.
+- **Build (log de Cloudflare):** sha `bd65888`, Node 22.23.4, `F-11 landing: 14 casos OK`, 6 archivos subidos, «Success: Your site was deployed!».
+- **URL:** `https://motoenvios.pages.dev` responde con el título «motoEnvios — Mensajería y mandados en moto en Argentina», portada, «Cómo funciona», secciones y pie «Versión de prueba» (verificado en Chrome). El entorno del agente no puede abrir `*.pages.dev` por su política de red, así que Lighthouse sobre la URL publicada y el recorrido `ac002` quedan pendientes.
