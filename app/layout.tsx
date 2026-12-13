@@ -1,14 +1,15 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import { MARCA, MARCA_DESCRIPCION, MARCA_TITULO } from '@/lib/marca';
 
 export const metadata: Metadata = {
-  title: 'motoMandado — Envíos en moto en Puerto Iguazú',
-  description: 'Pedí un envío en moto dentro de Puerto Iguazú y seguilo en vivo.',
-  applicationName: 'motoMandado',
+  title: MARCA_TITULO,
+  description: MARCA_DESCRIPCION,
+  applicationName: MARCA,
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'motoMandado',
+    title: MARCA,
   },
 };
 

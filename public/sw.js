@@ -1,4 +1,4 @@
-const DEFAULT_TITLE = 'motoMandado';
+const DEFAULT_TITLE = 'motoEnvios'; // F-10: igual que MARCA en lib/marca.ts
 const DEFAULT_BODY = 'Tenés una novedad en tu envío.';
 const DEFAULT_URL = '/';
 const DEFAULT_TAG = 'motomandado-aviso';

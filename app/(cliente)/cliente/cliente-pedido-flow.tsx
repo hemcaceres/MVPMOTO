@@ -26,6 +26,7 @@ import type {
   RolClienteEnvio,
   SugerenciaDireccion,
 } from '@/modules/envios/types';
+import { MARCA } from '@/lib/marca';
 
 type Paso = 'inicio' | 'nuevo' | 'confirmar';
 
@@ -420,7 +421,7 @@ export function ClientePedidoFlow({
               <div className="flex flex-col items-center rounded-[12px] bg-surface-raised px-4 py-6 text-center">
                 <CoatiIllustration
                   className="mb-3 h-24 w-32"
-                  label="Coatí de motoMandado listo para llevar tu primer envío"
+                  label={`Coatí de ${MARCA} listo para llevar tu primer envío`}
                 />
                 <h2 className="text-[20px] font-bold text-ink-primary">
                   ¿A dónde lo llevamos?

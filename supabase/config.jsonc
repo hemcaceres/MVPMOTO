@@ -284,11 +284,11 @@
 
       "template": {
         "confirmation": {
-          "subject": "Tu código de ingreso a motoMandado",
+          "subject": "Tu código de ingreso a motoEnvios",
           "content_path": "./supabase/templates/confirmation.html"
         },
         "magic_link": {
-          "subject": "Tu código de ingreso a motoMandado",
+          "subject": "Tu código de ingreso a motoEnvios",
           "content_path": "./supabase/templates/magic_link.html"
         }
       },

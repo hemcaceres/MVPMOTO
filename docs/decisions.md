@@ -1,4 +1,4 @@
-# Decisiones del producto — motoMandado
+# Decisiones del producto — motoEnvios
 
 Registro de decisiones importantes de alcance, arquitectura, proveedores, seguridad y datos.
 

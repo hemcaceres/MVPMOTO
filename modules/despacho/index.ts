@@ -10,6 +10,7 @@ import type {
   DespachoResumen,
   TareaSalienteRow,
 } from './types';
+import { MARCA } from '@/lib/marca';
 
 export const DESPACHO_TIME_BUDGET_MS = 20_000;
 export const DESPACHO_LEASE_SEGUNDOS = 120;
@@ -57,7 +58,7 @@ function sanitizePushPayload(raw: unknown): PushNotificationPayload {
 
   return {
     evento: typeof clean.evento === 'string' ? clean.evento : 'aviso',
-    titulo: typeof clean.titulo === 'string' ? clean.titulo : 'motoMandado',
+    titulo: typeof clean.titulo === 'string' ? clean.titulo : MARCA,
     cuerpo: typeof clean.cuerpo === 'string' ? clean.cuerpo : 'Tenés una novedad en tu envío.',
     url: safeUrl,
     envio_id: typeof clean.envio_id === 'string' ? clean.envio_id : undefined,

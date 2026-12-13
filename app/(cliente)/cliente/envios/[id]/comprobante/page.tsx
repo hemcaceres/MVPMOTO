@@ -6,6 +6,7 @@ import { formatArsFromCents, formatDateTimeAr } from '@/lib/format';
 import { obtenerComprobanteEnvio } from '@/modules/liquidacion/queries';
 import type { EstadoEnvioLiquidacion } from '@/modules/liquidacion/types';
 import { ComprobanteActions } from './comprobante-actions';
+import { MARCA } from '@/lib/marca';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,7 +71,7 @@ export default async function ClienteEnvioComprobantePage({
             <CoatiLogo className="h-10 w-10 shrink-0" />
             <div>
               <h1 className="text-[20px] font-bold leading-tight text-ink-primary">
-                motoMandado
+                {MARCA}
               </h1>
               <p className="text-xs text-ink-secondary">
                 Comprobante N.º {c.numeroComprobante}

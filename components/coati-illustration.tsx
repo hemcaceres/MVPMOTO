@@ -1,4 +1,5 @@
 import React from 'react';
+import { MARCA } from '@/lib/marca';
 
 export function CoatiLogo({ className = 'h-10 w-10' }: { className?: string }) {
   return (
@@ -22,7 +23,7 @@ export function CoatiLogo({ className = 'h-10 w-10' }: { className?: string }) {
 
 export function CoatiIllustration({
   className = 'h-32 w-32',
-  label = 'Ilustración de un coatí de motoMandado',
+  label = `Ilustración de un coatí de ${MARCA}`,
   variant = 'default',
 }: {
   className?: string;
