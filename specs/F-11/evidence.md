@@ -114,6 +114,7 @@ El Developer corrige `REV-F11-I01` y registra la comprobación; este revisor con
 
 - **Contraste de la etiqueta «Disponible» en modo oscuro:** usaba texto blanco sobre `--selva` oscuro (#5FAF7A), con un contraste de alrededor de 2,6:1. Se agregó `--on-selva`: #FFFFFF en claro (8,64:1 sobre #1E5631) y #0E1410 en oscuro (7,01:1 sobre #5FAF7A). `node landing/test.mjs`: 14 casos OK.
 - **Vista previa al compartir:** `og:image`, `canonical` y `sitemap.xml` apuntaban a `https://motoenvios.com.ar`, que todavía no está conectado. En Cloudflare Pages se cargó `LANDING_SITE_URL=https://motoenvios.pages.dev` de forma temporal. En `T-007` se borra la variable para volver al dominio final.
+- **WhatsApp de contacto (2026-12-13 02:36 ART):** `@hemcaceres` cargó `LANDING_WHATSAPP` él mismo en Cloudflare Pages (*Settings → Variables and secrets*, producción). El agente no vio ni escribió el número. Después de reintentar el despliegue de producción, `https://motoenvios.pages.dev` muestra el enlace «Escribinos por WhatsApp» en «Contacto» (verificado en Chrome). El número no figura en el repositorio ni en esta evidencia.
 
 ## Confirmación del revisor sobre `40aab20` (`P-06`, 2026-12-13)
 
@@ -121,4 +122,5 @@ Rol: Verifier (el mismo agente revisor independiente). Sólo se revisa lo correg
 
 - **`REV-F11-I01`: cerrado.** Build con una zona `disponible` y otra `muy pronto` en Playwright (390×844): en modo oscuro la etiqueta queda con texto `#0E1410` sobre `#5FAF7A` (alrededor de 7:1, cumple AA) y en claro con `#FFFFFF` sobre `#1E5631`. `node landing/test.mjs`: 14 casos OK.
 - **`REV-F11-O01`: atendida.** En la landing publicada (Chrome), `og:image` y `canonical` apuntan a `https://motoenvios.pages.dev/` y `og.png` responde `200`, y el CSS publicado ya incluye `--on-selva`. Queda pendiente la captura `ac003-whatsapp.png` y borrar `LANDING_SITE_URL` en `T-007`.
-- Siguen pendientes para Verificada: `ac002`, `ac003-whatsapp.png` y la validación del JSON-LD, la CI en verde del head final, cargar el contacto y AC-006 (después de `F-10`).
+- **Contacto por WhatsApp (sobre `07ec71a`): comprobado.** La landing publicada muestra «Escribinos por WhatsApp» con un enlace `wa.me` bien formado (Chrome; el revisor no anotó el número). El email se carga cuando funcione el reenvío de `F-10`.
+- Siguen pendientes para Verificada: `ac002`, `ac003-whatsapp.png` y la validación del JSON-LD, la CI en verde del head final y AC-006 (después de `F-10`).
