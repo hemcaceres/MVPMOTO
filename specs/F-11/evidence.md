@@ -134,3 +134,27 @@ Rol: Verifier (el mismo agente revisor independiente). Sólo se revisa lo correg
 - **Confirmaciones del revisor independiente (hilo «Revisar de forma independiente la landing F-11», 2026-12-13):** `ac003-whatsapp.png` es correcta (título, descripción e imagen con el dominio `motoenvios.pages.dev`, sin datos personales) y CI quedó en verde en `048827f` en los dos jobs. Con eso se confirman la vista previa de AC-003 y el CI de AC-005.
 - **JSON-LD (AC-003), validador público de Schema.org sobre `https://motoenvios.pages.dev/` (producción `f86ace0`):** detecta `Organization` (`name` motoEnvios, `url`, `logo` `apple-touch-icon.png`, `description`) con 0 errores y 0 advertencias. Captura: [ac003-jsonld-validator.jpg](artifacts/ac003-jsonld-validator.jpg).
 - **Pendiente para Verificada:** recorrido `ac002` hasta «Elegir rol» con un email que no sea admin (enmascarado), y AC-006 después de `F-10`.
+
+## `T-007`: dominio `motoenvios.com.ar` (2026-12-13)
+
+Rol: Developer (agente de `@hemcaceres`), operando el panel de Cloudflare desde su Chrome. `F-10` avisó que la zona está activa (plan Free, desde las 14:10 ART) y que la raíz y `www` quedaban libres.
+
+- **Raíz:** en Pages *motoenvios → Custom domains* se agregó `motoenvios.com.ar`. Cloudflare creó `CNAME @ → motoenvios.pages.dev` con proxy. No se tocaron los registros de `F-10` (MX y TXT de Email Routing, TXT `brevo-code`, DKIM, `_dmarc`, `app` ni la validación de ACM).
+- **`www`:** registro `CNAME www → motoenvios.com.ar` con proxy, y una *Redirect Rule* creada desde la plantilla «Redirect from WWW to root»: patrón `http*://www.motoenvios.com.ar/*` → `https://motoenvios.com.ar/${2}`, código `301`, conservando la query string.
+- **URL del sitio:** se borró la variable temporal `LANDING_SITE_URL`, así que el sitio vuelve al valor por defecto `https://motoenvios.com.ar`, y se reintentó el despliegue de producción (`main`, *success*).
+- **Comprobación en Chrome:** el entorno del agente no puede abrir el dominio por su política de red, así que no hay `curl -I`. `http://www.motoenvios.com.ar/?prueba=1` y `https://www.motoenvios.com.ar/?prueba=2` terminan en `https://motoenvios.com.ar/?prueba=2`. En el primer intento, apenas creada la regla, `www` dio 522 hasta que la regla se propagó. `https://motoenvios.com.ar/` muestra la landing con HTTPS ([ac006-dominio.jpg](artifacts/ac006-dominio.jpg)) y `sitemap.xml` lista `https://motoenvios.com.ar/`.
+- **CTA (2026-12-13, 15:36 ART):** `F-10` avisó que `app.motoenvios.com.ar` funciona de punta a punta (PR #44). Se cambió `LANDING_APP_URL` a `https://app.motoenvios.com.ar` en Pages y se reintentó la producción (*success*). En Chrome, «Pedir un envío» de `https://motoenvios.com.ar/` lleva a `https://app.motoenvios.com.ar/ingresar` («Ingresá a motoEnvios»): [ac002-ingresar.jpg](artifacts/ac002-ingresar.jpg). Falta seguir el recorrido hasta «Elegir rol» con un email que no sea admin.
+
+## Recorrido `ac002` y confirmación del revisor (2026-12-13)
+
+- **Recorrido real (AC-002):** `@hemcaceres` abrió `https://motoenvios.pages.dev` en su celular (Android, Chrome, modo oscuro), tocó «Pedir un envío», ingresó con un alias nuevo de su email (cuenta nueva, no administradora) y el código recibido, y la app mostró «¿Cómo vas a usar motoMandado?» con las tres opciones vigentes: «Tengo un comercio», «Quiero mandar algo» y «Quiero repartir» (`F-01`). Captura [ac002-elegir-rol.png](artifacts/ac002-elegir-rol.png), con el email enmascarado por el revisor antes de versionarla (`DEC-07`). La app todavía muestra la marca anterior y «Puerto Iguazú»; lo resuelve `F-10` (`REV-F11-O08`).
+- **Confirmación del revisor independiente (`P-06`):** AC-001..AC-005 quedan satisfechos con evidencia en `main`: capturas y pruebas (AC-001), CTA probados y recorrido real (AC-002), etiquetas, vista previa de WhatsApp y JSON-LD válido (AC-003), Lighthouse/PageSpeed, teclado y contraste en modo oscuro (AC-004), y CI en verde e independencia de la app (AC-005). `REV-F11-I01` está cerrado y las observaciones `REV-F11-O02`..`O09` no impiden aceptar. `F-11` queda pendiente sólo de AC-006 (dominio, `T-007` después de `F-10`), que confirmará este revisor sin repetir la revisión.
+
+## Confirmación del revisor: AC-006 (2026-12-13)
+
+Rol: Verifier (revisor independiente `P-06`). Comprobado en Chrome, porque el entorno del agente no alcanza el dominio por su política de red:
+
+- `http://www.motoenvios.com.ar/?prueba=1` redirige a `https://motoenvios.com.ar/?prueba=1` (conserva la consulta). `http://motoenvios.com.ar/` y `https://www.motoenvios.com.ar/` redirigen a `https://motoenvios.com.ar/`. La página carga por HTTPS sin aviso de certificado.
+- En `https://motoenvios.com.ar/`, `canonical`, `og:image` y `sitemap.xml` apuntan a `https://motoenvios.com.ar/`, y `robots.txt` responde `200`. Los 6 CTA van a `https://app.motoenvios.com.ar/ingresar`.
+- `https://app.motoenvios.com.ar/ingresar` muestra «Ingresá a motoEnvios» con el título «motoEnvios — Envíos y mandados en moto» (marca de `F-10`).
+- **AC-006: satisfecho.** Con esto, y con AC-001..AC-005 ya confirmados, la revisión independiente no tiene pendientes que impidan marcar `F-11` como Verificada. La repetición de `ac002` hasta «Elegir rol» con el dominio final (`T-007`) es una comprobación de continuidad: el recorrido ya se probó desde la landing (`ac002-elegir-rol.png`) y el cambio de URL de los CTA está cubierto por `test.mjs` y por esta comprobación.
