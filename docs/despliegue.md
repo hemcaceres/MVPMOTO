@@ -188,7 +188,7 @@ NIC Argentina no aloja registros DNS: sólo delega el dominio a servidores de no
 
 ### 2. Conectar el subdominio en Amplify (`T-005`)
 
-1. Amplify → app → *Hosting* → *Custom domains* → *Add domain* → `motoenvios.com.ar`. Configurar **sólo** el subdominio `app` → rama `main`; desmarcar la raíz y `www` (son de la landing). Elegir certificado administrado por Amplify.
+1. Amplify → app → *Hosting* → *Custom domains* → *Add domain* → `motoenvios.com.ar` → *Comprobar la disponibilidad* → elegir **«Configuración manual»** (no «Crear una zona alojada en Route 53»: crea una zona paga; si se creó por error, borrarla en Route 53 → *Zonas alojadas* antes de 12 h). Configurar **sólo** el subdominio `app` → rama `main`; desmarcar la raíz y `www` (son de la landing). Elegir certificado administrado por Amplify.
 2. La consola muestra dos registros `CNAME`: el de verificación del certificado (`_xxxx…` → `…acm-validations.aws.`) y el de `app` → `…cloudfront.net`. Cargarlos en Cloudflare → *DNS* → *Registros* con **proxy desactivado (nube gris, «Sólo DNS»)**. En el nombre va sólo la parte anterior a `.motoenvios.com.ar`.
 3. **No borrar nunca** el `CNAME` de verificación: sin él Amplify no renueva el certificado.
 4. Esperar el estado *Available*. Comprobar con `curl -I https://app.motoenvios.com.ar` (`200` o `307` a `/ingresar`, certificado válido).
@@ -196,7 +196,7 @@ NIC Argentina no aloja registros DNS: sólo delega el dominio a servidores de no
 ### 3. Email con el dominio (`T-006`)
 
 - **Recibir:** Cloudflare → *Email* → *Email Routing* → activar y crear las reglas `soporte@` y `hola@` → casilla del equipo (verificar la casilla destino desde el correo que manda Cloudflare). Cloudflare agrega sus registros `MX` y un `TXT` SPF.
-- **Enviar:** Brevo → *Remitentes, dominios e IP dedicadas* → *Dominios* → agregar `motoenvios.com.ar` → cargar en Cloudflare los registros que indique (código Brevo, DKIM, DMARC) y autenticar. Crear el remitente `no-responder@motoenvios.com.ar`.
+- **Enviar:** Brevo → *Configuración* → *Remitentes, dominio, IP* → *Dominios* → agregar `motoenvios.com.ar` (sin subdominio con marca, método **Manual**) → cargar en Cloudflare los registros que indique, todos «DNS only»: `TXT @` (código Brevo), `CNAME brevo1._domainkey` y `brevo2._domainkey` (DKIM) y `TXT _dmarc`. Con la zona activa: *Verificar registros* → *Autenticar dominio*. Crear el remitente `no-responder@motoenvios.com.ar`.
 - **Un solo SPF:** si Brevo pide SPF, se agrega su `include:` al `TXT` SPF que creó Email Routing (por ejemplo `v=spf1 include:_spf.mx.cloudflare.net include:spf.brevo.com ~all`). Dos registros SPF invalidan ambos.
 - **Supabase** → *Authentication* → *Emails* → *SMTP Settings*: *Sender email* `no-responder@motoenvios.com.ar`, *Sender name* `motoEnvios`. En *Email Templates*, pegar asunto y cuerpo de [supabase/templates/](../supabase/templates/) y de los asuntos de [supabase/config.jsonc](../supabase/config.jsonc).
 
