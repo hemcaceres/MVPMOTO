@@ -51,9 +51,20 @@ Rama `claude/project-thread-xxmzh5` sobre `main` @ `79bc266`. Comandos en el ent
 - Amplify variables: `APP_BASE_URL=https://app.motoenvios.com.ar`, `APP_HOSTS_ANTERIORES=main.d3eetjkveshnd5.amplifyapp.com`, `VAPID_SUBJECT=mailto:soporte@motoenvios.com.ar`.
 - PR #44 mergeado por `@hemcaceres` (`dae8e49`); implementación 6 de `main` lanzada a mano 15:19 ART. `https://app.motoenvios.com.ar/ingresar` muestra la pestaña «motoEnvios — Envíos y mandados en moto» y «Ingresá a motoEnvios».
 - `private.despacho_config`: el agente ejecutó con el conector `configurar_despacho_interno('https://app.motoenvios.com.ar/api/tareas/despachar', <secreto ya guardado>)` → `true`, leyendo el secreto existente dentro de la misma consulta (no salió de la base). `actualizado_en` 18:23:39Z.
-
 - Mercado Pago → *Webhooks* → modo de prueba: URL `https://app.motoenvios.com.ar/api/mercadopago`, evento *Pagos*; clave secreta sin regenerar (`@hemcaceres`, 15:27 ART).
 - Supabase *Site URL*: `https://app.motoenvios.com.ar` (15:29 ART).
 - **AC-003 (ingreso):** 15:30 ART `@hemcaceres` pidió el código en `app.motoenvios.com.ar`; llegó a Recibidos (no spam) como «motoEnvios <no-responder@motoenvios.com.ar>», asunto «Tu código de ingreso a motoEnvios», título «Tu código para entrar a motoEnvios». Entró al panel Administrador en `app.motoenvios.com.ar/admin` («motoEnvios — Panel Administrador»).
 - **AC-006 (dirección vieja), curl desde el agente 18:33Z:** `GET https://main.d3eetjkveshnd5.amplifyapp.com/ingresar?x=1` → `308` a `https://app.motoenvios.com.ar/ingresar?x=1`; `/` → `308` a `https://app.motoenvios.com.ar/`; `/api/mercadopago` y `/api/tareas/despachar` → `405` sin redirección (GET no admitido; prueba de que `/api/*` no redirige). El entorno del agente no puede abrir `app.motoenvios.com.ar` (política de red), así que AC-005 se comprueba en el teléfono.
 - `disparar_despachador_outbox()` → `false` (sin tareas pendientes); el despacho con la URL nueva se comprueba con el pago de prueba de `T-008`.
+
+## Aceptación en teléfono (`T-008`), 2026-12-13
+
+`@hemcaceres` en su Android (Moto g06, Chrome), cuenta de cliente de prueba (alias `+cliente`). Capturas enmascaradas (email, teléfono y fondo de pantalla fuera).
+
+- **AC-005:** la app abre en `https://app.motoenvios.com.ar` en el teléfono con certificado válido ([captura](artifacts/ac005-telefono-app-dominio-cliente.png)).
+- **AC-002:** desinstalada la PWA vieja, se instaló desde Chrome; ícono y nombre «motoEnvios» en la pantalla de inicio ([recorte](artifacts/ac002-telefono-icono-motoenvios.png)).
+- **AC-001:** pantallas de cliente y de Administrador con el nombre nuevo (capturas anteriores y [envío](artifacts/ac004-telefono-envio-buscando.png)).
+- **AC-004 / AC-007:** avisos reactivados en la PWA nueva ([captura](artifacts/ac004-telefono-avisos-activos.png)). Pedido de prueba pagado en sandbox con comprador de prueba: `pagos` último registro `approved` 20:06:54Z; `tareas_salientes` `push_cliente` → `hecha` 20:07:00Z; `net._http_response` 20:07:00Z → `200 {"ok":true,"data":{"tomadas":1,"completadas":1,"reintentadas":0,"fallidas":0,…}}` desde la URL nueva de `despacho_config`. Notificación «¡Pago acreditado!» recibida con origen «motoEnvios · app.motoenvios.com.ar» ([captura](artifacts/ac004-telefono-push-pago-acreditado.png)).
+- El pedido queda «Buscando» y expirará; su reembolso automático fallará por la limitación ya aceptada de la cuenta de prueba de Mercado Pago (ver `F-09`), no por `F-10`.
+- **Pendiente:** quitar `https://main.d3eetjkveshnd5.amplifyapp.com/**` de *Redirect URLs* (pedido a `@hemcaceres`) y revisión independiente `T-009`.
+
