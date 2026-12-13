@@ -41,3 +41,5 @@ Rama `claude/project-thread-2sjn5z` sobre `main` @ `1197b65`. Rol: Developer (ag
 - **Modo oscuro:** el número de cada paso usaba texto blanco sobre `brand-tierra-dark` (#E0734F), con un contraste de alrededor de 2,9:1. Se corrigió a texto `surface-base-dark` (#0E1410) antes de las capturas.
 - **Fuentes externas no consultables:** la documentación de AWS (`docs.aws.amazon.com`) no es accesible desde el entorno del agente. Una búsqueda web del 2026-12-13 no confirmó cómo convive un `amplify.yml` de monorepo en `landing/` con el de la raíz. Por eso `T-001` se resuelve en la consola, con el plan B documentado.
 - **Pendiente:** `T-001` y `T-006` (consola de Amplify, `@hemcaceres`), revisión de textos (`T-003`), `T-007` después de `F-10`, y `T-009` (revisión independiente).
+
+- **2026-12-13, `T-003`:** `@hemcaceres` respondió «ok» a las capturas `ac001-movil.png`, `ac001-escritorio.png` y `ac004-oscuro.png`, enviadas con la pregunta de si le gustaban los textos y el dibujo de la moto. Se toma como aprobación de textos e ilustración sobre el build local. La revisión sobre la URL publicada sigue en `T-006`.
