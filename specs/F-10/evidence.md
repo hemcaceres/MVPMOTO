@@ -104,3 +104,4 @@ Observaciones que no impiden aceptar:
 - **REV-F10-O04:** en el PR #46 el job «Supabase local, RPC/RLS y E2E» quedó `cancelled` (sólo documentación; no afecta AC-008, que se mide sobre el código).
 
 Al cerrar `R01`..`R03`, el revisor confirma el cierre (sin repetir la revisión) y el Leader pasa `F-10` a Verificada en el catálogo. El revisor no tocó `specs/index.md`.
+- **2026-12-13 20:15 UTC, `REV-F10-R02`:** el hilo implementador informa que `@hemcaceres` quitó la URL vieja de *Redirect URLs* a las 20:10 UTC y quedó sólo `https://app.motoenvios.com.ar/**`. El revisor no puede leer esa configuración con el conector; lo toma como cerrado con la palabra de `@hemcaceres` y lo confirma junto con `R01` y `R03`.
