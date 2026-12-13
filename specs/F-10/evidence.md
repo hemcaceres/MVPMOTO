@@ -68,3 +68,39 @@ Rama `claude/project-thread-xxmzh5` sobre `main` @ `79bc266`. Comandos en el ent
 - El pedido queda «Buscando» y expirará; su reembolso automático fallará por la limitación ya aceptada de la cuenta de prueba de Mercado Pago (ver `F-09`), no por `F-10`.
 - **Pendiente:** quitar `https://main.d3eetjkveshnd5.amplifyapp.com/**` de *Redirect URLs* (pedido a `@hemcaceres`) y revisión independiente `T-009`.
 
+
+## Revisión independiente `P-06` (`T-009`), 2026-12-13
+
+Rol: Verifier. Agente revisor de `@hemcaceres` (Claude Code), hilo distinto del implementador; no escribió código ni configuró consolas de `F-10`. Revisado: PR #44 mergeado (`main` @ `dae8e49`), PR #46 @ `a43f1ee` (evidencia), `spec.md`, `tasks.md`, `evidence.md` y la sección «Dominio propio» de `docs/despliegue.md`. Comprobaciones propias entre 20:10 y 20:40 UTC; el entorno del revisor no puede abrir `app.motoenvios.com.ar` (política de red), sí la URL vieja de Amplify, el conector de Supabase, la API de Mercado Pago en modo prueba y el Gmail del equipo (sólo lectura de cabeceras).
+
+### Comprobaciones del revisor
+
+- **Código y pruebas (`main` @ `dae8e49`):** `npx tsx tests/f10-marca.test.ts` → 16 casos OK; `tests/f09-config.test.ts` → 24 OK; `npm run typecheck` y `npm run lint` → exit 0. CI `pr-checks` sobre `dae8e49` en `success` (run 49145794717, ambos jobs). `lib/marca.ts` es la única fuente; `layout.tsx`, `manifest.ts`, pantallas, `modules/pagos/actions.ts` (título del ítem) y `modules/despacho/index.ts` (título por defecto) la usan; `public/sw.js` y las plantillas llevan el texto directo, como pide la spec.
+- **`grep -rniE "moto ?mandado"`** en `app/ components/ modules/ integrations/ lib/ public/ supabase/templates/ supabase/config.jsonc README.md proxy.ts`: sólo clases CSS `motomandado-*` y el `VAPID_SUBJECT` sintético por defecto (`*.motomandado.test`), ambos excluidos por la spec.
+- **Redirección (`proxy.ts`, `lib/config/redireccion.ts`):** lista explícita `APP_HOSTS_ANTERIORES`, nunca en `local` ni `/api/*`, nunca al host de `APP_BASE_URL`; el destino usa siempre el origen de `APP_BASE_URL`, así que no hay redirección abierta aunque el cliente mande otro `X-Forwarded-Host`.
+- **AC-006, `curl` real contra la URL vieja (20:2x UTC):** `GET /ingresar?x=1` → `308` a `https://app.motoenvios.com.ar/ingresar?x=1`; `GET /` → `308` a `https://app.motoenvios.com.ar/`; `POST /api/mercadopago` y `POST /api/tareas/despachar` sin firma → `401`, sin redirección (lo que exige el AC). `/manifest.webmanifest` → `200` con `name`/`short_name` «motoEnvios» y descripción sin ciudad (AC-002, parte técnica).
+- **AC-001, pantalla de ingreso:** misma implementación servida con `X-Forwarded-Host: app.motoenvios.com.ar` (no redirige) en Chromium 390×844: título de pestaña «motoEnvios — Envíos y mandados en moto», descripción «Pedí un envío en moto y seguilo en vivo.», encabezado «Ingresá a motoEnvios», sin «motoMandado» ([captura](artifacts/ac001-revisor-ingresar-390.png)).
+- **AC-003, cabeceras del OTP** (mensaje del 2026-12-13 18:35:49Z a la cuenta de cliente de prueba, leído en el Gmail del equipo; sin código ni direcciones personales): `From: "motoEnvios" <no-responder@motoenvios.com.ar>`, asunto «Tu código de ingreso a motoEnvios», `Authentication-Results: dkim=pass header.i=@motoenvios.com.ar header.s=brevo1; spf=pass smtp.mailfrom=<rebote de Brevo en sender-sib.com>; dmarc=pass (p=NONE) header.from=motoenvios.com.ar`. En Recibidos, no en spam.
+- **AC-003, reenvío:** en el Gmail del equipo hay un mensaje externo a `hola@motoenvios.com.ar` (18:01Z). No hay ninguno a `soporte@motoenvios.com.ar`, que es la dirección que nombra el AC (ver `REV-F10-R01`).
+- **AC-004, Mercado Pago (API de pagos, modo prueba):** el último pago (`pagos` `approved` 20:06:54Z, sin duplicado ni monto divergente) tiene `description` e ítem «motoEnvios — Comida» y `notification_url` `https://app.motoenvios.com.ar/api/mercadopago`; el Envío está en `buscando`. Reemplaza la captura del checkout prevista: el dato es el mismo que muestra el checkout.
+- **AC-004 / AC-007, despacho:** `private.despacho_config.dispatch_url` = `https://app.motoenvios.com.ar/api/tareas/despachar` (actualizado 18:23:39Z); última respuesta en `net._http_response` 20:07:00Z → `200 {"ok":true,…"completadas":1…}`.
+- **AC-002 / AC-004 / AC-005, capturas del teléfono del PR #46:** ícono «motoEnvios» en la pantalla de inicio, push «¡Pago acreditado!» con origen «motoEnvios · app.motoenv…», app abierta en `app.motoenvios.com.ar` y Envío «Buscando». Coinciden con lo declarado.
+- **AC-008:** CI en verde sobre el sha del PR de implementación y sobre el merge.
+- **AC-009 (guía):** la sección «Dominio propio» sigue el orden de la spec, sin secretos ni rutas locales, y coincide con lo configurado (Configuración manual en Amplify, «DNS only», Brevo sin SPF propio, Email Routing con su SPF, variables, webhook, `despacho_config`, Site URL). Ver `REV-F10-O01`.
+
+### Dictamen: **Aprobado con observaciones**
+
+Sin defectos en el código. Para pasar `F-10` a Verificada faltan tres comprobaciones cortas de `@hemcaceres`:
+
+- **REV-F10-R01 (AC-003):** mandar un email desde una cuenta externa a `soporte@motoenvios.com.ar` y confirmar que llega a la casilla del equipo (sólo se probó `hola@`).
+- **REV-F10-R02 (T-008):** quitar `https://main.d3eetjkveshnd5.amplifyapp.com/**` de *Redirect URLs* en Supabase y confirmarlo (el revisor no puede leer esa configuración con el conector).
+- **REV-F10-R03 (AC-001):** dos capturas del teléfono en `app.motoenvios.com.ar`: panel de Administrador y comprobante de un Envío (el AC lista esas pantallas y la evidencia no tiene captura de ellas; el código las cubre con `MARCA`).
+
+Observaciones que no impiden aceptar:
+
+- **REV-F10-O01 (AC-009):** «Volver atrás» no dice que, si ya se quitó la URL vieja de *Redirect URLs* (paso 7), hay que volver a agregarla. Una línea en la guía.
+- **REV-F10-O02 (AC-005):** el revisor no pudo consultar DNS ni el certificado del dominio nuevo desde su entorno; se apoya en el estado «Disponible» de Amplify y la captura del teléfono. La permanencia del `CNAME` de verificación de ACM conviene mirarla una vez en Cloudflare.
+- **REV-F10-O03:** el SPF que pasa es el del dominio de rebote de Brevo, no alineado con `motoenvios.com.ar`; DMARC pasa por DKIM. Suficiente con `p=none`; a revisar si algún día se endurece DMARC.
+- **REV-F10-O04:** en el PR #46 el job «Supabase local, RPC/RLS y E2E» quedó `cancelled` (sólo documentación; no afecta AC-008, que se mide sobre el código).
+
+Al cerrar `R01`..`R03`, el revisor confirma el cierre (sin repetir la revisión) y el Leader pasa `F-10` a Verificada en el catálogo. El revisor no tocó `specs/index.md`.
