@@ -42,14 +42,15 @@
      - Favicon e ícono táctil (`apple-touch-icon`).
      - Datos estructurados `Organization` (JSON-LD) con nombre, URL y logo. Sin dirección física ni teléfono hasta que se defina el contacto.
   5. **Rendimiento y accesibilidad para un Android de gama media con datos móviles (PRD §7):** peso total de la primera carga ≤ 300 KB transferidos (HTML, CSS, imágenes y JS si hubiera), imágenes en SVG o WebP con dimensiones declaradas, contraste AA, áreas de toque ≥ 48 px, navegación completa con teclado y textos alternativos.
-  6. **Hosting en AWS Amplify (`DEC-16`, región `us-east-2`, plan gratuito)** como **sitio estático aparte** de la app (`DEC-19`, elegido por `@hemcaceres`):
-     - Código fuente en una carpeta propia de este repositorio (propuesta: `landing/`), sin dependencias del código de la app ni de Supabase, sin secretos ni variables de servidor.
+  6. **Hosting en Cloudflare Pages (plan gratuito)** como **sitio estático aparte** de la app (`DEC-19`, elegido por `@hemcaceres`; cambio de proveedor del 2026-12-13, ver «Preguntas resueltas», punto 7):
+     - Código fuente en una carpeta propia de este repositorio (`landing/`), sin dependencias del código de la app ni de Supabase, sin secretos ni variables de servidor.
      - Sólo planes gratuitos (pauta de `@hemcaceres` del 2026-12-12 hasta pasar a producción).
-     - Una app de Amplify separada para la landing, rama `main`, con construcción automática desactivada y despliegue manual disparado por `@hemcaceres`, igual que la app (*Auto build* desactivado según `F-09`, spec y [docs/despliegue.md](../../docs/despliegue.md); confirmación de cada despliegue según `DEC-17`).
-     - Sin tocar el [amplify.yml](../../amplify.yml) ni el build de la app actual salvo que la verificación técnica `T-001` demuestre que hace falta. Si hace falta, el cambio se acota y se comprueba que la app sigue construyendo igual.
-  7. **Dominio raíz y `www`:** en la zona DNS que crea `F-10` (proveedor según `DEC-20` de `F-10`; propuesta Cloudflare Free), cargar los registros de `motoenvios.com.ar` y `www.motoenvios.com.ar` que pida Amplify para la app «landing», con certificado administrado por Amplify y `www` redirigido a la raíz. Los carga el operador en la consola; ningún token del proveedor de DNS va al repositorio.
+     - Un proyecto de Cloudflare Pages conectado a este repositorio, con carpeta raíz `landing`, comando de build `node build.mjs && node test.mjs`, salida `dist`, Node 22 y rutas de observación (*build watch paths*) limitadas a `landing/**`, para que los cambios de la app no disparen builds de la landing.
+     - Rama de producción `main`: se publica sola al mergear en `main`, porque cada merge lo decide `@hemcaceres` (`DEC-17`). Las ramas de PR generan una vista previa `*.pages.dev` para revisar antes del merge.
+     - Sin cambios en el [amplify.yml](../../amplify.yml) ni en la app de Amplify existente.
+  7. **Dominio raíz y `www`:** en la zona DNS que crea `F-10` (proveedor según `DEC-20` de `F-10`; propuesta Cloudflare Free), conectar `motoenvios.com.ar` como dominio personalizado del proyecto de Cloudflare Pages (Cloudflare crea el registro y el certificado) y redirigir `www.motoenvios.com.ar` a la raíz (registro de `www` más una regla de redirección gratuita de Cloudflare). Los carga el operador en la consola; ningún token del proveedor de DNS va al repositorio.
   8. **Medición de visitas con Cloudflare Web Analytics** (gratuito, sin cookies y sin datos personales): visitas a la página, de dónde vienen y desde qué dispositivo. El identificador del sitio se carga al construir (variable de build); si falta, la página se publica sin medición. El script es el único JavaScript de la página, se carga diferido y no impide leer ni navegar.
-  9. **Documentación:** sección nueva en [docs/despliegue.md](../../docs/despliegue.md) con cómo construir y ver la landing localmente, cómo se despliega en Amplify y dónde se cambia la URL de la app.
+  9. **Documentación:** sección nueva en [docs/despliegue.md](../../docs/despliegue.md) con cómo construir y ver la landing localmente, cómo se publica en Cloudflare Pages y dónde se cambia la URL de la app.
 
 - **Excluye:**
   - Cambios en la app (`F-01`..`F-09`): la ruta `/`, `/ingresar` y «Elegir rol» quedan como están. En particular, **no** se preselecciona el rol desde la landing (por ejemplo `/ingresar?rol=motociclista`); queda como posible mejora futura.
@@ -112,16 +113,16 @@
   - Condición: build de la landing.
     - Resultado: no requiere variables de entorno secretas ni acceso a Supabase; el resultado son archivos estáticos.
   - Condición: build de la app con los cambios de esta feature.
-    - Resultado: la CI `pr-checks` de la app sigue en verde y el build de Amplify de la app no cambia (o, si `T-001` exigió tocar `amplify.yml`, la app vuelve a construir y servir igual que antes).
+    - Resultado: la CI `pr-checks` de la app sigue en verde y ni el `amplify.yml` ni la app de Amplify cambian.
   - Condición: la landing está caída o en redespliegue.
     - Resultado: la app sigue funcionando en su propia URL.
-- Comprobación prevista de AC-005: `grep` de la carpeta de la landing sin referencias a variables de servidor ni a Supabase; enlace al run de CI; log del build de Amplify de la landing citado sin secretos.
+- Comprobación prevista de AC-005: `grep` de la carpeta de la landing sin referencias a variables de servidor ni a Supabase; enlace al run de CI; log del build de Cloudflare Pages de la landing citado sin secretos.
 
 - **AC-006** — Publicación en el dominio:
-  - Condición: `F-10` delegó el dominio y creó la zona DNS, se cargaron los registros de la raíz y `www` y se desplegó la landing en Amplify.
+  - Condición: `F-10` delegó el dominio y creó la zona DNS, se cargaron los registros de la raíz y `www` y se publicó la landing en Cloudflare Pages.
     - Resultado: `https://motoenvios.com.ar/` sirve la landing con certificado válido; `http://` y `https://www.motoenvios.com.ar/` redirigen a `https://motoenvios.com.ar/`.
   - Condición: antes de que `F-10` conecte el dominio.
-    - Resultado: la landing se puede revisar en su URL `*.amplifyapp.com`, y AC-001..AC-005 se comprueban ahí; AC-006 queda pendiente.
+    - Resultado: la landing se puede revisar en su URL `*.pages.dev`, y AC-001..AC-005 se comprueban ahí; AC-006 queda pendiente.
 - Comprobación prevista de AC-006: `curl -I` de las tres variantes (código y `Location`) y captura del candado en el navegador del teléfono (`ac006-dominio.png`).
 
 ## Textos borrador
@@ -158,18 +159,18 @@ Propuesta para revisar con `@hemcaceres`; el tono sigue la voz de [EXPERIENCE.md
 
   | URL | Qué sirve | Dónde |
   |---|---|---|
-  | `https://motoenvios.com.ar/` | Landing (esta feature) | App de Amplify «landing», estática |
-  | `https://www.motoenvios.com.ar/` | Redirección a la raíz | Amplify (configuración de dominio) |
+  | `https://motoenvios.com.ar/` | Landing (esta feature) | Cloudflare Pages, estática |
+  | `https://www.motoenvios.com.ar/` | Redirección a la raíz | Cloudflare (regla de redirección) |
   | `https://app.motoenvios.com.ar/` | App Next.js (`F-01`..`F-09`) | App de Amplify existente (SSR) |
 
 - **Por qué sitio estático aparte (propuesta `DEC-19`):** la landing cambia de textos seguido y no necesita sesión ni base de datos. Separada, se despliega sin tocar la app, carga más rápido (sin SSR), no expone variables de servidor y no modifica la lógica de `/` de la app (`F-01`). La alternativa de una ruta pública dentro de la misma app fue descartada (ver «Preguntas resueltas»).
 - **Tecnología de la landing:** la elige el equipo que implemente, con estas restricciones: salida 100 % estática, sin JavaScript obligatorio para leer y navegar, sin fuentes descargadas, y reutilizando los tokens de color de `DESIGN.md`. HTML y CSS planos alcanzan; si se usa un generador, que corra con Node 22 (`DEC-02`).
-- **Monorepo en Amplify:** dos apps de Amplify sobre el mismo repositorio requieren que cada una construya su carpeta. Cómo convive eso con el [amplify.yml](../../amplify.yml) de la raíz (formato de monorepo con `appRoot`, o ajustes de build en la consola) se confirma en la verificación técnica `T-001` antes de comprometer el resto.
+- **Por qué Cloudflare Pages y no Amplify (2026-12-13):** la verificación técnica `T-001` mostró que la cuenta de AWS del equipo, en el plan gratuito, admite una sola app de Amplify («Failed to create app. You have reached the maximum number of apps in this account»), y esa es la app. Cloudflare Pages es gratuito, construye desde una carpeta del mismo repositorio y el dominio ya va a estar en Cloudflare (`DEC-20`).
 - **Dependencias:**
   - `F-10` para el nombre definitivo (`DEC-18`), el logo si cambia, la delegación del dominio desde NIC.ar y la zona DNS (`DEC-20`), y la conexión de `app.motoenvios.com.ar`. NIC.ar no aloja registros sueltos, sólo delega a servidores de nombres. AC-001..AC-005 no dependen de `F-10`; AC-006 sí.
   - `F-09` (app publicada en Amplify) como destino de los CTA.
-  - Cuenta de AWS del equipo en el plan gratuito, región `us-east-2` (`DEC-16`).
-- **Costos:** hasta producción todo se hace en planes gratuitos (Amplify, Cloudflare Free, reenvío de email). Antes de producción motoEnvios tendrá cuentas propias (WhatsApp, Mercado Pago y otras), probablemente pagas; eso queda fuera de esta feature (`@hemcaceres`, 2026-12-12).
+  - Cuenta de Cloudflare del equipo (la misma de `DEC-20`), plan gratuito.
+- **Costos:** hasta producción todo se hace en planes gratuitos (Amplify para la app, Cloudflare Free para DNS, landing y reenvío de email). Antes de producción motoEnvios tendrá cuentas propias (WhatsApp, Mercado Pago y otras), probablemente pagas; eso queda fuera de esta feature (`@hemcaceres`, 2026-12-12).
 - **Seguridad y datos:** la landing no guarda datos ni usa cookies propias. El WhatsApp provisorio es un número personal: queda fuera de git, de la evidencia y de las capturas (se enmascara). Al publicarse en el HTML el número es público y puede recibir spam. Es un riesgo conocido mientras sea provisorio; se reemplaza por un número de motoEnvios antes de producción. Las capturas de evidencia enmascaran emails (`DEC-07`).
 - **Recomendación para `F-10` (no es alcance de esta feature):** evaluar que `app.motoenvios.com.ar` no se indexe en buscadores (`robots.txt` con `Disallow` o `noindex`), para que en Google aparezca la landing y no la pantalla de ingreso.
 
@@ -179,11 +180,12 @@ Respondidas por `@hemcaceres` el 2026-12-12 en conversación, sobre opciones pro
 
 1. **Sitio estático aparte** de la app, en `motoenvios.com.ar`, con la app en `app.motoenvios.com.ar` (`DEC-19`). Descartada: ruta pública dentro de la app.
 2. **Hasta la salida suave:** lista de zonas vacía con el mensaje genérico, CTA hacia la app activos (sirven para mostrársela a Comercios) y la leyenda «Versión de prueba» en el pie hasta el lanzamiento.
-3. **Contacto:** no hay WhatsApp propio de motoEnvios por ahora. Mientras tanto se muestra un **WhatsApp provisorio** (el personal de `@hemcaceres`, aceptado por él el 2026-12-12) como enlace `wa.me`, y además `hola@motoenvios.com.ar` como enlace `mailto:`, con reenvío gratuito a una casilla existente (lo configura `F-10` junto con el DNS, propuesta Cloudflare). Si no está listo al publicar, ese enlace no se muestra. El número de WhatsApp **no se escribe en el repositorio ni en la evidencia**: es un dato configurable que se carga al construir (variable de build de la app «landing» en Amplify); si falta, el enlace de WhatsApp no se muestra. Antes de producción se reemplaza por un WhatsApp propio de motoEnvios cambiando sólo esa variable.
+3. **Contacto:** no hay WhatsApp propio de motoEnvios por ahora. Mientras tanto se muestra un **WhatsApp provisorio** (el personal de `@hemcaceres`, aceptado por él el 2026-12-12) como enlace `wa.me`, y además `hola@motoenvios.com.ar` como enlace `mailto:`, con reenvío gratuito a una casilla existente (lo configura `F-10` junto con el DNS, propuesta Cloudflare). Si no está listo al publicar, ese enlace no se muestra. El número de WhatsApp **no se escribe en el repositorio ni en la evidencia**: es un dato configurable que se carga al construir (variable de entorno del proyecto de Cloudflare Pages); si falta, el enlace de WhatsApp no se muestra. Antes de producción se reemplaza por un WhatsApp propio de motoEnvios cambiando sólo esa variable.
 4. **Tono e imagen:** los de la app (voz de `EXPERIENCE.md`, coatí y paleta de `DESIGN.md`), y la portada destaca primero a los Comercios.
 5. **Medición:** Cloudflare Web Analytics, gratuito y sin cookies (2026-12-12).
 6. **Requisitos para repartir:** tener una moto (no importa si es propia) y lo que hoy pide la app; motoEnvios no impone requisitos propios y la landing no menciona licencia ni seguro, que rige la legislación vigente (esquema tipo Uber, 2026-12-12).
 7. **Quién la construye** (`DEC-21`): el equipo de `@hemcaceres`, porque Fernando Chamorro no puede tomar tareas (`@hemcaceres`, 2026-12-12; ver también `DEC-17`). Revisa (`P-06`) otro agente que no la haya implementado.
+7. **Proveedor de hosting de la landing (2026-12-13):** Cloudflare Pages, gratuito. Motivo: el plan gratuito de AWS de la cuenta admite una sola app de Amplify (`T-001`). Descartadas: pasar Amplify a plan pago y meter la landing dentro de la app. Elegido por `@hemcaceres` en una tarjeta de decisión con esas tres opciones.
 
 ## Preguntas abiertas
 

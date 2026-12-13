@@ -13,3 +13,6 @@ Thumbs.db
 .harness-test-*/
 test-results/
 playwright-report/
+
+# Landing F-11 (build local)
+landing/dist/

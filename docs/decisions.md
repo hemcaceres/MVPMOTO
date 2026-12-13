@@ -135,7 +135,7 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
 
 ## DEC-19 — Landing page como sitio estático aparte en AWS Amplify (`F-11`)
 - **Fecha:** 2026-12-12
-- **Estado:** Propuesta. `@hemcaceres` eligió la opción (b) en conversación el 2026-12-12; queda firme al aprobar y mergear el PR de spec de `F-11`.
+- **Estado:** Aprobada (`@hemcaceres` eligió la opción (b) el 2026-12-12 y mergeó el PR #31 de spec de `F-11`, `e87d9ae`).
 - **Quién decide:** `@hemcaceres`.
 - **Contexto:** `@hemcaceres` quiere una landing en `motoenvios.com.ar` con enlaces para empezar a usar la app. La app Next.js ya corre en AWS Amplify (`DEC-16`) y su raíz `/` redirige a `/ingresar` sin sesión (`F-01`). `F-10` conecta el dominio y propone la app en `app.motoenvios.com.ar`. `DEC-18` y `DEC-20` son de `F-10`; `DEC-21` cubre `F-10` y `F-11`.
 - **Alternativas consideradas:** (a) ruta pública dentro de la misma app Next.js: un solo despliegue, pero cambia el comportamiento de `/` aprobado en `F-01`, cada cambio de texto redespliega la app y la página pasa por SSR y `proxy.ts`; (b) sitio estático en una carpeta propia del repositorio, servido por una segunda app de Amplify en el dominio raíz: despliegue y ciclo de cambios independientes, sin secretos ni base de datos y más liviano; (c) servicio de páginas de terceros (constructor visual): rápido de editar, pero fuera de AWS y del repositorio. Se propone (b).
@@ -157,3 +157,4 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
 - **Quién decide:** `@hemcaceres`.
 - **Contexto:** `DEC-17` ya registra que Fernando Chamorro terminó su participación en el proyecto. La propuesta original de esta decisión (PR #30) dejaba a su equipo como opción para `F-10`; `@hemcaceres` confirmó el 2026-12-12 que no puede tomar tareas.
 - **Resolución:** implementa el equipo de `@hemcaceres` (`@hemcaceres` y sus agentes) tanto `F-10` como `F-11`. Revisa (`P-06`) otro agente que no haya implementado los cambios. Las consolas (DNS, Amplify, Supabase, Mercado Pago, Brevo) las opera quien tenga las cuentas y cada despliegue lo confirma `@hemcaceres` en el momento (`DEC-17`).
+- **Cambio de proveedor (2026-12-13):** en `T-001` AWS rechazó crear la segunda app de Amplify porque el plan gratuito de la cuenta admite una sola. `@hemcaceres` eligió publicar la landing en **Cloudflare Pages** (gratuito, misma cuenta que el DNS de `DEC-20`), frente a pasar Amplify a plan pago o integrar la landing en la app. El resto de la decisión (sitio estático aparte en `landing/`) se mantiene.

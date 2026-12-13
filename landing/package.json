@@ -1,0 +1,13 @@
+{
+  "name": "motoenvios-landing",
+  "private": true,
+  "description": "Landing estática de motoEnvios (F-11). Sin dependencias.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test.mjs"
+  }
+}
