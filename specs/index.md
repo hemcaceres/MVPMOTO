@@ -26,7 +26,7 @@ Estados: Propuesta (proposed), Discovery, Especificada, Aprobada, En implementac
 - **Siguiente acción:**
   1. Seguimientos fuera de `F-09` registrados en su revisión: O-04 (funciones sin `search_path` fijo, asesor de Supabase) y O-05 (`mp_preference_id` vacío), y repetir la prueba de reembolso con un vendedor de prueba de Mercado Pago antes de cobrar de verdad.
   2. `F-10` (cambio de marca y dominio propio): implementa el equipo de `@hemcaceres` (`DEC-21`); `T-001`..`T-004` cuando `@hemcaceres` lo decida y `T-005` en adelante (mudanza de dominio), ya habilitados porque `F-09` está Verificada. Revisión independiente `P-06` y despliegue confirmado por `@hemcaceres`.
-  3. `F-11`: PR #39 mergeado en `main` (`f86ace0`). Falta completar `T-006` (recorrido `ac002-*.png`), corregir `REV-F11-I01` y confirmar `T-009`, y cambiar la rama de producción de Pages a `main`. El dominio (`T-007`) espera a `F-10`.
+  3. `F-11`: publicada en `https://motoenvios.com.ar` (Cloudflare Pages desde `main`; `www` redirige a la raíz). Faltan el recorrido `ac002` hasta «Elegir rol» con un email que no sea admin, y pasar los CTA a `https://app.motoenvios.com.ar` cuando `F-10` la deje operativa.
 
 ## Publicación
 

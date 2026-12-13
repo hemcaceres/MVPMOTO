@@ -134,3 +134,13 @@ Rol: Verifier (el mismo agente revisor independiente). Sólo se revisa lo correg
 - **Confirmaciones del revisor independiente (hilo «Revisar de forma independiente la landing F-11», 2026-12-13):** `ac003-whatsapp.png` es correcta (título, descripción e imagen con el dominio `motoenvios.pages.dev`, sin datos personales) y CI quedó en verde en `048827f` en los dos jobs. Con eso se confirman la vista previa de AC-003 y el CI de AC-005.
 - **JSON-LD (AC-003), validador público de Schema.org sobre `https://motoenvios.pages.dev/` (producción `f86ace0`):** detecta `Organization` (`name` motoEnvios, `url`, `logo` `apple-touch-icon.png`, `description`) con 0 errores y 0 advertencias. Captura: [ac003-jsonld-validator.jpg](artifacts/ac003-jsonld-validator.jpg).
 - **Pendiente para Verificada:** recorrido `ac002` hasta «Elegir rol» con un email que no sea admin (enmascarado), y AC-006 después de `F-10`.
+
+## `T-007`: dominio `motoenvios.com.ar` (2026-12-13)
+
+Rol: Developer (agente de `@hemcaceres`), operando el panel de Cloudflare desde su Chrome. `F-10` avisó que la zona está activa (plan Free, desde las 14:10 ART) y que la raíz y `www` quedaban libres.
+
+- **Raíz:** en Pages *motoenvios → Custom domains* se agregó `motoenvios.com.ar`. Cloudflare creó `CNAME @ → motoenvios.pages.dev` con proxy. No se tocaron los registros de `F-10` (MX y TXT de Email Routing, TXT `brevo-code`, DKIM, `_dmarc`, `app` ni la validación de ACM).
+- **`www`:** registro `CNAME www → motoenvios.com.ar` con proxy, y una *Redirect Rule* creada desde la plantilla «Redirect from WWW to root»: patrón `http*://www.motoenvios.com.ar/*` → `https://motoenvios.com.ar/${2}`, código `301`, conservando la query string.
+- **URL del sitio:** se borró la variable temporal `LANDING_SITE_URL`, así que el sitio vuelve al valor por defecto `https://motoenvios.com.ar`, y se reintentó el despliegue de producción (`main`, *success*).
+- **Comprobación en Chrome:** el entorno del agente no puede abrir el dominio por su política de red, así que no hay `curl -I`. `http://www.motoenvios.com.ar/?prueba=1` y `https://www.motoenvios.com.ar/?prueba=2` terminan en `https://motoenvios.com.ar/?prueba=2`. En el primer intento, apenas creada la regla, `www` dio 522 hasta que la regla se propagó. `https://motoenvios.com.ar/` muestra la landing con HTTPS ([ac006-dominio.jpg](artifacts/ac006-dominio.jpg)) y `sitemap.xml` lista `https://motoenvios.com.ar/`.
+- **CTA:** siguen apuntando a `https://main.d3eetjkveshnd5.amplifyapp.com` porque `F-10` indicó que `app.motoenvios.com.ar` todavía no está operativa. Cuando lo esté, se cambia `LANDING_APP_URL` en Pages y se repite `ac002`.
