@@ -66,7 +66,8 @@ Rama `claude/project-thread-xxmzh5` sobre `main` @ `79bc266`. Comandos en el ent
 - **AC-001:** pantallas de cliente y de Administrador con el nombre nuevo (capturas anteriores y [envío](artifacts/ac004-telefono-envio-buscando.png)).
 - **AC-004 / AC-007:** avisos reactivados en la PWA nueva ([captura](artifacts/ac004-telefono-avisos-activos.png)). Pedido de prueba pagado en sandbox con comprador de prueba: `pagos` último registro `approved` 20:06:54Z; `tareas_salientes` `push_cliente` → `hecha` 20:07:00Z; `net._http_response` 20:07:00Z → `200 {"ok":true,"data":{"tomadas":1,"completadas":1,"reintentadas":0,"fallidas":0,…}}` desde la URL nueva de `despacho_config`. Notificación «¡Pago acreditado!» recibida con origen «motoEnvios · app.motoenvios.com.ar» ([captura](artifacts/ac004-telefono-push-pago-acreditado.png)).
 - El pedido queda «Buscando» y expirará; su reembolso automático fallará por la limitación ya aceptada de la cuenta de prueba de Mercado Pago (ver `F-09`), no por `F-10`.
-- **Pendiente:** quitar `https://main.d3eetjkveshnd5.amplifyapp.com/**` de *Redirect URLs* (pedido a `@hemcaceres`) y revisión independiente `T-009`.
+- 17:09 ART `@hemcaceres` quitó `https://main.d3eetjkveshnd5.amplifyapp.com/**` de *Redirect URLs*: queda sólo `https://app.motoenvios.com.ar/**`; *Site URL* `https://app.motoenvios.com.ar`.
+- **Pendiente:** revisión independiente `T-009`.
 
 
 ## Revisión independiente `P-06` (`T-009`), 2026-12-13
