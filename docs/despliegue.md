@@ -172,3 +172,52 @@ Un envío pagado sin motociclista expira a los 10 minutos y encola un reembolso 
 - **Tiles de OpenStreetMap:** no admiten uso comercial ni intensivo.
 - **`pg_net`:** marcado en beta por Supabase.
 
+
+## Landing `motoenvios.com.ar` (F-11)
+
+Sitio estático aparte de la app ([F-11](../specs/F-11/spec.md), `DEC-19`). Código en [landing/](../landing/README.md); no usa secretos ni Supabase.
+
+### Construir y ver localmente
+
+```bash
+node landing/build.mjs     # genera landing/dist/
+node landing/test.mjs      # pruebas de contenido, enlaces, SEO y peso
+npx http-server landing/dist -p 8099   # abrir http://127.0.0.1:8099/
+```
+
+Las zonas habilitadas se editan en [landing/zonas.json](../landing/zonas.json). Las variables `LANDING_*` están en [landing/README.md](../landing/README.md).
+
+### Verificación técnica `T-001`: segunda app de Amplify en el mismo repositorio
+
+Objetivo: que una segunda app de Amplify construya sólo `landing/` sin tocar el build de la app. La app actual sigue leyendo el [amplify.yml](../amplify.yml) de la raíz; la landing tiene el suyo en [landing/amplify.yml](../landing/amplify.yml) (formato monorepo, `appRoot: landing`).
+
+1. Amplify (región `us-east-2`) → *Create new app* → *GitHub* → `hemcaceres/mvpmoto`, rama `main`.
+2. Marcar *Mi aplicación es un Monorepo* y escribir `landing` como carpeta raíz.
+3. En *Build settings*, revisar qué comandos muestra Amplify. Lo esperado es `node build.mjs` y `node test.mjs` con salida `dist`. Si muestra `npm ci` / `npm run build` (los de la app), **no desplegar** y avisar: hay que pasar al plan B.
+4. Nombre de la app: `motoenvios-landing`. Variables de entorno (*Advanced settings*), todas opcionales:
+
+   | Variable | Valor |
+   |---|---|
+   | `AMPLIFY_MONOREPO_APP_ROOT` | `landing` (Amplify la crea solo al marcar monorepo) |
+   | `LANDING_APP_URL` | URL vigente de la app: hoy `https://main.d3eetjkveshnd5.amplifyapp.com`; con `F-10`, `https://app.motoenvios.com.ar` |
+   | `LANDING_WHATSAPP` | número provisorio, sólo dígitos con `549…` (no se escribe en el repositorio ni en la evidencia) |
+   | `LANDING_CONTACT_EMAIL` | `hola@motoenvios.com.ar`, cuando el reenvío de `F-10` funcione |
+   | `LANDING_CF_ANALYTICS_TOKEN` | token del sitio en Cloudflare Web Analytics (ver abajo) |
+
+5. *Guardar y desplegar*. Después: *Branch settings* de `main` → desactivar *Auto build* y *Previews* (los siguientes deploys se disparan a mano con *Run build*).
+6. Comprobar: el log del build muestra `F-11 landing: … casos OK`; la URL `https://main.<id>.amplifyapp.com` muestra la landing; la app existente no cambió (su último deploy sigue igual).
+
+**Plan B** si Amplify no toma `landing/amplify.yml`: convertir el `amplify.yml` de la raíz al formato monorepo con dos entradas, o publicar la landing con *Deploy without Git* (subir `landing/dist` en un zip). Cualquiera de los dos se consulta antes, porque toca el build de la app o cambia la forma de desplegar acordada en `F-11` (se reabre `DEC-19`).
+
+### Medición con Cloudflare Web Analytics
+
+Cloudflare → *Analytics & Logs* → *Web Analytics* → *Add a site* → `motoenvios.com.ar` → elegir el fragmento JavaScript. Copiar sólo el valor de `token` del fragmento a `LANDING_CF_ANALYTICS_TOKEN` en Amplify y hacer deploy. Es gratuito y no usa cookies. Sin esa variable, la página no carga ningún script.
+
+### Dominio raíz y `www` (`T-007`, después de `F-10`)
+
+Requiere que `F-10` haya delegado `motoenvios.com.ar` a Cloudflare y la zona esté activa.
+
+1. Amplify → `motoenvios-landing` → *Hosting* → *Custom domains* → *Add domain* → `motoenvios.com.ar`. Marcar la raíz y `www`, con `www` redirigido a la raíz. Certificado administrado por Amplify.
+2. Amplify muestra los registros a crear: uno de verificación del certificado (`CNAME`) y los de la raíz y `www`. Cargarlos en Cloudflare → DNS en modo **DNS only** (nube gris). En la raíz, Cloudflare acepta `CNAME` (lo aplana).
+3. Esperar el estado *Available* en Amplify. Cambiar `LANDING_APP_URL` a `https://app.motoenvios.com.ar` y hacer deploy.
+4. Comprobar con `curl -I http://motoenvios.com.ar`, `curl -I https://www.motoenvios.com.ar` (ambos redirigen a `https://motoenvios.com.ar/`) y `curl -I https://motoenvios.com.ar` (`200`).
