@@ -99,6 +99,23 @@ export function construirCuerpoOrderMp(input: CrearCobroMpInput) {
  * El estado sale de la transacción de pago (`approved`, `rejected`, `pending`, `in_process`,
  * `cancelled`, `refunded`, ...), que usa el mismo vocabulario que la API de pagos.
  */
+/**
+ * La API de Orders informa el pago con estados propios (`processed`, `failed`, ...).
+ * El resto de la app (RPC procesar_pago_mercadopago, pantallas) usa los de la API de pagos.
+ */
+export function normalizarEstadoPagoOrderMp(estado: unknown): string {
+  const e = typeof estado === 'string' ? estado.trim().toLowerCase() : '';
+  if (!e) return 'unknown';
+  if (e === 'processed' || e === 'accredited' || e === 'approved') return 'approved';
+  if (e === 'failed' || e === 'rejected') return 'rejected';
+  if (e === 'canceled' || e === 'cancelled' || e === 'expired') return 'cancelled';
+  if (e === 'refunded') return 'refunded';
+  if (e === 'created' || e === 'processing' || e === 'action_required' || e === 'at_terminal') {
+    return 'pending';
+  }
+  return e;
+}
+
 export function pagoDesdeOrderMp(
   order: Omit<OrderResponse, 'api_response'>,
   orderIdPedido: string
@@ -113,7 +130,7 @@ export function pagoDesdeOrderMp(
     montoMpACentavos(pago.amount) ??
     montoMpACentavos(order.total_amount) ??
     0;
-  const estado = String(pago.status ?? order.status ?? 'unknown').trim().toLowerCase();
+  const estado = normalizarEstadoPagoOrderMp(pago.status ?? order.status);
 
   return {
     mpPaymentId: String(pago.id),

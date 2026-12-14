@@ -7,6 +7,7 @@ import {
   crearCobroMpLive,
   duracionIsoMinutos,
   ejecutarReembolsoMpLive,
+  normalizarEstadoPagoOrderMp,
   normalizarEstadoReembolsoMp,
   obtenerCobroMpLive,
   pagoDesdeOrderMp,
@@ -64,7 +65,8 @@ async function run() {
     transactions: {
       payments: [
         { id: 'PAY01VIEJO', status: 'rejected', status_detail: 'cc_rejected_other_reason', amount: '2500.50' },
-        { id: 'PAY01NUEVO', status: 'approved', status_detail: 'accredited', amount: '2500.50', paid_amount: '2500.50' },
+        // La API de Orders informa el pago aprobado como `processed` (visto en la prueba T-007).
+        { id: 'PAY01NUEVO', status: 'processed', status_detail: 'accredited', amount: '2500.50', paid_amount: '2500.50' },
       ],
     },
   };
@@ -86,11 +88,20 @@ async function run() {
       status_detail: 'rejected_by_issuer',
       external_reference: ENVIO,
       total_amount: '100.00',
-      transactions: { payments: [{ id: 'PAY01REJ', status: 'rejected', status_detail: 'cc_rejected_other_reason' }] },
+      transactions: { payments: [{ id: 'PAY01REJ', status: 'failed', status_detail: 'cc_rejected_other_reason' }] },
     },
     'ORDTST01REJ'
   );
   assert.equal(rechazada?.estado, 'rejected');
+
+  // Estados de pago de la API de Orders → estados que usa la app
+  assert.equal(normalizarEstadoPagoOrderMp('processed'), 'approved');
+  assert.equal(normalizarEstadoPagoOrderMp('failed'), 'rejected');
+  assert.equal(normalizarEstadoPagoOrderMp('canceled'), 'cancelled');
+  assert.equal(normalizarEstadoPagoOrderMp('expired'), 'cancelled');
+  assert.equal(normalizarEstadoPagoOrderMp('action_required'), 'pending');
+  assert.equal(normalizarEstadoPagoOrderMp('refunded'), 'refunded');
+  assert.equal(normalizarEstadoPagoOrderMp(undefined), 'unknown');
   assert.equal(rechazada?.montoCentavos, 10000, 'sin paid_amount ni amount usa total_amount');
 
   assert.equal(
