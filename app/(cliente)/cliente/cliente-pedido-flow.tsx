@@ -175,7 +175,7 @@ export function ClientePedidoFlow({
     }
 
     origenTimerRef.current = setTimeout(async () => {
-      const res = await buscarDireccionesAction(val);
+      const res = await buscarDireccionesAction(val, origenPunto ?? centroMapa);
       if (!res.ok) {
         setOrigenSugerencias([]);
         setOrigenBusquedaError(res.error.message);
@@ -219,7 +219,7 @@ export function ClientePedidoFlow({
     }
 
     destinoTimerRef.current = setTimeout(async () => {
-      const res = await buscarDireccionesAction(val);
+      const res = await buscarDireccionesAction(val, origenPunto ?? centroMapa);
       if (!res.ok) {
         setDestinoSugerencias([]);
         setDestinoBusquedaError(res.error.message);

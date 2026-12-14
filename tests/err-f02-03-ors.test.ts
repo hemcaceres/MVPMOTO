@@ -250,7 +250,32 @@ async function testFetchOrsTimeoutLanzaOrsIndisponible() {
   }
 }
 
+// F-12: el buscador no se limita a un radio fijo alrededor de Puerto Iguazú; el foco sólo prioriza.
+async function testAutocompleteSinRadioFijoConFoco() {
+  const originalFetch = globalThis.fetch;
+  const urls: string[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    urls.push(String(input));
+    return new Response(JSON.stringify({ features: [] }), { status: 200 });
+  }) as typeof fetch;
+  try {
+    await autocompleteDireccionLive('Eldorado', 'test-key', { foco: { lat: -26.4, lng: -54.63 } });
+    await autocompleteDireccionLive('Eldorado', 'test-key');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  const conFoco = new URL(urls[0]).searchParams;
+  assert.equal(conFoco.get('boundary.country'), 'AR');
+  assert.equal(conFoco.get('boundary.circle.radius'), null, 'sin radio fijo');
+  assert.equal(conFoco.get('focus.point.lat'), '-26.4');
+  assert.equal(conFoco.get('focus.point.lon'), '-54.63');
+  const sinFoco = new URL(urls[1]).searchParams;
+  assert.equal(sinFoco.get('focus.point.lat'), null);
+  assert.equal(sinFoco.get('boundary.circle.lat'), null);
+}
+
 async function run() {
+  await testAutocompleteSinRadioFijoConFoco();
   await testBuscarDireccionesRequiereSesion();
   await testCotizarEnvioValidaRolYZonaAntesDeOrs();
   await testFetchOrsTimeoutLanzaOrsIndisponible();

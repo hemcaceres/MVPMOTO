@@ -11,7 +11,10 @@ function getOrsConfig(): { mode: 'stub' | 'live'; apiKey: string } {
   return { mode, apiKey };
 }
 
-export async function autocompleteDireccion(query: string): Promise<SugerenciaDireccion[]> {
+export async function autocompleteDireccion(
+  query: string,
+  foco?: LatLng | null
+): Promise<SugerenciaDireccion[]> {
   const trimmed = query.trim();
   if (trimmed.length < 3) {
     return [];
@@ -26,7 +29,7 @@ export async function autocompleteDireccion(query: string): Promise<SugerenciaDi
 
   const { mode, apiKey } = getOrsConfig();
   if (mode === 'live') {
-    return autocompleteDireccionLive(trimmed, apiKey);
+    return autocompleteDireccionLive(trimmed, apiKey, { foco });
   }
 
   return autocompleteDireccionStub(trimmed);
