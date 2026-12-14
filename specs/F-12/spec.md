@@ -22,63 +22,82 @@
 
 ## Alcance y exclusiones
 
-> Borrador del 2026-12-14. Los puntos marcados **(pendiente P-n)** dependen de las preguntas abiertas y llevan la recomendación del agente; se confirman o corrigen con las respuestas de `@hemcaceres`.
-
 - **Incluye:**
   1. **Ciudades como dato.** Una lista de ciudades, cada una con nombre, provincia, polígono de Zona de servicio, centro y zoom del mapa, y estado (activa o pausada). Puerto Iguazú se crea a partir de la configuración actual (mismo polígono y tarifas), sin cambiar el comportamiento de hoy.
   2. **Alta y edición desde el panel.** El Administrador crea una ciudad, dibuja su zona en el mapa (reutilizando el editor de `F-08`), la activa o la pausa. Pausar una ciudad impide pedidos nuevos allí; los envíos en curso terminan normalmente.
   3. **Tarifas por ciudad.** Precio por km, precio mínimo, recargo y franjas críticas, cargo de cancelación y porcentaje de comisión pasan a ser de cada ciudad; al crear una ciudad se copian de otra. Las reglas generales (radio y tiempos de ofertas, expiraciones, suspensiones, intentos de PIN) siguen siendo únicas.
   4. **Ciudad de cada envío.** La cotización resuelve la ciudad por el punto de Origen; el envío guarda su ciudad y el precio se calcula con las tarifas de esa ciudad (el Precio congelado de `F-02` no cambia).
   5. **Fuera de zona.** Si el Origen no está en ninguna ciudad activa: «Todavía no llegamos a tu zona», con la lista de ciudades habilitadas. Si el Destino está fuera de la ciudad del Origen: no se permite (sin envíos entre ciudades).
-  6. **Textos y mapa sin ciudad fija.** Los textos que hoy dicen «Puerto Iguazú» usan el nombre de la ciudad que corresponda (la del envío, la del Comercio o la detectada) o un texto neutro. El mapa se centra en la ubicación del usuario si dio permiso; si no, en su ciudad o en la primera ciudad activa.
-  7. **Panel de Administrador con filtro por ciudad** en monitoreo, envíos y liquidaciones (pendiente P-4).
-  8. **Ciudad en el número de comprobante** (idea de `@hemcaceres`, 2026-12-14). Cada ciudad tiene un código corto de 3 letras, único y fijo, que el Administrador carga al crearla (por ejemplo `IGU` para Puerto Iguazú). El número pasa de `ME-` + 8 caracteres del envío (formato que deja `F-14`) a `ME-<código>-` + 8 caracteres, por ejemplo `ME-IGU-1A2B3C4D`, en el comprobante del Cliente y en su versión del panel de Admin. Los envíos anteriores quedan con la ciudad asignada por la migración (Puerto Iguazú).
+  6. **Motociclistas sin ciudad fija.** Reciben ofertas por cercanía GPS como hoy (`F-03`), pero sólo de envíos de la ciudad activa donde están ubicados; si se mueven a otra ciudad habilitada, reciben las de esa.
+  7. **Textos y mapa sin ciudad fija.** Los textos que hoy dicen «Puerto Iguazú» usan el nombre de la ciudad que corresponda (la del envío, la del Comercio o la detectada) o un texto neutro. El mapa se centra en la ubicación del usuario si dio permiso; si no, en su ciudad o en la primera ciudad activa.
+  8. **Panel de Administrador con filtro por ciudad** en monitoreo, envíos y liquidaciones. Un solo tipo de Administrador ve todas las ciudades.
+  9. **Ciudad en el número de comprobante** (idea de `@hemcaceres`, 2026-12-14). Cada ciudad tiene un código corto de 3 letras, único y fijo, que el Administrador carga al crearla (por ejemplo `IGU` para Puerto Iguazú). El número pasa de `ME-` + 8 caracteres del envío (formato que deja `F-14`) a `ME-<código>-` + 8 caracteres, por ejemplo `ME-IGU-1A2B3C4D`, en el comprobante del Cliente y en su versión del panel de Admin. Los envíos anteriores quedan con la ciudad asignada por la migración (Puerto Iguazú).
 - **Excluye:**
   - Envíos entre ciudades o interurbanos.
   - Monedas, idiomas o husos horarios distintos (toda la Argentina usa `America/Argentina/Buenos_Aires`).
-  - Sincronizar automáticamente `landing/zonas.json` con la lista de ciudades de la app (pendiente P-6).
+  - Sincronizar automáticamente `landing/zonas.json` con la lista de ciudades de la app: al abrir una ciudad se edita a mano (`F-11`).
+  - Administradores limitados a una ciudad.
   - Abrir una ciudad real con clientes: la salida suave en Puerto Iguazú sigue siendo una decisión aparte.
   - Cambios en pagos de Mercado Pago (los toca `F-13`).
 
 ## Comportamiento y aceptación
 
-> Se completan con escenarios y método de comprobación cuando `@hemcaceres` responda las preguntas abiertas.
+Datos 100 % sintéticos en local (Docker) y, en `T-006`, cuentas de prueba en `app.motoenvios.com.ar`.
 
-- **AC-001** — Sin regresión en Puerto Iguazú: con la migración aplicada, una cotización y un envío dentro de la zona actual dan el mismo precio y el mismo resultado que antes.
-- **AC-002** — Alta de ciudad: el Administrador crea una ciudad de prueba con su zona y tarifas; una cotización dentro de esa zona se acepta y usa sus tarifas.
-- **AC-003** — Fuera de zona: un Origen fuera de toda ciudad activa muestra el mensaje y la lista de ciudades; un Destino en otra ciudad se rechaza.
-- **AC-004** — Ciudad pausada: no acepta pedidos nuevos; un envío en curso en esa ciudad termina normalmente.
-- **AC-005** — Textos y mapa: en ninguna pantalla aparece «Puerto Iguazú» fijo; el mapa abre centrado según la regla del punto 6.
-- **AC-006** — Ofertas: un Motociclista en la ciudad de prueba recibe ofertas de esa ciudad y no de otra (pendiente P-5).
-- **AC-008** — Comprobante: un envío entregado en la ciudad de prueba muestra `ME-<código de esa ciudad>-…` en el comprobante del Cliente y del Admin; uno de Puerto Iguazú muestra `ME-IGU-…`.
-- **AC-007** — Regresión: CI `pr-checks` en verde.
+- **AC-001** — Sin regresión en Puerto Iguazú.
+  - Condición: base con la migración aplicada; Puerto Iguazú creada desde `config`.
+  - Acción: cotizar y crear un envío de Comercio y uno de Particular dentro de la zona actual.
+  - Resultado: mismo precio, recargo y estados que antes; los envíos existentes quedan con ciudad Puerto Iguazú.
+  - Comprobación: suites de RPC existentes de `F-02`..`F-07` en verde y caso nuevo comparando precios antes y después.
+- **AC-002** — Alta de ciudad.
+  - Acción: el Administrador crea una ciudad de prueba (nombre, provincia, código de 3 letras, zona dibujada, tarifas copiadas de Puerto Iguazú y luego cambiadas) y la activa.
+  - Resultado: una cotización dentro de esa zona se acepta y usa sus tarifas; el código repetido o con formato inválido se rechaza.
+  - Comprobación: prueba de RPC y E2E del panel con capturas en `artifacts/`.
+- **AC-003** — Fuera de zona.
+  - Acción: cotizar con Origen fuera de toda ciudad activa; cotizar con Origen en una ciudad y Destino en otra.
+  - Resultado: el primero muestra «Todavía no llegamos a tu zona» y la lista de ciudades activas; el segundo se rechaza con un mensaje claro.
+  - Comprobación: prueba de RPC y E2E de cotización con captura 390×844.
+- **AC-004** — Ciudad pausada.
+  - Acción: pausar la ciudad de prueba con un envío en curso.
+  - Resultado: no acepta cotizaciones nuevas ni aparece en la lista de ciudades activas; el envío en curso termina normalmente.
+  - Comprobación: prueba de RPC.
+- **AC-005** — Textos y mapa.
+  - Resultado: ninguna pantalla muestra «Puerto Iguazú» fijo; los textos usan la ciudad que corresponde o un texto neutro, y el mapa abre centrado según el punto 7.
+  - Comprobación: `grep` sin coincidencias fuera de datos y migraciones históricas, y capturas 390×844 de Cliente, Motociclista y Admin.
+- **AC-006** — Ofertas por ciudad.
+  - Condición: dos ciudades activas con un envío buscando Motociclista en cada una.
+  - Resultado: un Motociclista disponible dentro de una ciudad recibe sólo la oferta de esa ciudad.
+  - Comprobación: prueba de RPC de ofertas con dos ciudades.
+- **AC-007** — Regresión: CI `pr-checks` en verde sobre el sha del PR de implementación.
+- **AC-008** — Comprobante.
+  - Resultado: un envío entregado en la ciudad de prueba muestra `ME-<código>-…` en el comprobante del Cliente y del Admin; uno de Puerto Iguazú muestra `ME-IGU-…`.
+  - Comprobación: prueba de RPC y captura del comprobante.
 
-## Diseño y dependencias (borrador)
+## Diseño y dependencias
 
-- **Datos:** tabla nueva `public.ciudades` (nombre, provincia, `zona_servicio` `geography(Polygon)`, centro, zoom, activa y tarifas propias) y columna `ciudad_id` en `envios` y `cotizaciones`. `public.config` conserva las reglas generales. Migración `0023` (y `0024` si hace falta), no destructiva, que crea Puerto Iguazú desde `config` y asigna los envíos existentes. Decisión de modelo en `DEC-22`.
-- **RPC:** `punto_en_zona_servicio`, `cotizar_envio` y `crear_envio` resuelven la ciudad por el Origen; RPC nuevas de Admin para listar, crear, editar y pausar ciudades, con la misma auditoría de `F-08`.
+- **Datos:** tabla nueva `public.ciudades` (nombre, provincia, código de 3 letras único, `zona_servicio` `geography(Polygon)`, centro, zoom, activa y tarifas propias) y columna `ciudad_id` en `envios` y `cotizaciones`. `public.config` conserva las reglas generales. Migración `0023` (y `0024` si hace falta), no destructiva, que crea Puerto Iguazú desde `config` y asigna los envíos existentes. Decisión de modelo en `DEC-22`.
+- **RPC:** `punto_en_zona_servicio`, `cotizar_envio` y `crear_envio` resuelven la ciudad por el Origen; RPC nuevas de Admin para listar, crear, editar y pausar ciudades, con la misma auditoría de `F-08`; `obtener_ofertas_cercanas` filtra por la ciudad donde está el Motociclista; RPC pública de lista de ciudades activas para el mensaje de fuera de zona.
 - **Comprobante:** el número se sigue calculando al vuelo en `obtener_comprobante_envio` (`0020`) y su versión de Admin (`0022`), ahora con el código de la ciudad del envío. `F-14` cambia antes el prefijo `MM-` por `ME-`; esta feature agrega el código.
 - **Costos:** sin servicios nuevos; todo en los planes gratuitos actuales.
 - **Dependencias:** `F-02`, `F-03`, `F-08` y `F-10` Verificadas. Coordinación con `F-13` (migraciones `0025+`, `modules/pagos`).
 
 ## Preguntas resueltas
 
-1. **Ciudad en el número de comprobante: sí.** `@hemcaceres` (2026-12-14, hilo de `F-14`): «Ok con ME hasta hacerla multi ciudad». `F-14` usa `ME-` y esta feature agrega el código de ciudad (punto 8 del alcance, `AC-008`).
+1. **Ciudad en el número de comprobante: sí.** `@hemcaceres` (2026-12-14, hilo de `F-14`): «Ok con ME hasta hacerla multi ciudad». `F-14` usa `ME-` y esta feature agrega el código de ciudad (punto 9 del alcance, `AC-008`).
 2. **P-1 — Quién habilita una ciudad:** el Administrador desde el panel (nombre, provincia, zona dibujada, activa/pausada), sin programador. `@hemcaceres`, 2026-12-14 («Si a todo», sobre la recomendación).
 3. **P-2 — Tarifas:** por ciudad (precio por km, mínimo, recargo y franjas críticas, cargo de cancelación y comisión), copiadas de otra ciudad al crearla; reglas generales únicas. `@hemcaceres`, 2026-12-14.
 4. **P-3 — Fuera de zona:** «Todavía no llegamos a tu zona» con la lista de ciudades habilitadas; Origen y Destino en la misma ciudad, sin envíos entre ciudades. `@hemcaceres`, 2026-12-14.
+5. **P-4 — Administradores:** un solo tipo de Administrador que ve todas las ciudades, con filtro por ciudad; administradores por ciudad quedan para más adelante. `@hemcaceres`, 2026-12-14 («Si a todo»).
+6. **P-5 — Motociclistas:** sin ciudad fija; ofertas por cercanía GPS sólo de la ciudad donde están. `@hemcaceres`, 2026-12-14.
+7. **P-6 — Landing:** no se sincroniza sola; `landing/zonas.json` se edita a mano al abrir una ciudad. `@hemcaceres`, 2026-12-14.
 
 ## Preguntas abiertas
 
-Preguntas para `@hemcaceres`, con la recomendación del agente:
-
-1. **P-4 — ¿Administradores por ciudad?** Recomendación: por ahora un solo tipo de Administrador que ve todas las ciudades, con filtro por ciudad; administradores limitados a una ciudad quedan para más adelante.
-2. **P-5 — ¿El Motociclista queda atado a una ciudad?** Recomendación: no; recibe ofertas por cercanía GPS como hoy, y la búsqueda se limita a envíos de la ciudad donde está.
-3. **P-6 — ¿La landing se actualiza sola con las ciudades activas?** Recomendación: no por ahora; se sigue editando `landing/zonas.json` a mano al abrir una ciudad.
+Ninguna.
 
 ## Aprobación del contrato
 
-- **Estado:** Propuesta, pendiente de respuestas y de aprobación de `@hemcaceres` en el PR de spec (`DEC-13`).
+- **Estado:** Especificada, pendiente de aprobación de `@hemcaceres` en el PR #51 de spec (`DEC-13`): comenta su aprobación y mergea. `DEC-22` queda aprobada con ese merge.
 - **Referencia:** pedido de `@hemcaceres` en conversación el 2026-12-14. Ese pedido inicia la propuesta; no aprueba este contrato ni autoriza implementar o desplegar.
 
 El estado se consulta en el [catálogo](../index.md); el detalle en [tareas](tasks.md) y las comprobaciones en [evidencia](evidence.md).

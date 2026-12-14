@@ -161,8 +161,8 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
 
 ## DEC-22 — Modelo de ciudades (`F-12`)
 - **Fecha:** 2026-12-14
-- **Estado:** Propuesta (pendiente de las respuestas de `@hemcaceres` a las preguntas abiertas de `F-12` y del merge del PR de spec).
+- **Estado:** Propuesta; se aprueba con el merge del PR #51 de spec de `F-12` por `@hemcaceres`.
 - **Quién decide:** `@hemcaceres`.
 - **Contexto:** hoy `public.config` (`id = 1`) guarda un único polígono de Zona de servicio y una única tarifa. La marca apunta a toda la Argentina y Puerto Iguazú es sólo la primera ciudad.
-- **Alternativas:** (a) tabla `ciudades` con zona, centro de mapa, estado y tarifas propias, y `config` sólo para reglas generales; (b) varias zonas dentro de `config` con tarifas únicas; (c) un proyecto o despliegue por ciudad. (b) no permite precios por ciudad y (c) multiplica costos y operación.
+- **Alternativas:** (a) tabla `ciudades` con código corto, zona, centro de mapa, estado y tarifas propias, y `config` sólo para reglas generales; (b) varias zonas dentro de `config` con tarifas únicas; (c) un proyecto o despliegue por ciudad. (b) no permite precios por ciudad y (c) multiplica costos y operación.
 - **Resolución propuesta:** (a), con migración no destructiva que crea Puerto Iguazú desde la configuración actual.
