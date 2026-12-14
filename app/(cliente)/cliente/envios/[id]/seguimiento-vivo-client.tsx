@@ -22,7 +22,7 @@ import {
 } from '@/modules/envios/actions';
 import {
   cancelarEnvioClienteAction,
-  crearPreferenciaPagoEnvioAction,
+  crearCobroPagoEnvioAction,
 } from '@/modules/pagos/actions';
 import type { EnvioClienteResumen, EstadoEnvio, LatLng } from '@/modules/envios/types';
 import { TiempoTranscurrido } from './tiempo-transcurrido';
@@ -430,16 +430,16 @@ export function SeguimientoVivoClient({
     setReintentarPending(true);
     setAccionError(null);
     try {
-      const res = await crearPreferenciaPagoEnvioAction(initialEnvio.id);
+      const res = await crearCobroPagoEnvioAction(initialEnvio.id);
       if (!res.ok) {
         setAccionError(res.error.message);
         await refrescarSeguimiento();
         return;
       }
-      if (res.data.initPoint.startsWith('http://') || res.data.initPoint.startsWith('https://')) {
-        window.location.assign(res.data.initPoint);
+      if (res.data.checkoutUrl.startsWith('http://') || res.data.checkoutUrl.startsWith('https://')) {
+        window.location.assign(res.data.checkoutUrl);
       } else {
-        router.push(res.data.initPoint);
+        router.push(res.data.checkoutUrl);
       }
     } catch {
       setAccionError('Sin conexión. Intentá otra vez.');

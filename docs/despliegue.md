@@ -90,7 +90,7 @@ Registrar resultados y capturas en [evidence.md](../specs/F-09/evidence.md) (`T-
 | `SUPABASE_SERVICE_ROLE_KEY` | Servidor (runtime) | Supabase → *API Keys* → *Secret key* (`sb_secret_…`), copiada de panel a panel |
 | `DISPATCH_SECRET` | Servidor (runtime) | `select encode(extensions.gen_random_bytes(32), 'hex');` en el SQL Editor |
 | `ORS_MODE` / `ORS_API_KEY` | Servidor (runtime) | `live` / clave del portal de HeiGIT (openrouteservice) |
-| `MP_MODE` / `MP_ACCESS_TOKEN` | Servidor (runtime) | `live` / *Access Token* de **Prueba** de la app de Mercado Pago |
+| `MP_MODE` / `MP_ACCESS_TOKEN` | Servidor (runtime) | `live` / *Access Token* de **Prueba** de la app «motoEnvios» (API de Orders, `F-13`) |
 | `MP_WEBHOOK_SECRET` | Servidor (runtime) | Clave secreta que da MP al guardar el webhook |
 | `WEBPUSH_MODE` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Servidor (runtime) | `live` / clave privada VAPID / `mailto:soporte@motoenvios.com.ar` desde `F-10` |
 | `_LIVE_UPDATES` | Build | Lo crea Amplify al fijar Node 22 |
@@ -101,8 +101,7 @@ Registrar resultados y capturas en [evidence.md](../specs/F-09/evidence.md) (`T-
 
 - **OpenRouteService:** cuenta en el portal de HeiGIT (`openrouteservice.org/dev`); la clave aparece en el panel de la cuenta. La app usa `api.heigit.org` (`api.openrouteservice.org` está deprecado).
 - **VAPID (Web Push):** `npx -y web-push generate-vapid-keys`. Si no hay terminal (CloudShell no está disponible en cuentas AWS nuevas en verificación), se generan en la consola del navegador, en una página `https`, con WebCrypto P-256 (pública = punto sin comprimir en base64url, privada = `d` del JWK); `web-push` las acepta. Las claves no pasan por el chat.
-- **Mercado Pago (sandbox):** en *Developers* → *Crear aplicación*: Pagos online, Checkout Pro, *API de Preferences* (MP avisa que se discontinuará: migrar a Orders es trabajo futuro). Usar las credenciales de **Prueba**. Para que el reembolso funcione en sandbox, la app debe crearse en una cuenta **vendedor de prueba**: con una app en la cuenta real, MP cobra, pero rechaza el reembolso con `401 Unauthorized use of live credentials` (ver evidencia de `T-008`).
-- **Webhook de Mercado Pago:** *Webhooks* → *Configurar notificaciones*, URL `APP_BASE_URL/api/mercadopago`, evento **Pagos**, guardar y copiar la clave secreta a `MP_WEBHOOK_SECRET`. Requiere el sitio **sin contraseña** de Amplify: el basic auth bloquea las notificaciones.
+- **Mercado Pago (sandbox):** ver la sección [Mercado Pago con la API de Orders (F-13)](#mercado-pago-con-la-api-de-orders-f-13). Antes de `F-13` se usaba la app «motoMandado» con la API de Preferencias; su reembolso fallaba con `401 Unauthorized use of live credentials` porque no se usaba una cuenta vendedor de prueba (evidencia de `F-09` `T-008`).
 
 ## Deploy y acceso
 
@@ -277,3 +276,47 @@ Requiere que `F-10` haya delegado `motoenvios.com.ar` a Cloudflare y que la zona
 2. `www`: en DNS, registro `CNAME www → motoenvios.com.ar` con proxy activado (nube naranja). En *Rules* → *Redirect Rules* → plantilla *Redirect from WWW to root*, con código `301`.
 3. Cambiar `LANDING_APP_URL` a `https://app.motoenvios.com.ar` y volver a desplegar.
 4. Comprobar con `curl -I http://motoenvios.com.ar` y `curl -I https://www.motoenvios.com.ar` (ambos redirigen a `https://motoenvios.com.ar/`) y `curl -I https://motoenvios.com.ar` (`200`).
+
+## Mercado Pago con la API de Orders (F-13)
+
+El cobro usa Checkout Pro via la **API de Orders** (`DEC-23`): la app crea una Order (`POST /v1/orders`), redirige al `checkout_url`, el webhook consulta la Order (`GET /v1/orders/{id}`) y el despachador reembolsa con `POST /v1/orders/{id}/refund`. Sólo credenciales de prueba hasta producción.
+
+### 1. App de prueba en Mercado Pago
+
+1. [Tus integraciones](https://www.mercadopago.com.ar/developers/panel/app) → *Crear aplicación*: nombre `motoEnvios`, *Pagos online*, *Desarrollo propio*, *Checkout Pro*, **API de Orders** (la que ofrece por defecto). También se puede crear con el conector de Mercado Pago (`create_application`, producto `checkout_pro`).
+2. La app trae una **cuenta vendedor de prueba** y una **compradora de prueba** de Argentina (*Credenciales* → entorno *Prueba* → *Cuenta de prueba*, y *Cuentas de prueba*). Las credenciales de prueba de la app (empiezan con `APP_USR-`) son las de la cuenta vendedor de prueba: con ellas se cobra y se reembolsa en sandbox.
+3. *Webhooks* → *Configurar notificaciones*: URL `https://app.motoenvios.com.ar/api/mercadopago` (modo de prueba y productivo), evento **Order (Mercado Pago)**. Guardar y copiar la **clave secreta**.
+
+### 2. Variables en Amplify y despliegue
+
+En Amplify → app → *Hosting* → *Environment variables* (rama `main`) cambiar **en el mismo despliegue que el código de `F-13`**:
+
+| Variable | Valor |
+|---|---|
+| `MP_ACCESS_TOKEN` | *Access Token* de **Prueba** de la app «motoEnvios» |
+| `MP_WEBHOOK_SECRET` | Clave secreta del webhook de la app «motoEnvios» |
+
+`MP_MODE` sigue en `live`. En Supabase (SQL Editor) aplicar la migración `supabase/migrations/0025_mp_orders.sql` **antes** del despliegue (sólo agrega columnas y un trigger; el código viejo sigue andando con ella).
+
+### 3. Probar con las cuentas de prueba
+
+1. Abrir `https://app.motoenvios.com.ar` en una ventana de incógnito e ingresar como Particular de prueba.
+2. Crear un Envío y tocar «Pagar». En el checkout de Mercado Pago **iniciar sesión con la cuenta compradora de prueba** (no con una cuenta real) y pagar con una [tarjeta de prueba](https://www.mercadopago.com.ar/developers/es/docs/your-integrations/test/cards): titular `APRO` para aprobar, `OTHE` para rechazar.
+3. Reembolso por pago tardío: con `config.expiracion_pendiente_pago_minutos` bajo (por ejemplo 2) abrir el checkout, esperar a que el Envío venza y pagar. El despachador reembolsa el total; en la base `reembolsos.estado = 'aprobado'`.
+4. Reembolso parcial: pagar un Envío, que un Motociclista lo acepte y cancelarlo como Particular aceptando el Cargo. Se devuelve el pago menos el Cargo.
+5. Volver a dejar `expiracion_pendiente_pago_minutos` en su valor.
+
+Consultas útiles (sin datos personales):
+
+```sql
+select estado, estado_detalle, monto_centavos, mp_order_id is not null as tiene_order, creado_en
+from public.pagos order by creado_en desc limit 5;
+
+select r.motivo, r.estado, r.monto_centavos, r.mp_refund_id is not null as tiene_refund, r.error_detalle
+from public.reembolsos r order by r.creado_en desc limit 5;
+```
+
+### Volver atrás
+
+Desplegar el commit anterior a `F-13` con `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET` de la app «motoMandado». La migración `0025` puede quedar: el código viejo no usa sus columnas. Los pagos hechos con Orders quedan registrados, pero sus reembolsos automáticos fallarían con el código viejo (reembolsarlos a mano en Mercado Pago).
+

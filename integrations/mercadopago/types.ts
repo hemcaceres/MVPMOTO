@@ -21,7 +21,7 @@ export class MpError extends Error {
   }
 }
 
-export type CrearPreferenciaMpInput = {
+export type CrearCobroMpInput = {
   envioId: string;
   titulo: string;
   precioCentavos: number;
@@ -31,21 +31,27 @@ export type CrearPreferenciaMpInput = {
     failure: string;
     pending: string;
   };
-  notificationUrl?: string;
-  expirationDateTo: string;
+  /** Minutos que le quedan al Envío para pagarse; se envía como `expiration_time` ISO 8601. */
+  expiracionMinutos: number;
+  /** Clave única por intento (`X-Idempotency-Key`). */
+  idempotencyKey: string;
 };
 
-export type CrearPreferenciaMpResult = {
-  preferenceId: string;
-  initPoint: string;
-  sandboxInitPoint: string;
+export type CrearCobroMpResult = {
+  /** Id de la Order de Mercado Pago (o del cobro simulado en `stub`). */
+  orderId: string;
+  /** URL a la que se redirige al pagador. */
+  checkoutUrl: string;
   mode: MpMode;
 };
 
 export type PagoMpDetalle = {
+  /** Id de la transacción de pago dentro de la Order. */
   mpPaymentId: string;
-  mpPreferenceId: string | null;
+  /** Id de la Order. */
+  mpOrderId: string;
   envioId: string | null;
+  /** Estado del pago en el vocabulario de `procesar_pago_mercadopago` (`approved`, `rejected`, ...). */
   estado: string;
   estadoDetalle: string | null;
   montoCentavos: number;
@@ -54,8 +60,11 @@ export type PagoMpDetalle = {
 };
 
 export type EjecutarReembolsoMpInput = {
+  mpOrderId: string;
   mpPaymentId: string;
+  /** Monto a devolver. Si es igual a `montoPagoCentavos` (o falta) se pide reembolso total. */
   montoCentavos?: number;
+  montoPagoCentavos?: number;
   idempotencyKey: string;
 };
 

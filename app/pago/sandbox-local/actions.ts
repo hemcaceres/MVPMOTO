@@ -46,8 +46,8 @@ export async function simularPagoSandboxAction(input: {
     xSignature: firma.xSignature,
     xRequestId: firma.xRequestId,
     rawBody: JSON.stringify({
-      type: 'payment',
-      action: 'payment.created',
+      type: 'order',
+      action: 'order.processed',
       data: { id: mpPaymentId },
     }),
   });
