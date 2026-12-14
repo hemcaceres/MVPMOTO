@@ -15,7 +15,7 @@
 ## Alcance y exclusiones
 
 - **Incluye:**
-  1. **Prefijo del comprobante:** cambiar `MM-` por el prefijo que decida `@hemcaceres` (propuesta: `ME-`, ver «Preguntas abiertas») con una migración nueva (`0030`) que reemplaza sólo esa expresión en las dos funciones, sin tocar el resto de su lógica, permisos ni el formato de los 8 caracteres. Como el número se calcula al pedirlo, **todos** los comprobantes, también los ya emitidos, se ven con el prefijo nuevo. Hoy sólo hay Envíos de prueba, así que no se conserva el prefijo viejo para ninguno.
+  1. **Prefijo del comprobante:** cambiar `MM-` por `ME-` (iniciales de motoEnvios; ver «Preguntas resueltas») con una migración nueva (`0030`) que reemplaza sólo esa expresión en las dos funciones, sin tocar el resto de su lógica, permisos ni el formato de los 8 caracteres. Como el número se calcula al pedirlo, **todos** los comprobantes, también los ya emitidos, se ven con el prefijo nuevo. Hoy sólo hay Envíos de prueba, así que no se conserva el prefijo viejo para ninguno.
   2. **Error de hidratación en `/motociclista`:** encontrar la causa exacta del `#418` (reproducirlo con un build de producción) y corregirla en los componentes de esa pantalla, de modo que el primer dibujo del navegador coincida con el del servidor y los valores que dependen del reloj, la conexión o la ubicación se calculen recién después de cargar. Sin cambios visibles de comportamiento: misma información, mismas acciones y mismos tiempos de actualización.
   3. **Favicon:** `GET /favicon.ico` responde `200` con un ícono generado a partir del `icon.svg` actual (mismo coatí), servido por Next.js (`app/favicon.ico`).
   4. **Pruebas y documentación:** prueba técnica del prefijo nuevo (consulta a la función con un Envío representativo) y de la respuesta de `/favicon.ico`; anotar la migración en la guía de despliegue si cambia algún paso.
@@ -29,7 +29,7 @@
 
 - **AC-001** — Número de comprobante con el prefijo nuevo:
   - Condición: un Envío entregado (o cancelado con cargo) en la base remota.
-    - Resultado: el comprobante de Cliente (`/cliente/...` comprobante) y el del panel de Admin muestran `<PREFIJO>` seguido de los mismos 8 caracteres que antes; ya no aparece `MM-`.
+    - Resultado: el comprobante de Cliente (`/cliente/...` comprobante) y el del panel de Admin muestran `ME-` seguido de los mismos 8 caracteres que antes; ya no aparece `MM-`.
   - Condición: un Envío de prueba anterior al cambio.
     - Resultado: también muestra el prefijo nuevo con los mismos 8 caracteres.
 - Comprobación prevista de AC-001: consulta SQL a `obtener_comprobante_envio` / función de Admin con un Envío representativo antes y después de la migración (registrada en `evidence.md`, sin datos personales), prueba técnica en CI y captura `ac001-comprobante-390.png` (390×844) del comprobante en `app.motoenvios.com.ar`.
@@ -61,9 +61,13 @@
 - **Dependencias:** `F-07` (comprobante), `F-08` (comprobante de Admin), `F-03`/`F-04` (pantalla de Motociclista), `F-10` (marca). Todas Verificadas. Esta feature no reabre su estado: es un incremento nuevo con su propia revisión.
 - **Responsables:** implementa el equipo de `@hemcaceres` (`DEC-21`); revisa (`P-06`) otro agente que no haya implementado.
 
+## Preguntas resueltas
+
+1. **Prefijo nuevo: `ME-`** (`@hemcaceres`, 2026-12-14, en conversación: «Ok con ME hasta hacerla multi ciudad»). Descartadas: `MOTO-` y dejar `MM-`. `@hemcaceres` propuso que el número indique la ciudad; como hoy los Envíos no tienen ciudad, se acordó que `F-12` (varias ciudades) agregue un código de ciudad de 3 letras (por ejemplo `ME-IGU-1A2B3C4D`) partiendo de las funciones que deja esta feature.
+
 ## Preguntas abiertas
 
-1. **Prefijo nuevo:** propuesta `ME-` (iniciales de motoEnvios, mismo largo que hoy). Alternativas: `MOTO-` o dejar `MM-` (en ese caso AC-001 y la migración salen del alcance). Lo decide `@hemcaceres`.
+Ninguna.
 
 ## Aprobación del contrato
 
