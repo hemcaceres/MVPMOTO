@@ -326,17 +326,17 @@ async function run() {
     createdCotizacionIds.push(cotCambio.data.cotizacion_id);
 
     const { data: cfgOrig } = await adminService
-      .from('config')
+      .from('ciudades')
       .select('tarifa_por_km_centavos')
-      .eq('id', 1)
+      .eq('codigo', 'IGU')
       .single();
     assert.ok(cfgOrig);
 
     try {
       await adminService
-        .from('config')
+        .from('ciudades')
         .update({ tarifa_por_km_centavos: cfgOrig.tarifa_por_km_centavos + 50000 })
-        .eq('id', 1);
+        .eq('codigo', 'IGU');
 
       const { data: resCambio } = await comercio.rpc('crear_envio', {
         p_cotizacion_id: cotCambio.data.cotizacion_id,
@@ -348,9 +348,9 @@ async function run() {
       assert.equal(resCambio.error.code, 'PRECIO_CAMBIO');
     } finally {
       await adminService
-        .from('config')
+        .from('ciudades')
         .update({ tarifa_por_km_centavos: cfgOrig.tarifa_por_km_centavos })
-        .eq('id', 1);
+        .eq('codigo', 'IGU');
     }
 
     // Cotización vencida

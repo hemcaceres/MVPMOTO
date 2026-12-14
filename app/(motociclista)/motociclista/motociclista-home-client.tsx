@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, MapPinOff, Navigation, WifiOff } from 'lucide-react';
 import { MapaEnvioDynamic } from '@/components/mapa-envio-dynamic';
+import type { CentroMapa } from '@/components/mapa-envio';
 import { formatArsFromCents } from '@/lib/format';
 import type { LatLng } from '@/lib/geo';
 import { activarAvisosPush } from '@/lib/notificaciones/push-client';
@@ -70,10 +71,12 @@ export function MotociclistaHomeClient({
   initialEstado,
   initialOfertas,
   initialEnvioActivo,
+  centroMapa = null,
 }: {
   initialEstado: EstadoMotociclista;
   initialOfertas: OfertaCercana[];
   initialEnvioActivo: EnvioActivoMotociclista | null;
+  centroMapa?: CentroMapa | null;
 }) {
   const router = useRouter();
   const [disponible, setDisponible] = useState(initialEstado.disponible);
@@ -556,7 +559,9 @@ export function MotociclistaHomeClient({
         <MapaEnvioDynamic
           moto={motoPos}
           className="h-full w-full"
-          ariaLabel="Mapa de disponibilidad en Puerto Iguazú"
+          ariaLabel="Mapa de disponibilidad"
+          centro={centroMapa}
+          usarUbicacionUsuario
         />
       </div>
 
@@ -573,7 +578,7 @@ export function MotociclistaHomeClient({
               Hola, {initialEstado.nombre}
             </h1>
             <p className="text-xs text-ink-secondary">
-              {disponible ? 'Buscando ofertas cercanas' : 'Puerto Iguazú · Modo repartidor'}
+              {disponible ? 'Buscando ofertas cercanas' : 'Modo repartidor'}
             </p>
           </div>
           <span

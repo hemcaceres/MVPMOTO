@@ -18,12 +18,12 @@ const ZonaEditorClient = dynamic(
   }
 );
 
-export function ZonaEditorDynamic({
-  initialGeojson,
-  initialAreaKm2,
-}: {
+export function ZonaEditorDynamic(props: {
+  ciudadId: string;
+  ciudadNombre: string;
+  centro: [number, number];
   initialGeojson: PolygonGeoJson;
   initialAreaKm2: number;
 }) {
-  return <ZonaEditorClient initialGeojson={initialGeojson} initialAreaKm2={initialAreaKm2} />;
+  return <ZonaEditorClient {...props} />;
 }

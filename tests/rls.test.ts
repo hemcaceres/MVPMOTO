@@ -1814,12 +1814,6 @@ async function run() {
     [
       'admin_actualizar_config',
       {
-        p_tarifa_por_km_centavos: 1000,
-        p_precio_minimo_centavos: 1000,
-        p_porcentaje_comision: 15,
-        p_recargo_franja_centavos: 500,
-        p_cargo_cancelacion_centavos: 500,
-        p_franjas_criticas: [],
         p_radio_inicial_m: 1000,
         p_radio_paso_m: 1000,
         p_radio_paso_minutos: 2,
@@ -1832,7 +1826,47 @@ async function run() {
         p_ubicacion_frescura_seg: 300,
       },
     ],
-    ['admin_actualizar_zona_servicio', { p_geojson: {} }],
+    ['admin_listar_ciudades', {}],
+    [
+      'admin_crear_ciudad',
+      {
+        p_codigo: 'XXX',
+        p_nombre: 'Prueba',
+        p_provincia: 'Prueba',
+        p_centro_lat: -27.36,
+        p_centro_lng: -55.89,
+        p_copiar_tarifas_de: '00000000-0000-0000-0000-000000000000',
+      },
+    ],
+    [
+      'admin_actualizar_ciudad',
+      {
+        p_ciudad_id: '00000000-0000-0000-0000-000000000000',
+        p_nombre: 'Prueba',
+        p_provincia: 'Prueba',
+        p_centro_lat: -27.36,
+        p_centro_lng: -55.89,
+        p_zoom: 14,
+        p_tarifa_por_km_centavos: 1000,
+        p_precio_minimo_centavos: 1000,
+        p_porcentaje_comision: 15,
+        p_recargo_franja_centavos: 500,
+        p_cargo_cancelacion_centavos: 500,
+        p_franjas_criticas: [],
+      },
+    ],
+    [
+      'admin_cambiar_estado_ciudad',
+      { p_ciudad_id: '00000000-0000-0000-0000-000000000000', p_activa: true },
+    ],
+    [
+      'admin_actualizar_zona_ciudad',
+      { p_ciudad_id: '00000000-0000-0000-0000-000000000000', p_geojson: {} },
+    ],
+    [
+      'admin_punto_en_ciudad',
+      { p_ciudad_id: '00000000-0000-0000-0000-000000000000', p_lat: -25.6, p_lng: -54.57 },
+    ],
   ] as const) {
     const { error: anonF08Err } = await anon.rpc(fnName, args);
     assertPermissionDenied(anonF08Err, `anon.${fnName}`);
@@ -1850,8 +1884,8 @@ async function run() {
       has_function_privilege('authenticated', 'public.bloquear_mutacion_admin_auditoria()', 'EXECUTE')::text || '|' ||
       has_function_privilege('anon', 'public.forzar_estado_admin(uuid, public.estado_envio, text, boolean, boolean)', 'EXECUTE')::text || '|' ||
       has_function_privilege('authenticated', 'public.forzar_estado_admin(uuid, public.estado_envio, text, boolean, boolean)', 'EXECUTE')::text || '|' ||
-      has_function_privilege('anon', 'public.admin_actualizar_zona_servicio(jsonb)', 'EXECUTE')::text || '|' ||
-      has_function_privilege('authenticated', 'public.admin_actualizar_zona_servicio(jsonb)', 'EXECUTE')::text;
+      has_function_privilege('anon', 'public.admin_actualizar_zona_ciudad(uuid, jsonb)', 'EXECUTE')::text || '|' ||
+      has_function_privilege('authenticated', 'public.admin_actualizar_zona_ciudad(uuid, jsonb)', 'EXECUTE')::text;
   `);
   assert.equal(
     f08PrivCheck,

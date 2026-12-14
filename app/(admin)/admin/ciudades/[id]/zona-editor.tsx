@@ -7,14 +7,13 @@ import 'leaflet/dist/leaflet.css';
 import { CheckCircle2, Crosshair, RotateCcw, Trash2 } from 'lucide-react';
 import { ErrorBanner } from '@/components/error-banner';
 import {
-  actualizarZonaServicioAdminAction,
+  actualizarZonaCiudadAdminAction,
   verificarPuntoZonaAdminAction,
 } from '@/modules/admin/actions';
 import type { PolygonGeoJson } from '@/modules/admin/types';
 
 type Vertex = { lat: number; lng: number };
 
-const PUERTO_IGUAZU_CENTRO: [number, number] = [-25.5991, -54.5735];
 
 function geojsonToVertices(geojson: PolygonGeoJson): Vertex[] {
   const ring = geojson?.coordinates?.[0] ?? [];
@@ -86,9 +85,15 @@ function crearPuntoTestIcon(enZona: boolean | null): L.DivIcon {
 }
 
 export function ZonaEditor({
+  ciudadId,
+  ciudadNombre,
+  centro,
   initialGeojson,
   initialAreaKm2,
 }: {
+  ciudadId: string;
+  ciudadNombre: string;
+  centro: [number, number];
   initialGeojson: PolygonGeoJson;
   initialAreaKm2: number;
 }) {
@@ -102,8 +107,8 @@ export function ZonaEditor({
 
   const [customGeojsonText, setCustomGeojsonText] = useState<string | null>(null);
   const [modoProbarPunto, setModoProbarPunto] = useState(false);
-  const [testLat, setTestLat] = useState('-25.5991');
-  const [testLng, setTestLng] = useState('-54.5735');
+  const [testLat, setTestLat] = useState(String(centro[0]));
+  const [testLng, setTestLng] = useState(String(centro[1]));
   const [testResultado, setTestResultado] = useState<boolean | null>(null);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -130,7 +135,7 @@ export function ZonaEditor({
     setErrorMsg(null);
     setTestLat(lat.toFixed(6));
     setTestLng(lng.toFixed(6));
-    const res = await verificarPuntoZonaAdminAction({ lat, lng });
+    const res = await verificarPuntoZonaAdminAction({ lat, lng }, ciudadId);
     if (!res.ok) {
       setErrorMsg(res.error.message);
       setTestResultado(null);
@@ -145,7 +150,7 @@ export function ZonaEditor({
     if (!el || mapRef.current) return;
 
     const map = L.map(el, {
-      center: PUERTO_IGUAZU_CENTRO,
+      center: centro,
       zoom: 13,
       zoomControl: false,
       attributionControl: false,
@@ -330,7 +335,7 @@ export function ZonaEditor({
     setErrorMsg(null);
     setSuccessMsg(null);
     startTransition(async () => {
-      const res = await actualizarZonaServicioAdminAction(currentGeojson);
+      const res = await actualizarZonaCiudadAdminAction(ciudadId, currentGeojson);
       if (!res.ok) {
         setErrorMsg(res.error.message);
         return;
@@ -350,7 +355,7 @@ export function ZonaEditor({
     <div className="flex flex-col gap-4 rounded-[12px] border border-border-hairline bg-surface-raised p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-ink-primary">Zona de servicio (Leaflet)</h2>
+          <h2 className="text-xl font-bold text-ink-primary">Zona de servicio de {ciudadNombre}</h2>
           <p className="mt-1 text-sm text-ink-secondary">
             Arrastrá los vértices verdes, tocá <strong>+</strong> para sumar puntos intermedios o
             seleccioná un vértice para eliminarlo (mínimo 3).

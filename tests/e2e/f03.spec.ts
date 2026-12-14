@@ -306,7 +306,7 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
 
       await expect(
         page
-          .getByRole('region', { name: 'Mapa de disponibilidad en Puerto Iguazú' })
+          .getByRole('region', { name: 'Mapa de disponibilidad' })
           .locator('.leaflet-control-attribution')
       ).toContainText('OpenStreetMap');
 
@@ -324,7 +324,7 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
       await expect(page.getByRole('switch')).toContainText('Disponible');
       await expect(
         page
-          .getByRole('region', { name: 'Mapa de disponibilidad en Puerto Iguazú' })
+          .getByRole('region', { name: 'Mapa de disponibilidad' })
           .locator('.leaflet-control-attribution')
       ).toBeVisible();
 
@@ -366,7 +366,7 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
       );
       await expect(
         page
-          .getByRole('region', { name: 'Mapa de disponibilidad en Puerto Iguazú' })
+          .getByRole('region', { name: 'Mapa de disponibilidad' })
           .locator('.leaflet-control-attribution')
       ).toBeVisible();
 
@@ -423,24 +423,24 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
     ]);
 
     const { data: configOrig, error: configOrigErr } = await admin
-      .from('config')
+      .from('ciudades')
       .select('franjas_criticas')
-      .eq('id', 1)
+      .eq('codigo', 'IGU')
       .single();
     if (configOrigErr) {
-      throw new Error(`No se pudo leer config.franjas_criticas: ${configOrigErr.message}`);
+      throw new Error(`No se pudo leer ciudades.franjas_criticas (IGU): ${configOrigErr.message}`);
     }
 
     try {
       // Forzar franja crítica activa 24/7 para garantizar Plus +$X en AC-005
       const { error: updConfigErr } = await admin
-        .from('config')
+        .from('ciudades')
         .update({
           franjas_criticas: [{ dias: [0, 1, 2, 3, 4, 5, 6], desde: '00:00', hasta: '23:59' }],
         })
-        .eq('id', 1);
+        .eq('codigo', 'IGU');
       if (updConfigErr) {
-        throw new Error(`No se pudo actualizar config.franjas_criticas: ${updConfigErr.message}`);
+        throw new Error(`No se pudo actualizar ciudades.franjas_criticas (IGU): ${updConfigErr.message}`);
       }
 
       await Promise.all([
@@ -680,14 +680,14 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
     } finally {
       if (configOrig) {
         const { error: restoreConfigErr } = await admin
-          .from('config')
+          .from('ciudades')
           .update({
             franjas_criticas: configOrig.franjas_criticas,
           })
-          .eq('id', 1);
+          .eq('codigo', 'IGU');
         if (restoreConfigErr) {
           throw new Error(
-            `No se pudo restaurar config.franjas_criticas: ${restoreConfigErr.message}`
+            `No se pudo restaurar ciudades.franjas_criticas (IGU): ${restoreConfigErr.message}`
           );
         }
       }

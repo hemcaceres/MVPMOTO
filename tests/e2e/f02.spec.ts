@@ -209,7 +209,7 @@ test.describe('F-02 E2E: Mapa Leaflet/OSM, zona, origen fijo/eventual, cotizaci√
 
     const fueraZonaAlert = page
       .locator('main [role="alert"]')
-      .filter({ hasText: 'Por ahora llegamos solo dentro de Puerto Iguaz√∫.' });
+      .filter({ hasText: 'misma ciudad que el origen' });
     await expect(fueraZonaAlert).toBeVisible();
 
     // Completar resto de campos y verificar bot√≥n bloqueado
@@ -437,18 +437,18 @@ test.describe('F-02 E2E: Mapa Leaflet/OSM, zona, origen fijo/eventual, cotizaci√
     await expect(page.getByRole('heading', { name: 'Confirmar env√≠o' })).toBeVisible();
 
     const { data: configOriginal } = await admin
-      .from('config')
+      .from('ciudades')
       .select('tarifa_por_km_centavos')
-      .eq('id', 1)
+      .eq('codigo', 'IGU')
       .single();
     expect(configOriginal).toBeTruthy();
     const tarifaOriginal = configOriginal!.tarifa_por_km_centavos;
 
     try {
       const { error: updErr } = await admin
-        .from('config')
+        .from('ciudades')
         .update({ tarifa_por_km_centavos: tarifaOriginal + 50000 })
-        .eq('id', 1);
+        .eq('codigo', 'IGU');
       expect(updErr).toBeNull();
 
       await page.getByRole('button', { name: 'Pedir moto' }).click();
@@ -474,9 +474,9 @@ test.describe('F-02 E2E: Mapa Leaflet/OSM, zona, origen fijo/eventual, cotizaci√
       await expect(page).toHaveURL(/\/cliente\/envios\/[0-9a-f-]+$/);
     } finally {
       await admin
-        .from('config')
+        .from('ciudades')
         .update({ tarifa_por_km_centavos: tarifaOriginal })
-        .eq('id', 1);
+        .eq('codigo', 'IGU');
     }
   });
 

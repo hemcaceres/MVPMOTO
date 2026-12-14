@@ -5,7 +5,10 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { LatLng, RutaGeoJson } from '@/modules/envios/types';
 
-const PUERTO_IGUAZU_CENTRO: [number, number] = [-25.5991, -54.5735];
+export type CentroMapa = { lat: number; lng: number; zoom: number };
+
+// Sin ciudad conocida: vista general de la Argentina (F-12).
+const CENTRO_ARGENTINA: CentroMapa = { lat: -34.6, lng: -64.0, zoom: 5 };
 
 function crearPinIcon(color: string, label: string): L.DivIcon {
   const svg = `
@@ -52,6 +55,10 @@ export type MapaEnvioProps = {
   onDestinoDragEnd?: (punto: LatLng) => void;
   className?: string;
   ariaLabel?: string;
+  /** Centro sin puntos: la ciudad del usuario o la primera ciudad activa. */
+  centro?: CentroMapa | null;
+  /** Si el usuario ya dio permiso de ubicación, centrar ahí cuando no hay puntos. */
+  usarUbicacionUsuario?: boolean;
 };
 
 export function MapaEnvio({
@@ -64,8 +71,15 @@ export function MapaEnvio({
   onOrigenDragEnd,
   onDestinoDragEnd,
   className = 'h-full w-full',
-  ariaLabel = 'Mapa interactivo de Puerto Iguazú',
+  ariaLabel = 'Mapa interactivo',
+  centro = null,
+  usarUbicacionUsuario = false,
 }: MapaEnvioProps) {
+  const centroInicial = centro ?? CENTRO_ARGENTINA;
+  const centroRef = useRef<CentroMapa>(centroInicial);
+  useEffect(() => {
+    centroRef.current = centro ?? CENTRO_ARGENTINA;
+  }, [centro]);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const origenMarkerRef = useRef<L.Marker | null>(null);
@@ -106,8 +120,8 @@ export function MapaEnvio({
     if (!el || mapRef.current) return;
 
     const map = L.map(el, {
-      center: PUERTO_IGUAZU_CENTRO,
-      zoom: 14,
+      center: [centroRef.current.lat, centroRef.current.lng],
+      zoom: centroRef.current.zoom,
       zoomControl: false,
       attributionControl: false,
     });
@@ -282,9 +296,34 @@ export function MapaEnvio({
       map.setView(puntos[0], 15);
       hasFittedRef.current = true;
     } else {
-      map.setView(PUERTO_IGUAZU_CENTRO, 14);
+      map.setView([centroRef.current.lat, centroRef.current.lng], centroRef.current.zoom);
     }
   }, [origenLat, origenLng, destinoLat, destinoLng, rutaGeojson]);
+
+  // Ubicación del usuario sólo si ya dio permiso (no se pide desde el mapa).
+  useEffect(() => {
+    if (!usarUbicacionUsuario) return;
+    if (typeof navigator === 'undefined' || !navigator.geolocation || !navigator.permissions) return;
+    let cancelado = false;
+    navigator.permissions
+      .query({ name: 'geolocation' as PermissionName })
+      .then((estado) => {
+        if (cancelado || estado.state !== 'granted') return;
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const map = mapRef.current;
+            if (cancelado || !map || hasFittedRef.current) return;
+            map.setView([pos.coords.latitude, pos.coords.longitude], 15);
+          },
+          () => undefined,
+          { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelado = true;
+    };
+  }, [usarUbicacionUsuario]);
 
   return (
     <div className={`relative isolate z-0 overflow-hidden bg-surface-raised ${className}`}>
