@@ -71,8 +71,8 @@ Ninguna.
 
 ## Aprobación del contrato
 
-- **Estado:** Propuesta, pendiente de aprobación.
-- **Quién decide:** `@hemcaceres` en el PR de spec de `F-14` (`DEC-13`).
-- **Referencia:** pedido de `@hemcaceres` en conversación el 2026-12-14. Ese pedido inicia la propuesta; no aprueba este contrato ni autoriza implementar o desplegar.
+- **Estado:** Aprobada. `@hemcaceres` aprobó el contrato en conversación el 2026-12-14 y pidió a su agente que mergee el PR #50 de spec («hacelo vos, si tenes acceso»).
+- **Quién decide:** `@hemcaceres` (`DEC-13`).
+- **Referencia:** pedido de `@hemcaceres` en conversación el 2026-12-14 (inicio) y su aprobación en la misma conversación. Aprobar el contrato no autoriza desplegar: cada despliegue lo confirma `@hemcaceres` en el momento (`DEC-17`).
 
 El estado de implementación se consulta en el [catálogo](../index.md); el detalle en [tareas](tasks.md) y las comprobaciones en [evidencia](evidence.md).
