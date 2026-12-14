@@ -63,7 +63,7 @@
 
 ## Preguntas resueltas
 
-Ninguna todavía.
+1. **Ciudad en el número de comprobante: sí.** `@hemcaceres` (2026-12-14, hilo de `F-14`): «Ok con ME hasta hacerla multi ciudad». `F-14` usa `ME-` y esta feature agrega el código de ciudad (punto 8 del alcance, `AC-008`).
 
 ## Preguntas abiertas
 
