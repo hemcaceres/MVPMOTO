@@ -32,6 +32,7 @@
   5. **Fuera de zona (pendiente P-3).** Si el Origen no está en ninguna ciudad activa: «Todavía no llegamos a tu zona», con la lista de ciudades habilitadas. Si el Destino está fuera de la ciudad del Origen: no se permite (sin envíos entre ciudades).
   6. **Textos y mapa sin ciudad fija.** Los textos que hoy dicen «Puerto Iguazú» usan el nombre de la ciudad que corresponda (la del envío, la del Comercio o la detectada) o un texto neutro. El mapa se centra en la ubicación del usuario si dio permiso; si no, en su ciudad o en la primera ciudad activa.
   7. **Panel de Administrador con filtro por ciudad** en monitoreo, envíos y liquidaciones (pendiente P-4).
+  8. **Ciudad en el número de comprobante** (idea de `@hemcaceres`, 2026-12-14). Cada ciudad tiene un código corto de 3 letras, único y fijo, que el Administrador carga al crearla (por ejemplo `IGU` para Puerto Iguazú). El número pasa de `ME-` + 8 caracteres del envío (formato que deja `F-14`) a `ME-<código>-` + 8 caracteres, por ejemplo `ME-IGU-1A2B3C4D`, en el comprobante del Cliente y en su versión del panel de Admin. Los envíos anteriores quedan con la ciudad asignada por la migración (Puerto Iguazú).
 - **Excluye:**
   - Envíos entre ciudades o interurbanos (pendiente P-3).
   - Monedas, idiomas o husos horarios distintos (toda la Argentina usa `America/Argentina/Buenos_Aires`).
@@ -49,12 +50,14 @@
 - **AC-004** — Ciudad pausada: no acepta pedidos nuevos; un envío en curso en esa ciudad termina normalmente.
 - **AC-005** — Textos y mapa: en ninguna pantalla aparece «Puerto Iguazú» fijo; el mapa abre centrado según la regla del punto 6.
 - **AC-006** — Ofertas: un Motociclista en la ciudad de prueba recibe ofertas de esa ciudad y no de otra (pendiente P-5).
+- **AC-008** — Comprobante: un envío entregado en la ciudad de prueba muestra `ME-<código de esa ciudad>-…` en el comprobante del Cliente y del Admin; uno de Puerto Iguazú muestra `ME-IGU-…`.
 - **AC-007** — Regresión: CI `pr-checks` en verde.
 
 ## Diseño y dependencias (borrador)
 
 - **Datos:** tabla nueva `public.ciudades` (nombre, provincia, `zona_servicio` `geography(Polygon)`, centro, zoom, activa y tarifas propias) y columna `ciudad_id` en `envios` y `cotizaciones`. `public.config` conserva las reglas generales. Migración `0023` (y `0024` si hace falta), no destructiva, que crea Puerto Iguazú desde `config` y asigna los envíos existentes. Decisión de modelo en `DEC-22`.
 - **RPC:** `punto_en_zona_servicio`, `cotizar_envio` y `crear_envio` resuelven la ciudad por el Origen; RPC nuevas de Admin para listar, crear, editar y pausar ciudades, con la misma auditoría de `F-08`.
+- **Comprobante:** el número se sigue calculando al vuelo en `obtener_comprobante_envio` (`0020`) y su versión de Admin (`0022`), ahora con el código de la ciudad del envío. `F-14` cambia antes el prefijo `MM-` por `ME-`; esta feature agrega el código.
 - **Costos:** sin servicios nuevos; todo en los planes gratuitos actuales.
 - **Dependencias:** `F-02`, `F-03`, `F-08` y `F-10` Verificadas. Coordinación con `F-13` (migraciones `0025+`, `modules/pagos`).
 
