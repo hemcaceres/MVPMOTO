@@ -14,7 +14,7 @@ import {
   guardarOrigenComercioAction,
   validarPuntoZonaAction,
 } from '@/modules/envios/actions';
-import { crearPreferenciaPagoEnvioAction } from '@/modules/pagos/actions';
+import { crearCobroPagoEnvioAction } from '@/modules/pagos/actions';
 import { MENSAJE_DESTINO_OTRA_CIUDAD } from '@/modules/envios/errors';
 import { mensajeFueraDeZona } from '@/modules/ciudades/format';
 import type { CiudadActiva } from '@/modules/ciudades/types';
@@ -363,15 +363,15 @@ export function ClientePedidoFlow({
       }
 
       if (rol === 'particular') {
-        const pref = await crearPreferenciaPagoEnvioAction(res.data.envioId);
+        const pref = await crearCobroPagoEnvioAction(res.data.envioId);
         if (!pref.ok) {
           router.push(`/cliente/envios/${res.data.envioId}`);
           return;
         }
-        if (pref.data.initPoint.startsWith('http://') || pref.data.initPoint.startsWith('https://')) {
-          window.location.assign(pref.data.initPoint);
+        if (pref.data.checkoutUrl.startsWith('http://') || pref.data.checkoutUrl.startsWith('https://')) {
+          window.location.assign(pref.data.checkoutUrl);
         } else {
-          router.push(pref.data.initPoint);
+          router.push(pref.data.checkoutUrl);
         }
         return;
       }
