@@ -106,3 +106,11 @@ Observaciones que no impiden aceptar:
 
 Al cerrar `R01`..`R03`, el revisor confirma el cierre (sin repetir la revisión) y el Leader pasa `F-10` a Verificada en el catálogo. El revisor no tocó `specs/index.md`.
 - **2026-12-13 20:15 UTC, `REV-F10-R02`:** el hilo implementador informa que `@hemcaceres` quitó la URL vieja de *Redirect URLs* a las 20:10 UTC y quedó sólo `https://app.motoenvios.com.ar/**`. El revisor no puede leer esa configuración con el conector; lo toma como cerrado con la palabra de `@hemcaceres` y lo confirma junto con `R01` y `R03`.
+
+### Cierre de pendientes de la revisión (2026-12-14)
+
+Rol: Verifier, mismo agente revisor.
+
+- **REV-F10-R01 (AC-003), cerrado:** `@hemcaceres` mandó desde una cuenta externa un email a `soporte@motoenvios.com.ar` (creado 2026-12-13 23:00 ART) y llegó a la casilla del equipo a los 14 s. La vista «Mensaje original» de Gmail muestra SPF, DKIM y DMARC en `PASS` (captura compartida en conversación; no se versiona porque contiene direcciones personales).
+- **REV-F10-R02 (T-008), cerrado:** URL vieja quitada de *Redirect URLs* el 2026-12-13 20:10 UTC (ver arriba).
+- **REV-F10-R03 (AC-001), panel de Administrador:** capturas del teléfono en `app.motoenvios.com.ar`, «motoEnvios · Panel Administrador» y «Estado en tiempo real de motoEnvios en Puerto Iguazú» ([parte 1](artifacts/ac001-telefono-admin-resumen.png), [parte 2](artifacts/ac001-telefono-admin-resumen-2.png)). La mención de Puerto Iguazú es un texto operativo excluido por la spec. Sin «motoMandado».
