@@ -43,6 +43,8 @@ jobs:
         run: npx tsx tests/f09-bundle-secrets.ts
       - name: F-10 marca motoEnvios y redirección del dominio viejo (AC-001, AC-002, AC-006)
         run: npx tsx tests/f10-marca.test.ts
+      - name: F-13 cobro y reembolsos con la API de Orders de Mercado Pago (T-002)
+        run: npx tsx tests/f13-mp-orders.test.ts
       - name: F-11 landing (build estático y pruebas)
         run: node landing/build.mjs && node landing/test.mjs
 

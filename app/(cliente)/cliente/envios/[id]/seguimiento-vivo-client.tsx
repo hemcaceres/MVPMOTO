@@ -22,7 +22,8 @@ import {
 } from '@/modules/envios/actions';
 import {
   cancelarEnvioClienteAction,
-  crearPreferenciaPagoEnvioAction,
+  conciliarPagoEnvioAction,
+  crearCobroPagoEnvioAction,
 } from '@/modules/pagos/actions';
 import type { EnvioClienteResumen, EstadoEnvio, LatLng } from '@/modules/envios/types';
 import { TiempoTranscurrido } from './tiempo-transcurrido';
@@ -265,6 +266,40 @@ export function SeguimientoVivoClient({
     };
   }, [esSeguimientoActivo, refrescarSeguimiento]);
 
+  // F-13: si el aviso de Mercado Pago no llega, consultar la Order al volver del checkout
+  const esPendientePago = estado === 'pendiente_pago';
+  useEffect(() => {
+    if (!esPendientePago) {
+      return;
+    }
+    let cancelado = false;
+    let intentos = 0;
+    const MAX_INTENTOS = 6;
+    async function conciliar() {
+      intentos += 1;
+      try {
+        const res = await conciliarPagoEnvioAction(initialEnvio.id);
+        if (!cancelado && res.ok && res.data.estado !== 'pendiente_pago') {
+          void refrescarSeguimiento();
+        }
+      } catch {
+        // Sin conexión o error transitorio: se reintenta en el próximo ciclo.
+      }
+    }
+    void conciliar();
+    const timer = window.setInterval(() => {
+      if (intentos >= MAX_INTENTOS) {
+        window.clearInterval(timer);
+        return;
+      }
+      void conciliar();
+    }, 10_000);
+    return () => {
+      cancelado = true;
+      window.clearInterval(timer);
+    };
+  }, [esPendientePago, initialEnvio.id, refrescarSeguimiento]);
+
   // Realtime sobre public.envios + respaldo <= 15 s + visibilitychange
   useEffect(() => {
     if (!esSeguimientoActivo) {
@@ -430,16 +465,16 @@ export function SeguimientoVivoClient({
     setReintentarPending(true);
     setAccionError(null);
     try {
-      const res = await crearPreferenciaPagoEnvioAction(initialEnvio.id);
+      const res = await crearCobroPagoEnvioAction(initialEnvio.id);
       if (!res.ok) {
         setAccionError(res.error.message);
         await refrescarSeguimiento();
         return;
       }
-      if (res.data.initPoint.startsWith('http://') || res.data.initPoint.startsWith('https://')) {
-        window.location.assign(res.data.initPoint);
+      if (res.data.checkoutUrl.startsWith('http://') || res.data.checkoutUrl.startsWith('https://')) {
+        window.location.assign(res.data.checkoutUrl);
       } else {
-        router.push(res.data.initPoint);
+        router.push(res.data.checkoutUrl);
       }
     } catch {
       setAccionError('Sin conexión. Intentá otra vez.');

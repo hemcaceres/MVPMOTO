@@ -1,23 +1,25 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { crearPreferenciaMp, MpError } from '@/integrations/mercadopago';
+import crypto from 'node:crypto';
+import { crearCobroMp, MpError } from '@/integrations/mercadopago';
 import { AppConfigError, resolveAppBaseUrl } from '@/lib/config/app-env';
 import { dispararDespachoInmediato } from '@/lib/despacho/trigger';
 import { err, ok, type Result } from '@/lib/result';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { mapearCodigoErrorPago, parsearRespuestaPagoRpc } from './errors';
+import { procesarOrderMp } from './webhook';
 import type {
   CancelarEnvioClienteResult,
   CancelarEnvioMotociclistaResult,
-  PreferenciaPagoEnvio,
+  CobroPagoEnvio,
 } from './types';
 import { MARCA } from '@/lib/marca';
 
-export async function crearPreferenciaPagoEnvioAction(
+export async function crearCobroPagoEnvioAction(
   envioId: string
-): Promise<Result<PreferenciaPagoEnvio>> {
+): Promise<Result<CobroPagoEnvio>> {
   const id = envioId.trim();
   if (!id) {
     return err('ENVIO_NO_ENCONTRADO', 'No encontramos ese envío.');
@@ -68,7 +70,7 @@ export async function crearPreferenciaPagoEnvioAction(
   try {
     const baseUrl = resolveAppBaseUrl();
     const retornoUrl = `${baseUrl}/cliente/envios/${id}?pago=retorno`;
-    const pref = await crearPreferenciaMp({
+    const cobro = await crearCobroMp({
       envioId: id,
       titulo: `${MARCA} — ${envio.descripcion_paquete}`.slice(0, 120),
       precioCentavos: envio.precio_centavos,
@@ -78,23 +80,23 @@ export async function crearPreferenciaPagoEnvioAction(
         failure: retornoUrl,
         pending: retornoUrl,
       },
-      notificationUrl: `${baseUrl}/api/mercadopago`,
-      expirationDateTo,
+      expiracionMinutos: (expiraMs - Date.now()) / 60_000,
+      // Una Order por intento: si el Particular vuelve a tocar «Pagar», se crea otra.
+      idempotencyKey: crypto.randomUUID(),
     });
 
     const admin = createAdminClient();
     await admin
       .from('envios')
-      .update({ mp_preference_id: pref.preferenceId })
+      .update({ mp_order_id: cobro.orderId })
       .eq('id', id)
       .eq('estado', 'pendiente_pago');
 
     return ok({
       envioId: id,
-      preferenceId: pref.preferenceId,
-      initPoint: pref.initPoint,
-      sandboxInitPoint: pref.sandboxInitPoint,
-      mode: pref.mode,
+      orderId: cobro.orderId,
+      checkoutUrl: cobro.checkoutUrl,
+      mode: cobro.mode,
       precioCentavos: envio.precio_centavos,
       expiraEn: expirationDateTo,
     });
@@ -199,4 +201,48 @@ export async function cancelarEnvioMotociclistaAction(input: {
     suspendidoHasta: typeof d.suspendido_hasta === 'string' ? d.suspendido_hasta : null,
     cancelacionesRecientes: Number(d.cancelaciones_recientes ?? 0),
   });
+}
+
+/**
+ * F-13: conciliación al volver del checkout. Si el aviso (webhook) de Mercado Pago
+ * no llegó, consulta la Order del envío en Mercado Pago y registra el pago igual
+ * que el webhook. Sólo para el dueño del envío y sólo mientras está pendiente de pago.
+ */
+export async function conciliarPagoEnvioAction(
+  envioId: string
+): Promise<Result<{ estado: string }>> {
+  const id = envioId.trim();
+  if (!id) {
+    return err('ENVIO_NO_ENCONTRADO', 'No encontramos ese envío.');
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return err('NO_AUTENTICADO', 'Tenés que ingresar para ver el envío.');
+  }
+
+  const { data: envio } = await supabase
+    .from('envios')
+    .select('id, estado, mp_order_id')
+    .eq('id', id)
+    .eq('cliente_id', user.id)
+    .maybeSingle();
+
+  if (!envio) {
+    return err('ENVIO_NO_ENCONTRADO', 'No encontramos ese envío.');
+  }
+
+  if (envio.estado !== 'pendiente_pago' || !envio.mp_order_id) {
+    return ok({ estado: envio.estado });
+  }
+
+  const res = await procesarOrderMp(envio.mp_order_id);
+  if (res.ok && res.data?.estadoEnvio) {
+    revalidatePath(`/cliente/envios/${id}`);
+    return ok({ estado: res.data.estadoEnvio });
+  }
+  return ok({ estado: envio.estado });
 }

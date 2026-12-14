@@ -11,11 +11,12 @@ export type MotivoReembolso =
   | 'monto_divergente'
   | 'admin';
 
-export type PreferenciaPagoEnvio = {
+export type CobroPagoEnvio = {
   envioId: string;
-  preferenceId: string;
-  initPoint: string;
-  sandboxInitPoint: string;
+  /** Id de la Order de Mercado Pago (F-13). */
+  orderId: string;
+  /** URL de pago a la que se redirige al Particular. */
+  checkoutUrl: string;
   mode: MpMode;
   precioCentavos: number;
   expiraEn: string;

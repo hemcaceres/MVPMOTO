@@ -1,15 +1,9 @@
-import MercadoPagoConfig, {
-  MPConnectionError,
-  MPRateLimitError,
-  MPServerError,
-  Payment,
-  PaymentRefund,
-  Preference,
-} from 'mercadopago';
+import MercadoPagoConfig, { MPConnectionError, MPRateLimitError, MPServerError, Order } from 'mercadopago';
+import type { OrderResponse } from 'mercadopago/dist/clients/order/commonTypes';
 import {
   MpError,
-  type CrearPreferenciaMpInput,
-  type CrearPreferenciaMpResult,
+  type CrearCobroMpInput,
+  type CrearCobroMpResult,
   type EjecutarReembolsoMpInput,
   type EjecutarReembolsoMpResult,
   type PagoMpDetalle,
@@ -59,125 +53,189 @@ function esErrorTransitorioMp(error: unknown): boolean {
   return false;
 }
 
-export async function crearPreferenciaMpLive(
-  input: CrearPreferenciaMpInput,
+/** Centavos a string decimal con dos decimales, como pide la API de Orders. */
+export function centavosAMontoMp(centavos: number): string {
+  return (Math.round(centavos) / 100).toFixed(2);
+}
+
+function montoMpACentavos(valor: unknown): number | null {
+  if (typeof valor !== 'string' && typeof valor !== 'number') return null;
+  const n = Number(valor);
+  return Number.isFinite(n) ? Math.round(n * 100) : null;
+}
+
+/** Duración ISO 8601 en minutos enteros (mínimo 1), para `expiration_time`. */
+export function duracionIsoMinutos(minutos: number): string {
+  return `PT${Math.max(1, Math.ceil(minutos))}M`;
+}
+
+/** Cuerpo de `POST /v1/orders` para Checkout Pro (F-13, `type: online`, `processing_mode: manual`). */
+export function construirCuerpoOrderMp(input: CrearCobroMpInput) {
+  const monto = centavosAMontoMp(input.precioCentavos);
+  return {
+    type: 'online',
+    processing_mode: 'manual',
+    total_amount: monto,
+    external_reference: input.envioId,
+    expiration_time: duracionIsoMinutos(input.expiracionMinutos),
+    payer: input.payerEmail ? { email: input.payerEmail } : undefined,
+    items: [{ title: input.titulo, unit_price: monto, quantity: 1 }],
+    config: {
+      online: {
+        success_url: input.backUrls.success,
+        failure_url: input.backUrls.failure,
+        pending_url: input.backUrls.pending,
+        auto_return: 'approved' as const,
+        // Por defecto MP cierra la Order ante el primer rechazo; se permite reintentar en el checkout.
+        retries: { allowed: true },
+      },
+    },
+  };
+}
+
+/**
+ * Traduce una Order al detalle de pago que entiende `procesar_pago_mercadopago`.
+ * Devuelve `null` si la Order todavía no tiene una transacción de pago (nada que registrar).
+ * El estado sale de la transacción de pago (`approved`, `rejected`, `pending`, `in_process`,
+ * `cancelled`, `refunded`, ...), que usa el mismo vocabulario que la API de pagos.
+ */
+export function pagoDesdeOrderMp(
+  order: Omit<OrderResponse, 'api_response'>,
+  orderIdPedido: string
+): PagoMpDetalle | null {
+  const pagos = order.transactions?.payments ?? [];
+  const pago = pagos[pagos.length - 1];
+  if (!pago?.id) return null;
+
+  const orderId = String(order.id ?? orderIdPedido);
+  const montoCentavos =
+    montoMpACentavos(pago.paid_amount) ??
+    montoMpACentavos(pago.amount) ??
+    montoMpACentavos(order.total_amount) ??
+    0;
+  const estado = String(pago.status ?? order.status ?? 'unknown').trim().toLowerCase();
+
+  return {
+    mpPaymentId: String(pago.id),
+    mpOrderId: orderId,
+    envioId: order.external_reference ?? null,
+    estado,
+    estadoDetalle: pago.status_detail ?? order.status_detail ?? null,
+    montoCentavos,
+    moneda: String(order.currency ?? 'ARS').toUpperCase(),
+    payloadResumen: {
+      // `mp_order_id` lo copia a la columna pagos.mp_order_id un trigger (migración 0025).
+      mp_order_id: orderId,
+      order_status: order.status ?? null,
+      order_status_detail: order.status_detail ?? null,
+      payment_id: pago.id,
+      status: pago.status ?? null,
+      status_detail: pago.status_detail ?? null,
+      external_reference: order.external_reference ?? null,
+      total_amount: order.total_amount ?? null,
+      paid_amount: pago.paid_amount ?? null,
+      currency: order.currency ?? null,
+    },
+  };
+}
+
+function errorMp(error: unknown, mensaje: string): MpError {
+  if (error instanceof MpError) return error;
+  const transitorio = esErrorTransitorioMp(error);
+  return new MpError(
+    transitorio ? 'MP_TRANSITORIO' : 'MP_ERROR',
+    conDetalle(mensaje, detalleErrorMp(error)),
+    transitorio
+  );
+}
+
+export async function crearCobroMpLive(
+  input: CrearCobroMpInput,
   accessToken: string
-): Promise<CrearPreferenciaMpResult> {
-  const client = createMpClient(accessToken);
-  const preference = new Preference(client);
+): Promise<CrearCobroMpResult> {
+  const order = new Order(createMpClient(accessToken));
 
   try {
-    const res = await preference.create({
-      body: {
-        items: [
-          {
-            id: input.envioId,
-            title: input.titulo,
-            quantity: 1,
-            currency_id: 'ARS',
-            unit_price: Number((input.precioCentavos / 100).toFixed(2)),
-          },
-        ],
-        external_reference: input.envioId,
-        payer: input.payerEmail ? { email: input.payerEmail } : undefined,
-        back_urls: input.backUrls,
-        auto_return: 'approved',
-        notification_url: input.notificationUrl,
-        expires: true,
-        expiration_date_to: input.expirationDateTo,
-      },
+    const res = await order.create({
+      body: construirCuerpoOrderMp(input) as Parameters<Order['create']>[0]['body'],
+      requestOptions: { idempotencyKey: input.idempotencyKey },
     });
 
-    if (!res.id || !res.init_point) {
-      throw new MpError('MP_ERROR', 'Mercado Pago no devolvió una preferencia válida.');
+    if (!res.id || !res.checkout_url) {
+      throw new MpError('MP_ERROR', 'Mercado Pago no devolvió una orden de pago válida.');
     }
 
-    return {
-      preferenceId: res.id,
-      initPoint: res.init_point,
-      sandboxInitPoint: res.sandbox_init_point ?? res.init_point,
-      mode: 'live',
-    };
+    return { orderId: res.id, checkoutUrl: res.checkout_url, mode: 'live' };
   } catch (error) {
-    if (error instanceof MpError) throw error;
-    throw new MpError(
-      esErrorTransitorioMp(error) ? 'MP_TRANSITORIO' : 'MP_ERROR',
-      'No pudimos iniciar el pago con Mercado Pago.',
-      esErrorTransitorioMp(error)
-    );
+    const e = errorMp(error, 'No pudimos iniciar el pago con Mercado Pago.');
+    // El mensaje visible lo arma la acción; el detalle queda para el log del servidor.
+    throw new MpError(e.code, 'No pudimos iniciar el pago con Mercado Pago.', e.transient);
   }
 }
 
-export async function obtenerPagoMpLive(
-  mpPaymentId: string,
+export async function obtenerCobroMpLive(
+  mpOrderId: string,
   accessToken: string
-): Promise<PagoMpDetalle> {
-  const client = createMpClient(accessToken);
-  const payment = new Payment(client);
+): Promise<PagoMpDetalle | null> {
+  const order = new Order(createMpClient(accessToken));
 
   try {
-    const res = await payment.get({ id: mpPaymentId });
-    const amountPesos = Number(res.transaction_amount ?? 0);
-    const montoCentavos = Math.round(amountPesos * 100);
-
-    return {
-      mpPaymentId: String(res.id ?? mpPaymentId),
-      mpPreferenceId: null,
-      envioId: res.external_reference ?? null,
-      estado: String(res.status ?? 'unknown'),
-      estadoDetalle: res.status_detail ?? null,
-      montoCentavos,
-      moneda: String(res.currency_id ?? 'ARS').toUpperCase(),
-      payloadResumen: {
-        id: res.id,
-        order_id: res.order?.id ?? null,
-        status: res.status,
-        status_detail: res.status_detail,
-        external_reference: res.external_reference,
-        transaction_amount: res.transaction_amount,
-        currency_id: res.currency_id,
-      },
-    };
+    const res = await order.get({ id: mpOrderId });
+    return pagoDesdeOrderMp(res, mpOrderId);
   } catch (error) {
-    if (error instanceof MpError) throw error;
-    throw new MpError(
-      esErrorTransitorioMp(error) ? 'MP_TRANSITORIO' : 'MP_ERROR',
-      'No pudimos consultar el estado del pago en Mercado Pago.',
-      esErrorTransitorioMp(error)
-    );
+    throw errorMp(error, 'No pudimos consultar el estado del pago en Mercado Pago.');
   }
+}
+
+/**
+ * Cuerpo del reembolso: total (sin cuerpo) si devuelve todo lo pagado;
+ * parcial indicando la transacción y el monto en otro caso.
+ */
+export function construirCuerpoReembolsoMp(input: EjecutarReembolsoMpInput) {
+  const esTotal =
+    input.montoCentavos === undefined ||
+    (input.montoPagoCentavos !== undefined && input.montoCentavos >= input.montoPagoCentavos);
+  if (esTotal) return undefined;
+  return {
+    transactions: [{ id: input.mpPaymentId, amount: centavosAMontoMp(input.montoCentavos!) }],
+  };
+}
+
+/**
+ * Lleva el estado del reembolso de la Order al vocabulario del despachador
+ * (`approved` terminal OK, `rejected`/`cancelled` terminal de rechazo, el resto transitorio).
+ */
+export function normalizarEstadoReembolsoMp(estado: unknown): string {
+  const e = typeof estado === 'string' ? estado.trim().toLowerCase() : '';
+  if (e === 'processed' || e === 'refunded' || e === 'accredited') return 'approved';
+  if (e === 'failed') return 'rejected';
+  if (e === 'canceled') return 'cancelled';
+  return e;
 }
 
 export async function ejecutarReembolsoMpLive(
   input: EjecutarReembolsoMpInput,
   accessToken: string
 ): Promise<EjecutarReembolsoMpResult> {
-  const client = createMpClient(accessToken);
-  const refund = new PaymentRefund(client);
+  const order = new Order(createMpClient(accessToken));
 
   try {
-    const res = await refund.create({
-      payment_id: input.mpPaymentId,
-      body: input.montoCentavos
-        ? { amount: Number((input.montoCentavos / 100).toFixed(2)) }
-        : undefined,
-      requestOptions: {
-        idempotencyKey: input.idempotencyKey,
-      },
+    const res = await order.refund({
+      id: input.mpOrderId,
+      body: construirCuerpoReembolsoMp(input),
+      requestOptions: { idempotencyKey: input.idempotencyKey },
     });
 
+    const refunds = res.transactions?.refunds ?? [];
+    const propios = refunds.filter((r) => !r.transaction_id || r.transaction_id === input.mpPaymentId);
+    const refund = propios[propios.length - 1] ?? refunds[refunds.length - 1];
+
     return {
-      mpRefundId: String(res.id ?? ''),
-      estado: typeof res.status === 'string' ? res.status.trim() : '',
-      montoCentavos:
-        typeof res.amount === 'number' ? Math.round(res.amount * 100) : (input.montoCentavos ?? null),
+      mpRefundId: String(refund?.id ?? ''),
+      estado: normalizarEstadoReembolsoMp(refund?.status),
+      montoCentavos: montoMpACentavos(refund?.amount) ?? input.montoCentavos ?? null,
     };
   } catch (error) {
-    if (error instanceof MpError) throw error;
-    throw new MpError(
-      esErrorTransitorioMp(error) ? 'MP_TRANSITORIO' : 'MP_ERROR',
-      conDetalle('No pudimos ejecutar el reembolso en Mercado Pago.', detalleErrorMp(error)),
-      esErrorTransitorioMp(error)
-    );
+    throw errorMp(error, 'No pudimos ejecutar el reembolso en Mercado Pago.');
   }
 }

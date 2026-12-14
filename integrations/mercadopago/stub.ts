@@ -1,7 +1,7 @@
 import {
   MpError,
-  type CrearPreferenciaMpInput,
-  type CrearPreferenciaMpResult,
+  type CrearCobroMpInput,
+  type CrearCobroMpResult,
   type EjecutarReembolsoMpInput,
   type EjecutarReembolsoMpResult,
   type PagoMpDetalle,
@@ -21,19 +21,22 @@ export function construirStubPaymentId(params: {
   return `stub_pay__${params.envioId}__${params.estado}__${params.montoCentavos}__${nonce}`;
 }
 
-export function crearPreferenciaMpStub(input: CrearPreferenciaMpInput): CrearPreferenciaMpResult {
-  const preferenceId = `stub_pref_${input.envioId}`;
-  const sandboxPath = `/pago/sandbox-local?envioId=${encodeURIComponent(input.envioId)}&preferenceId=${encodeURIComponent(preferenceId)}`;
+export function crearCobroMpStub(input: CrearCobroMpInput): CrearCobroMpResult {
+  const orderId = `stub_order_${input.envioId}`;
+  const sandboxPath = `/pago/sandbox-local?envioId=${encodeURIComponent(input.envioId)}&orderId=${encodeURIComponent(orderId)}`;
 
   return {
-    preferenceId,
-    initPoint: sandboxPath,
-    sandboxInitPoint: sandboxPath,
+    orderId,
+    checkoutUrl: sandboxPath,
     mode: 'stub',
   };
 }
 
-export function obtenerPagoMpStub(mpPaymentId: string): PagoMpDetalle {
+/**
+ * En `stub` la notificación trae como `data.id` un id determinista `stub_pay__…` que hace de
+ * Order y de transacción de pago a la vez.
+ */
+export function obtenerCobroMpStub(mpPaymentId: string): PagoMpDetalle {
   if (mpPaymentId.startsWith('stub_transient_')) {
     throw new MpError('MP_TRANSITORIO', 'Error transitorio simulado al consultar Mercado Pago.', true);
   }
@@ -51,7 +54,7 @@ export function obtenerPagoMpStub(mpPaymentId: string): PagoMpDetalle {
 
   return {
     mpPaymentId,
-    mpPreferenceId: `stub_pref_${envioId}`,
+    mpOrderId: mpPaymentId,
     envioId,
     estado,
     estadoDetalle: estado === 'approved' ? 'accredited' : 'cc_rejected_other_reason',
@@ -59,6 +62,7 @@ export function obtenerPagoMpStub(mpPaymentId: string): PagoMpDetalle {
     moneda: 'ARS',
     payloadResumen: {
       source: 'stub',
+      mp_order_id: mpPaymentId,
       id: mpPaymentId,
       status: estado,
       external_reference: envioId,

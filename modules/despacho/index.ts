@@ -1,4 +1,4 @@
-import { ejecutarReembolsoMp, MpError } from '@/integrations/mercadopago';
+import { ejecutarReembolsoMp, isMpStubAllowed, MpError } from '@/integrations/mercadopago';
 import {
   enviarWebPush,
   WebPushError,
@@ -109,7 +109,7 @@ async function procesarReembolso(
 
   const { data: pago, error: pagoErr } = await admin
     .from('pagos')
-    .select('mp_payment_id')
+    .select('mp_payment_id, mp_order_id, monto_centavos')
     .eq('id', reembolso.pago_id)
     .maybeSingle();
 
@@ -125,12 +125,29 @@ async function procesarReembolso(
     return;
   }
 
+  // F-13: el reembolso se pide sobre la Order. En `stub` no hay Orders: el id del pago simulado hace de Order.
+  const mpOrderId = pago.mp_order_id ?? (isMpStubAllowed() ? pago.mp_payment_id : null);
+  if (!mpOrderId) {
+    await admin.rpc('reconciliar_reembolso_despacho', {
+      p_reembolso_id: reembolso.id,
+      p_tarea_id: tarea.id,
+      p_estado: 'fallido',
+      p_error_detalle:
+        'Pago sin mp_order_id (anterior a la API de Orders): reembolsarlo a mano en Mercado Pago.',
+      p_reintentable: false,
+    });
+    resumen.fallidas += 1;
+    return;
+  }
+
   let mpRes;
   try {
     mpRes = await withTimeout(
       ejecutarReembolsoMp({
+        mpOrderId,
         mpPaymentId: pago.mp_payment_id,
         montoCentavos: reembolso.monto_centavos,
+        montoPagoCentavos: pago.monto_centavos,
         idempotencyKey: reembolso.idempotency_key,
       }),
       MP_REEMBOLSO_TIMEOUT_MS,
