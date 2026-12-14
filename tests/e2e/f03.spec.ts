@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
+import { expectSinErroresDeHidratacion, vigilarHidratacion } from './hidratacion';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 const MAILPIT_URL = 'http://127.0.0.1:54324';
@@ -254,6 +255,7 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
       viewport: { width: 390, height: 844 },
     });
     const page = await context.newPage();
+    const hidratacionPage = vigilarHidratacion(page);
     await mockOsmTiles(page);
 
     try {
@@ -388,6 +390,7 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
       await expect(page.locator('main [role="alert"]')).toContainText(
         'Tu cuenta está suspendida por administración.'
       );
+      expectSinErroresDeHidratacion(hidratacionPage);
     } finally {
       await context.close();
     }
@@ -406,8 +409,12 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
     const ctxMoto2 = await browser.newContext({ viewport: { width: 390, height: 844 } });
 
     const pageComercio = await ctxComercio.newPage();
+
+    const hidratacionPageComercio = vigilarHidratacion(pageComercio);
     const pageMoto1 = await ctxMoto1.newPage();
+    const hidratacionPageMoto1 = vigilarHidratacion(pageMoto1);
     const pageMoto2 = await ctxMoto2.newPage();
+    const hidratacionPageMoto2 = vigilarHidratacion(pageMoto2);
 
     await Promise.all([
       mockOsmTiles(pageComercio),
@@ -667,6 +674,9 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
         path: path.join(ARTIFACTS_DIR, 'AC-007-cliente-aceptado-mobile.png'),
         fullPage: true,
       });
+      expectSinErroresDeHidratacion(hidratacionPageComercio);
+      expectSinErroresDeHidratacion(hidratacionPageMoto1);
+      expectSinErroresDeHidratacion(hidratacionPageMoto2);
     } finally {
       if (configOrig) {
         const { error: restoreConfigErr } = await admin
