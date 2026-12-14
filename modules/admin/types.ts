@@ -43,6 +43,8 @@ export type EnvioListadoAdminItem = {
   retiradoEn: string | null;
   finalizadoEn: string | null;
   creadoEn: string;
+  ciudadCodigo: string | null;
+  ciudadNombre: string | null;
 };
 
 export type ListadoEnviosAdminData = {

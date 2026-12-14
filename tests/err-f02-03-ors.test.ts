@@ -5,7 +5,7 @@ import {
   buscarDireccionesCore,
   cotizarEnvioCore,
 } from '../modules/envios/ors-actions-core';
-import { MENSAJE_FUERA_DE_ZONA } from '../modules/envios/errors';
+import { MENSAJE_DESTINO_OTRA_CIUDAD, MENSAJE_FUERA_DE_ZONA } from '../modules/envios/errors';
 import { ok } from '../lib/result';
 
 const ORIGEN_VALIDO = {
@@ -145,7 +145,7 @@ async function testCotizarEnvioValidaRolYZonaAntesDeOrs() {
   assert.equal(resDestinoFuera.ok, false);
   if (!resDestinoFuera.ok) {
     assert.equal(resDestinoFuera.error.code, 'DESTINO_FUERA_DE_ZONA');
-    assert.equal(resDestinoFuera.error.message, MENSAJE_FUERA_DE_ZONA);
+    assert.equal(resDestinoFuera.error.message, MENSAJE_DESTINO_OTRA_CIUDAD);
   }
   assert.equal(orsCalls, 0, 'No debe llamar a ORS si el destino está fuera de zona');
 

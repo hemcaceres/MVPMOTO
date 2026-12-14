@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { AlertTriangle, Search } from 'lucide-react';
 import { ErrorBanner } from '@/components/error-banner';
 import { formatArsFromCents, formatDateTimeAr } from '@/lib/format';
-import { listarEnviosAdmin } from '@/modules/admin/queries';
+import { listarCiudadesAdmin, listarEnviosAdmin } from '@/modules/admin/queries';
 import type { EstadoEnvioAdmin } from '@/modules/admin/types';
 import { EstadoEnvioBadge } from '../_components/admin-badges';
 
@@ -31,7 +31,7 @@ const ESTADO_LABELS: Record<EstadoEnvioAdmin, string> = {
 export default async function AdminEnviosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ estado?: string; soloIncidencias?: string; q?: string }>;
+  searchParams: Promise<{ estado?: string; soloIncidencias?: string; q?: string; ciudad?: string }>;
 }) {
   const sp = await searchParams;
   const estadoFiltro = ESTADOS_VALIDOS.includes(sp.estado as EstadoEnvioAdmin)
@@ -40,12 +40,17 @@ export default async function AdminEnviosPage({
   const soloIncidencias = sp.soloIncidencias === '1' || sp.soloIncidencias === 'true';
   const busqueda = sp.q?.trim() ?? '';
 
+  const ciudadesRes = await listarCiudadesAdmin();
+  const ciudades = ciudadesRes.ok ? ciudadesRes.data : [];
+  const ciudadFiltro = ciudades.find((c) => c.id === sp.ciudad) ?? null;
+
   const res = await listarEnviosAdmin({
     estado: estadoFiltro,
     busqueda: busqueda || null,
     soloIncidencias,
     limite: 50,
     offset: 0,
+    ciudadId: ciudadFiltro?.id ?? null,
   });
 
   return (
@@ -89,6 +94,27 @@ export default async function AdminEnviosPage({
           </div>
         </div>
 
+        {ciudades.length > 1 && (
+          <div className="flex min-w-[180px] flex-col gap-1">
+            <label htmlFor="filtro-ciudad" className="text-xs font-semibold text-ink-secondary">
+              Ciudad
+            </label>
+            <select
+              id="filtro-ciudad"
+              name="ciudad"
+              defaultValue={ciudadFiltro?.id ?? ''}
+              className="min-h-[48px] rounded-[12px] border border-border-hairline bg-surface-base px-3 text-sm text-ink-primary"
+            >
+              <option value="">Todas las ciudades</option>
+              {ciudades.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre} ({c.codigo})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         <div className="flex min-w-[180px] flex-col gap-1">
           <label htmlFor="filtro-estado" className="text-xs font-semibold text-ink-secondary">
             Estado
@@ -126,7 +152,7 @@ export default async function AdminEnviosPage({
           >
             Filtrar
           </button>
-          {(estadoFiltro || soloIncidencias || busqueda) && (
+          {(estadoFiltro || soloIncidencias || busqueda || ciudadFiltro) && (
             <Link
               href="/admin/envios"
               className="inline-flex min-h-[48px] items-center rounded-[12px] border border-border-hairline bg-surface-base px-4 text-sm font-semibold text-ink-primary hover:bg-surface-raised"
@@ -180,6 +206,11 @@ export default async function AdminEnviosPage({
                       <p className="mt-0.5 text-xs text-ink-secondary">
                         {formatDateTimeAr(item.creadoEn)}
                       </p>
+                      {item.ciudadCodigo && (
+                        <p className="mt-0.5 text-xs font-semibold text-ink-secondary" title={item.ciudadNombre ?? undefined}>
+                          {item.ciudadCodigo}
+                        </p>
+                      )}
                     </td>
 
                     <td className="px-4 py-3 align-top">

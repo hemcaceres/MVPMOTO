@@ -41,9 +41,13 @@ function asArray(value: unknown): Record<string, unknown>[] {
     : [];
 }
 
-export async function obtenerResumenOperativoAdmin(): Promise<Result<ResumenOperativoAdmin>> {
+export async function obtenerResumenOperativoAdmin(params?: {
+  ciudadId?: string | null;
+}): Promise<Result<ResumenOperativoAdmin>> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc('admin_obtener_resumen_operativo');
+  const { data, error } = await supabase.rpc('admin_obtener_resumen_operativo', {
+    p_ciudad_id: params?.ciudadId || undefined,
+  });
   if (error) {
     return err(error.code || 'RPC_ERROR', error.message);
   }
@@ -71,6 +75,7 @@ export async function listarEnviosAdmin(params?: {
   soloIncidencias?: boolean;
   limite?: number;
   offset?: number;
+  ciudadId?: string | null;
 }): Promise<Result<ListadoEnviosAdminData>> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('admin_listar_envios', {
@@ -79,6 +84,7 @@ export async function listarEnviosAdmin(params?: {
     p_solo_incidencias: Boolean(params?.soloIncidencias),
     p_limite: params?.limite ?? 50,
     p_offset: params?.offset ?? 0,
+    p_ciudad_id: params?.ciudadId || undefined,
   });
   if (error) {
     return err(error.code || 'RPC_ERROR', error.message);
@@ -112,6 +118,8 @@ export async function listarEnviosAdmin(params?: {
     retiradoEn: typeof item.retirado_en === 'string' ? item.retirado_en : null,
     finalizadoEn: typeof item.finalizado_en === 'string' ? item.finalizado_en : null,
     creadoEn: String(item.creado_en ?? ''),
+    ciudadCodigo: typeof item.ciudad_codigo === 'string' ? item.ciudad_codigo : null,
+    ciudadNombre: typeof item.ciudad_nombre === 'string' ? item.ciudad_nombre : null,
   }));
 
   return ok({

@@ -107,8 +107,8 @@ export function ZonaEditor({
 
   const [customGeojsonText, setCustomGeojsonText] = useState<string | null>(null);
   const [modoProbarPunto, setModoProbarPunto] = useState(false);
-  const [testLat, setTestLat] = useState('-25.5991');
-  const [testLng, setTestLng] = useState('-54.5735');
+  const [testLat, setTestLat] = useState(String(centro[0]));
+  const [testLng, setTestLng] = useState(String(centro[1]));
   const [testResultado, setTestResultado] = useState<boolean | null>(null);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);

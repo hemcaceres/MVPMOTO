@@ -429,6 +429,28 @@ async function run() {
     assert.equal('tarifa_por_km_centavos' in cfgAdmin.data, false);
     assert.equal('zona_servicio_geojson' in cfgAdmin.data, false);
 
+    console.log('8. Panel de Administrador con filtro por ciudad...');
+    const { data: lstPrb } = await admin.rpc('admin_listar_envios', { p_ciudad_id: prbId, p_limite: 100 });
+    assert.equal(lstPrb.ok, true, JSON.stringify(lstPrb));
+    const itemsPrb = lstPrb.data.items as Array<{ id: string; ciudad_codigo: string }>;
+    assert.ok(itemsPrb.some((i) => i.id === envPrb));
+    assert.ok(!itemsPrb.some((i) => i.id === envIgu), 'el filtro deja afuera a Puerto Iguazú');
+    assert.ok(itemsPrb.every((i) => i.ciudad_codigo === codigo));
+    const { data: lstTodas } = await admin.rpc('admin_listar_envios', { p_limite: 100 });
+    const idsTodas = (lstTodas.data.items as Array<{ id: string }>).map((i) => i.id);
+    assert.ok(idsTodas.includes(envPrb) && idsTodas.includes(envIgu), 'sin filtro se ven todas');
+    const { data: resPrb } = await admin.rpc('admin_obtener_resumen_operativo', { p_ciudad_id: prbId });
+    assert.equal(resPrb.ok, true, JSON.stringify(resPrb));
+    const { count: buscandoPrb } = await adminService
+      .from('envios')
+      .select('id', { count: 'exact', head: true })
+      .eq('ciudad_id', prbId)
+      .eq('estado', 'buscando');
+    assert.equal(resPrb.data.envios_buscando, buscandoPrb ?? 0);
+    const { data: resNoAdmin } = await com.client.rpc('admin_obtener_resumen_operativo', { p_ciudad_id: prbId });
+    assert.equal(resNoAdmin.ok, false);
+    assert.equal(resNoAdmin.error.code, 'NO_AUTORIZADO');
+
     console.log('OK: Todas las aserciones de tests/f12-ciudades.test.ts pasaron.');
   } finally {
     // Dejar sólo Puerto Iguazú activa para el resto de las suites

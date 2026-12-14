@@ -515,7 +515,7 @@ isOneToOne: true
 { Args: { "p_estado"?: string,"p_mes_inicio"?: string }; Returns: Json
                            },
 "admin_listar_envios":
-{ Args: { "p_busqueda"?: string,"p_estado"?: Database["public"]['Enums']["estado_envio"],"p_limite"?: number,"p_offset"?: number,"p_solo_incidencias"?: boolean }; Returns: Json
+{ Args: { "p_busqueda"?: string,"p_ciudad_id"?: string,"p_estado"?: Database["public"]['Enums']["estado_envio"],"p_limite"?: number,"p_offset"?: number,"p_solo_incidencias"?: boolean }; Returns: Json
                            },
 "admin_listar_liquidaciones_motociclistas":
 { Args: { "p_periodo_desde"?: string,"p_periodo_hasta"?: string,"p_solo_pendientes"?: boolean }; Returns: Json
@@ -542,7 +542,7 @@ isOneToOne: true
 { Args: { "p_perfil_id": string }; Returns: Json
                            },
 "admin_obtener_resumen_operativo":
-{ Args: Record<PropertyKey, never>; Returns: Json
+{ Args: { "p_ciudad_id"?: string }; Returns: Json
                            },
 "admin_punto_en_ciudad":
 { Args: { "p_ciudad_id": string,"p_lat": number,"p_lng": number }; Returns: Json
