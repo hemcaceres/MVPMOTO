@@ -29,9 +29,10 @@ import type {
 import { obtenerEnvioClientePorId, obtenerSeguimientoVivoCliente } from './queries';
 
 export async function buscarDireccionesAction(
-  query: string
+  query: string,
+  foco?: LatLng | null
 ): Promise<Result<SugerenciaDireccion[]>> {
-  return buscarDireccionesCore(query);
+  return buscarDireccionesCore(query, undefined, foco);
 }
 
 export async function validarPuntoZonaAction(

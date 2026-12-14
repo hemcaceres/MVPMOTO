@@ -4,11 +4,12 @@ import { OrsError, type LatLng, type ResultadoRuta, type SugerenciaDireccion } f
 // directions en /openrouteservice/v2 y geocodificación (Pelias) en /pelias/v1.
 const ORS_DIRECTIONS_URL = 'https://api.heigit.org/openrouteservice/v2';
 const ORS_GEOCODE_URL = 'https://api.heigit.org/pelias/v1';
-const IGUAZU_CENTER: LatLng = { lat: -25.5991, lng: -54.5735 };
 const ORS_TIMEOUT_MS = 8000;
 
 export type OrsClientOptions = {
   timeoutMs?: number;
+  /** Punto para priorizar resultados cercanos (F-12: ciudad del pedido, sin radio fijo). */
+  foco?: LatLng | null;
 };
 
 type GeocodeFeature = {
@@ -44,13 +45,14 @@ export async function autocompleteDireccionLive(
     api_key: apiKey,
     text: query,
     'boundary.country': 'AR',
-    'focus.point.lat': String(IGUAZU_CENTER.lat),
-    'focus.point.lon': String(IGUAZU_CENTER.lng),
-    'boundary.circle.lat': String(IGUAZU_CENTER.lat),
-    'boundary.circle.lon': String(IGUAZU_CENTER.lng),
-    'boundary.circle.radius': '15',
     size: '6',
   });
+  // F-12: sin radio fijo alrededor de una ciudad; el foco sólo ordena por cercanía.
+  const foco = options?.foco;
+  if (foco && Number.isFinite(foco.lat) && Number.isFinite(foco.lng)) {
+    params.set('focus.point.lat', String(foco.lat));
+    params.set('focus.point.lon', String(foco.lng));
+  }
 
   const timeoutMs = options?.timeoutMs ?? ORS_TIMEOUT_MS;
   let json: { features?: GeocodeFeature[] };

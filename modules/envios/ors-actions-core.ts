@@ -10,7 +10,7 @@ import type { CotizacionEnvio, LatLng, RutaGeoJson, SugerenciaDireccion } from '
 export type BuscarDireccionesDeps = {
   getUser?: () => Promise<{ user: { id: string } | null; error: unknown }>;
   getUserRole?: (userId: string) => Promise<{ rol: string | null; error: unknown }>;
-  autocompleteDireccion?: (query: string) => Promise<SugerenciaDireccion[]>;
+  autocompleteDireccion?: (query: string, foco?: LatLng | null) => Promise<SugerenciaDireccion[]>;
 };
 
 async function verificarRolCliente(
@@ -102,7 +102,8 @@ export async function verificarPuntoEnZona(
 
 export async function buscarDireccionesCore(
   query: string,
-  deps?: BuscarDireccionesDeps
+  deps?: BuscarDireccionesDeps,
+  foco?: LatLng | null
 ): Promise<Result<SugerenciaDireccion[]>> {
   try {
     const needsSupabase = !deps?.getUser || !deps?.getUserRole;
@@ -134,7 +135,9 @@ export async function buscarDireccionesCore(
       return ok([]);
     }
     const autocomplete = deps?.autocompleteDireccion ?? autocompleteDireccion;
-    const sugerencias = await autocomplete(trimmed);
+    const focoValido =
+      foco && Number.isFinite(foco.lat) && Number.isFinite(foco.lng) ? foco : null;
+    const sugerencias = await autocomplete(trimmed, focoValido);
     return ok(sugerencias);
   } catch (error) {
     if (error instanceof OrsError) {
