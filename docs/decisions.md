@@ -158,3 +158,14 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
 - **Contexto:** `DEC-17` ya registra que Fernando Chamorro terminó su participación en el proyecto. La propuesta original de esta decisión (PR #30) dejaba a su equipo como opción para `F-10`; `@hemcaceres` confirmó el 2026-12-12 que no puede tomar tareas.
 - **Resolución:** implementa el equipo de `@hemcaceres` (`@hemcaceres` y sus agentes) tanto `F-10` como `F-11`. Revisa (`P-06`) otro agente que no haya implementado los cambios. Las consolas (DNS, Amplify, Supabase, Mercado Pago, Brevo) las opera quien tenga las cuentas y cada despliegue lo confirma `@hemcaceres` en el momento (`DEC-17`).
 - **Cambio de proveedor (2026-12-13):** en `T-001` AWS rechazó crear la segunda app de Amplify porque el plan gratuito de la cuenta admite una sola. `@hemcaceres` eligió publicar la landing en **Cloudflare Pages** (gratuito, misma cuenta que el DNS de `DEC-20`), frente a pasar Amplify a plan pago o integrar la landing en la app. El resto de la decisión (sitio estático aparte en `landing/`) se mantiene.
+
+## DEC-23 — Cobro con la API de Orders de Mercado Pago (`F-13`)
+- **Fecha:** 2026-12-14
+- **Estado:** Propuesta; se decide con la aprobación del contrato de `F-13`.
+- **Quién decide:** `@hemcaceres`.
+- **Contexto:** el cobro de `F-05` usa la API de Preferencias de Checkout Pro, que Mercado Pago marca como *legacy* (sigue soportada, sin fecha de baja, sin funciones nuevas). La app de prueba actual «motoMandado» quedó atada a Preferencias. Además, el reembolso automático no se pudo probar en `F-09` por no usar cuentas de prueba.
+- **Alternativas:**
+  - Quedarse con Preferencias y sólo repetir la prueba de reembolsos con un vendedor de prueba: menos trabajo hoy, pero la migración queda pendiente y la prueba se repite después.
+  - Checkout Pro via **Orders** con una app de prueba nueva «motoEnvios»: misma experiencia de redirección, una sola API para crear, consultar, cancelar y reembolsar, y cuenta de prueba incluida en la app.
+  - Checkout API o Bricks via Orders (pago dentro de la app): más control de la pantalla, pero más trabajo y requisitos de seguridad de tarjeta; no lo pide el MVP.
+- **Resolución propuesta:** Checkout Pro via Orders con una app de prueba nueva «motoEnvios», sin costo (sandbox). Las credenciales de producción y la cuenta propia de motoEnvios quedan para antes de producción.
