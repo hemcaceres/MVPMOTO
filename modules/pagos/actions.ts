@@ -9,6 +9,7 @@ import { err, ok, type Result } from '@/lib/result';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { mapearCodigoErrorPago, parsearRespuestaPagoRpc } from './errors';
+import { procesarOrderMp } from './webhook';
 import type {
   CancelarEnvioClienteResult,
   CancelarEnvioMotociclistaResult,
@@ -200,4 +201,48 @@ export async function cancelarEnvioMotociclistaAction(input: {
     suspendidoHasta: typeof d.suspendido_hasta === 'string' ? d.suspendido_hasta : null,
     cancelacionesRecientes: Number(d.cancelaciones_recientes ?? 0),
   });
+}
+
+/**
+ * F-13: conciliación al volver del checkout. Si el aviso (webhook) de Mercado Pago
+ * no llegó, consulta la Order del envío en Mercado Pago y registra el pago igual
+ * que el webhook. Sólo para el dueño del envío y sólo mientras está pendiente de pago.
+ */
+export async function conciliarPagoEnvioAction(
+  envioId: string
+): Promise<Result<{ estado: string }>> {
+  const id = envioId.trim();
+  if (!id) {
+    return err('ENVIO_NO_ENCONTRADO', 'No encontramos ese envío.');
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return err('NO_AUTENTICADO', 'Tenés que ingresar para ver el envío.');
+  }
+
+  const { data: envio } = await supabase
+    .from('envios')
+    .select('id, estado, mp_order_id')
+    .eq('id', id)
+    .eq('cliente_id', user.id)
+    .maybeSingle();
+
+  if (!envio) {
+    return err('ENVIO_NO_ENCONTRADO', 'No encontramos ese envío.');
+  }
+
+  if (envio.estado !== 'pendiente_pago' || !envio.mp_order_id) {
+    return ok({ estado: envio.estado });
+  }
+
+  const res = await procesarOrderMp(envio.mp_order_id);
+  if (res.ok && res.data?.estadoEnvio) {
+    revalidatePath(`/cliente/envios/${id}`);
+    return ok({ estado: res.data.estadoEnvio });
+  }
+  return ok({ estado: envio.estado });
 }

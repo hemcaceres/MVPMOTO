@@ -36,3 +36,9 @@ Observados leyendo `main` @ `632d238` y fuentes externas. No hubo ejecución de 
 - **Webhook:** procesa `order` (también `orders`/`orders_v2`); `payment` se responde `200` sin efecto (prueba nueva en `tests/f05-rpc.test.ts`). El simulador local firma avisos `order`.
 - **Despachador:** reembolsa con `mp_order_id`; en `stub` el id simulado `stub_pay__…` hace de Order. Un pago sin `mp_order_id` (anterior a Orders) queda `fallido` con un detalle que pide reembolsarlo a mano.
 - **Pruebas locales:** `tsc --noEmit` y `eslint` sin errores; `tests/f13-mp-orders.test.ts` (nueva, en CI), `tests/f09-mp-detalle.test.ts`, `tests/f10-marca.test.ts` y `tests/f09-config.test.ts` OK. Las suites con Supabase local corren en CI (`T-006`).
+
+## T-007 — Hallazgo en la prueba 1 (2026-12-14)
+
+- El pago de prueba se aprobó en Mercado Pago (cobro de la Order `ORDTST01M9TYB8NXX2PH0HTMA3KZS1TK`, envío `51aa207f…`), pero Mercado Pago **no envió** el aviso `order`: el monitor de Webhooks de la app «motoEnvios» no muestra envíos ni en Prueba ni en Productivo, con la URL y el evento «Order (Mercado Pago)» bien configurados.
+- Hipótesis: con cuentas de prueba la Order queda asociada a la aplicación interna del vendedor de prueba, no a «motoEnvios».
+- Mitigación: conciliación al volver del checkout. La pantalla de seguimiento, mientras el envío está «Pendiente de pago», llama a `conciliarPagoEnvioAction`, que consulta la Order en Mercado Pago (fuente autoritativa) y la procesa con la misma lógica del webhook (`procesarOrderMp`). Hasta 6 intentos cada 10 s. El webhook sigue siendo el camino principal.

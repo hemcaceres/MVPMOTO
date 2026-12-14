@@ -22,6 +22,7 @@ import {
 } from '@/modules/envios/actions';
 import {
   cancelarEnvioClienteAction,
+  conciliarPagoEnvioAction,
   crearCobroPagoEnvioAction,
 } from '@/modules/pagos/actions';
 import type { EnvioClienteResumen, EstadoEnvio, LatLng } from '@/modules/envios/types';
@@ -264,6 +265,40 @@ export function SeguimientoVivoClient({
       window.removeEventListener('online', handleOnline);
     };
   }, [esSeguimientoActivo, refrescarSeguimiento]);
+
+  // F-13: si el aviso de Mercado Pago no llega, consultar la Order al volver del checkout
+  const esPendientePago = estado === 'pendiente_pago';
+  useEffect(() => {
+    if (!esPendientePago) {
+      return;
+    }
+    let cancelado = false;
+    let intentos = 0;
+    const MAX_INTENTOS = 6;
+    async function conciliar() {
+      intentos += 1;
+      try {
+        const res = await conciliarPagoEnvioAction(initialEnvio.id);
+        if (!cancelado && res.ok && res.data.estado !== 'pendiente_pago') {
+          void refrescarSeguimiento();
+        }
+      } catch {
+        // Sin conexión o error transitorio: se reintenta en el próximo ciclo.
+      }
+    }
+    void conciliar();
+    const timer = window.setInterval(() => {
+      if (intentos >= MAX_INTENTOS) {
+        window.clearInterval(timer);
+        return;
+      }
+      void conciliar();
+    }, 10_000);
+    return () => {
+      cancelado = true;
+      window.clearInterval(timer);
+    };
+  }, [esPendientePago, initialEnvio.id, refrescarSeguimiento]);
 
   // Realtime sobre public.envios + respaldo <= 15 s + visibilitychange
   useEffect(() => {
