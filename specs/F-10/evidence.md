@@ -106,3 +106,22 @@ Observaciones que no impiden aceptar:
 
 Al cerrar `R01`..`R03`, el revisor confirma el cierre (sin repetir la revisión) y el Leader pasa `F-10` a Verificada en el catálogo. El revisor no tocó `specs/index.md`.
 - **2026-12-13 20:15 UTC, `REV-F10-R02`:** el hilo implementador informa que `@hemcaceres` quitó la URL vieja de *Redirect URLs* a las 20:10 UTC y quedó sólo `https://app.motoenvios.com.ar/**`. El revisor no puede leer esa configuración con el conector; lo toma como cerrado con la palabra de `@hemcaceres` y lo confirma junto con `R01` y `R03`.
+
+### Cierre de pendientes de la revisión (2026-12-14)
+
+Rol: Verifier, mismo agente revisor.
+
+- **REV-F10-R01 (AC-003), cerrado:** `@hemcaceres` mandó desde una cuenta externa un email a `soporte@motoenvios.com.ar` (creado 2026-12-13 23:00 ART) y llegó a la casilla del equipo a los 14 s. La vista «Mensaje original» de Gmail muestra SPF, DKIM y DMARC en `PASS` (captura compartida en conversación; no se versiona porque contiene direcciones personales).
+- **REV-F10-R02 (T-008), cerrado:** URL vieja quitada de *Redirect URLs* el 2026-12-13 20:10 UTC (ver arriba).
+- **REV-F10-R03 (AC-001), panel de Administrador:** capturas del teléfono en `app.motoenvios.com.ar`, «motoEnvios · Panel Administrador» y «Estado en tiempo real de motoEnvios en Puerto Iguazú» ([parte 1](artifacts/ac001-telefono-admin-resumen.png), [parte 2](artifacts/ac001-telefono-admin-resumen-2.png)). La mención de Puerto Iguazú es un texto operativo excluido por la spec. Sin «motoMandado».
+- **REV-F10-R03 (AC-001), comprobante, cerrado (2026-12-14 02:20 UTC):** el comprobante sólo existe para Envíos entregados y la cuenta de prueba no tenía ninguno. `@hemcaceres` eligió hacer un envío completo: alta de un Motociclista de prueba (alias `+moto`, datos inventados) en Chrome de escritorio con la ubicación simulada en el origen (DevTools → *Sensors*), pedido y pago sandbox desde el teléfono como cliente, oferta recibida, aceptada, retiro, entrega con PIN. En la base: Envío `entregado` 02:20:55Z, pago `approved`, 2 `movimientos` de liquidación. Comprobante en el teléfono con encabezado «motoEnvios», estado «Entregado», sin «motoMandado» ([captura](artifacts/ac001-telefono-comprobante.png)). La captura de la pantalla del envío no se versiona porque muestra un teléfono.
+
+### Dictamen final: **Aprobado**
+
+`REV-F10-R01`..`R03` cerrados. Todos los AC (`AC-001`..`AC-009`) quedan satisfechos con evidencia sobre el resultado vigente (`main` @ `96acc65`, mismo código que `dae8e49`). `T-009` Hecha. Corresponde al Leader pasar `F-10` a Verificada en el catálogo.
+
+Observaciones nuevas, fuera del contrato de `F-10` y sin impedir aceptar (para registrar como errores o mejoras aparte):
+
+- **REV-F10-O05:** el número de comprobante usa el prefijo `MM-` (iniciales del nombre viejo), generado en las RPC de las migraciones `0020` y `0022`. La spec excluye migraciones; cambiarlo a otro prefijo es decisión de producto y requiere una migración.
+- **REV-F10-O06:** en `/motociclista` la consola de Chrome muestra «Minified React error #418» (diferencia de hidratación entre servidor y navegador). No impidió la prueba.
+- **REV-F10-O07:** `GET /favicon.ico` responde `404` (la app declara `icon.svg`); sólo ruido en la consola.
