@@ -109,3 +109,14 @@ No se dio de alta una segunda ciudad real en producción (la decisión de abrir 
 - **O-08** — Fuera de `F-12`: la captura de Amplify muestra la implementación 8 como «Compilación automática», y en `F-09` se acordó desactivar la compilación automática de `main`. Conviene confirmarlo en Amplify.
 
 Cierre: cuando R-01..R-03 estén resueltos, el revisor confirma su cierre (sin revisión completa nueva) y el Leader pasa `F-12` a Verificada en el catálogo.
+
+## Correcciones de la revisión independiente (`P-07`, 2026-12-14)
+
+- **R-02** — `tests/f12-ciudades.test.ts` caso 9: dos ciudades activas contiguas (cuadrados de ±0,02° que comparten un borde) y un Motociclista dentro del radio inicial de los dos orígenes; recibe sólo la oferta de su ciudad y no se crea fila en `ofertas` para la vecina. Comprobado que el caso falla con `trg_ofertas_misma_ciudad` deshabilitado y pasa con el disparador activo.
+- **R-03** — Recortada la barra de marcadores del navegador en `T-006-prod-admin-ciudades.png` y `T-006-prod-fuera-de-zona.png`.
+
+## Comprobación del cierre de R-02 y R-03 (`P-06`, 2026-12-14)
+
+| Fecha | Etapa | Rol SDD | Agente responsable | Salida real |
+|---|---|---|---|---|
+| 2026-12-14 | Revisión independiente (`P-06`) | Verifier | Agente revisor de `@hemcaceres` (Claude Code, hilo «Revisar de forma independiente F-12») | Revisó el commit `06120a6` del PR #61. **R-02 cerrado:** el caso 9 de `tests/f12-ciudades.test.ts` crea dos ciudades activas contiguas en Santa Fe (cuadrados de ±0,02° que comparten un borde, a lo largo de la longitud −59,98), ubica la moto dentro de la ciudad A a unos 190 m del Origen A y 380 m del Origen B (radio inicial de 2.000 m, comprobado en la propia prueba), y exige la oferta de A, ninguna de B y 0 filas en `ofertas` para B. Ahora decide el disparador y no el radio. La comprobación con el disparador deshabilitado la informó el implementador y no se repitió aquí (no hay Docker). El resultado de la suite queda en el CI del PR #61. **R-03 cerrado:** las dos capturas ya no muestran la barra de marcadores ni la barra de direcciones. Sigue pendiente **R-01** (decisión de `@hemcaceres` sobre las liquidaciones). |
