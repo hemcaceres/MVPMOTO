@@ -77,7 +77,7 @@ Datos 100 % sintéticos en local (Docker) y, en `T-006`, cuentas de prueba en `a
 
 - **Datos:** tabla nueva `public.ciudades` (nombre, provincia, código de 3 letras único, `zona_servicio` `geography(Polygon)`, centro, zoom, activa y tarifas propias) y columna `ciudad_id` en `envios` y `cotizaciones`. `public.config` conserva las reglas generales. Migración `0023` (y `0024` si hace falta), no destructiva, que crea Puerto Iguazú desde `config` y asigna los envíos existentes. Decisión de modelo en `DEC-22`.
 - **RPC:** `punto_en_zona_servicio`, `cotizar_envio` y `crear_envio` resuelven la ciudad por el Origen; RPC nuevas de Admin para listar, crear, editar y pausar ciudades, con la misma auditoría de `F-08`; `obtener_ofertas_cercanas` filtra por la ciudad donde está el Motociclista; RPC pública de lista de ciudades activas para el mensaje de fuera de zona.
-- **Comprobante:** el número se sigue calculando al vuelo en `obtener_comprobante_envio` (`0020`) y su versión de Admin (`0022`), ahora con el código de la ciudad del envío. `F-14` cambia antes el prefijo `MM-` por `ME-`; esta feature agrega el código.
+- **Comprobante:** en una migración posterior a la `0030` de `F-14` (reservada `0031`), para que no la pise. El número se sigue calculando al vuelo en `obtener_comprobante_envio` (`0020`) y su versión de Admin (`0022`), ahora con el código de la ciudad del envío. `F-14` cambia antes el prefijo `MM-` por `ME-`; esta feature agrega el código.
 - **Costos:** sin servicios nuevos; todo en los planes gratuitos actuales.
 - **Dependencias:** `F-02`, `F-03`, `F-08` y `F-10` Verificadas. Coordinación con `F-13` (migraciones `0025+`, `modules/pagos`).
 
