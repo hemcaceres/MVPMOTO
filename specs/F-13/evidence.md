@@ -45,3 +45,30 @@ Observados leyendo `main` @ `632d238` y fuentes externas. No hubo ejecución de 
 - Con la conciliación desplegada (Amplify implementación 11) la app registró el pago, pero con estado `processed`: la API de Orders informa el pago aprobado como `processed` (y el rechazado como `failed`), no `approved`/`rejected`. Se agrega `normalizarEstadoPagoOrderMp` para traducirlos antes de llamar a `procesar_pago_mercadopago`. Un pago ya guardado como `processed` se actualiza a `approved` en el siguiente aviso o conciliación.
 - Prueba 1 (aprobado) OK con envío `e866ac35…` (pasó a `buscando`, pago `approved`); cancelación gratuita en `buscando` → reembolso total por la API de Orders `aprobado` al primer intento. Prueba 2 (rechazado, titular OTHE como invitado) OK con envío `c0a032fe…`: sigue `pendiente_pago`, pago `rejected_by_issuer`, pantalla «El último intento fue rechazado». Nota: con sesión iniciada como comprador de prueba Mercado Pago ignora el titular OTHE y aprueba; hay que pagar como invitado.
 - Como el aviso no llega con cuentas de prueba, el pago tardío tampoco se detectaba: la conciliación ahora también corre al abrir un Envío `cancelado` con Order (la RPC lo registra como tardío y encola el reembolso total).
+
+## T-007 — Prueba real en sandbox (2026-12-14, `app.motoenvios.com.ar`, Amplify implementación 13)
+
+Cuentas: vendedor de prueba de la app «motoEnvios» (credenciales en Amplify); pagos como invitado en ventana de incógnito con la Mastercard de prueba de Mercado Pago (titular `APRO` u `OTHE`). Cliente particular de prueba y motociclista de prueba del equipo. Consultas hechas por el agente en Supabase (sin datos personales).
+
+| Prueba | Envío | Resultado en la base | Captura |
+| --- | --- | --- | --- |
+| AC-001 checkout con Order | — | Checkout Pro abre con `order_id` y el ítem «motoEnvios — Comida $2.500» | `artifacts/ac001-checkout-order.png` |
+| AC-002 pago aprobado | `e866ac35…` | Envío `buscando`; pago `approved`/`accredited` 250000 centavos, `mp_order_id` = `ORDTST01M9V28MJN…`, `mp_payment_id` `PAY01…` | `artifacts/ac002-pago-aprobado-buscando.png` |
+| AC-003 pago rechazado | `c0a032fe…` | Envío sigue `pendiente_pago`; pago `rejected`/`rejected_by_issuer`; pantalla «El último intento fue rechazado» | `artifacts/ac003-checkout-rechazo.png`, `artifacts/ac003-pago-rechazado.png` |
+| AC-004 pago tardío → reembolso total | `023509f9…` | Envío vencido (se forzó con `expirar_envios()` bajando un momento `expiracion_pendiente_pago_minutos` a 1 y restaurándolo a 30 en la misma transacción); pago `approved` con `es_tardio = true`; reembolso 250000 `aprobado` al primer intento | `artifacts/ac004-pago-tardio-cancelado.png` |
+| AC-005 cancelación con Cargo → reembolso parcial | `93e430ec…` | Moto de prueba aceptó; el cliente canceló con Cargo 100000; reembolso parcial 150000 `aprobado` al primer intento (`REF01M9V80EJ…`) | — |
+| Extra: reembolso total por cancelación gratuita | `e866ac35…` | Cancelado en `buscando`; reembolso 250000 `aprobado` (`REF01M9V2JAZ…`) | — |
+| Extra: reembolso total por vencimiento sin moto | `5477612d…` | `expirar_envios` lo canceló a los 10 min; reembolso 250000 `aprobado` | — |
+
+Conclusión: el problema de `F-09` («Unauthorized use of live credentials» al reembolsar) quedó resuelto con el vendedor de prueba y la API de Orders: los cuatro reembolsos de la prueba se aprobaron al primer intento.
+
+Hallazgos durante la prueba (corregidos en PR #63, #64 y #65):
+
+- Mercado Pago **no envía avisos** (`order`) para pagos con el vendedor de prueba: el monitor de Webhooks de la app no registra envíos en Prueba ni Productivo. Mitigación: conciliación al volver del checkout (`conciliarPagoEnvioAction`), también para el pago tardío sobre un Envío cancelado. El webhook sigue siendo el camino principal y queda por confirmar con credenciales productivas antes de cobrar de verdad.
+- La API de Orders informa el pago aprobado como `processed` y el rechazado como `failed`; se traducen a `approved` / `rejected` (`normalizarEstadoPagoOrderMp`).
+- Con sesión iniciada como comprador de prueba, Mercado Pago ignora el titular `OTHE`; hay que pagar como invitado.
+
+Observaciones para la revisión:
+
+- O-T007-01: tras un pago tardío la pantalla del Envío cancelado dice «El tiempo para pagar venció. No se cobró nada.», aunque hubo cobro y reembolso (texto previo a F-13; se dibujó antes de la conciliación).
+- O-T007-02: el envío `51aa207f…` de la primera prueba (antes del PR #64) quedó cancelado con un pago guardado como `processed` y sin reembolso; es sólo dato de prueba.
