@@ -97,7 +97,7 @@ Ninguna.
 
 ## Aprobación del contrato
 
-- **Estado:** Especificada, pendiente de aprobación de `@hemcaceres` en el PR #51 de spec (`DEC-13`): comenta su aprobación y mergea. `DEC-22` queda aprobada con ese merge.
+- **Estado:** Aprobada. `@hemcaceres` la aprobó en conversación el 2026-12-14 («hacelo vos, esta OK») y pidió a su agente mergear el PR #51. `DEC-22` queda aprobada con ese merge.
 - **Referencia:** pedido de `@hemcaceres` en conversación el 2026-12-14. Ese pedido inicia la propuesta; no aprueba este contrato ni autoriza implementar o desplegar.
 
 El estado se consulta en el [catálogo](../index.md); el detalle en [tareas](tasks.md) y las comprobaciones en [evidencia](evidence.md).
