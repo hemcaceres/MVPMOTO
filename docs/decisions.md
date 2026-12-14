@@ -166,3 +166,14 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
 - **Contexto:** hoy `public.config` (`id = 1`) guarda un único polígono de Zona de servicio y una única tarifa. La marca apunta a toda la Argentina y Puerto Iguazú es sólo la primera ciudad.
 - **Alternativas:** (a) tabla `ciudades` con código corto, zona, centro de mapa, estado y tarifas propias, y `config` sólo para reglas generales; (b) varias zonas dentro de `config` con tarifas únicas; (c) un proyecto o despliegue por ciudad. (b) no permite precios por ciudad y (c) multiplica costos y operación.
 - **Resolución propuesta:** (a), con migración no destructiva que crea Puerto Iguazú desde la configuración actual.
+
+## DEC-23 — Cobro con la API de Orders de Mercado Pago (`F-13`)
+- **Fecha:** 2026-12-14
+- **Estado:** Aprobada por `@hemcaceres` en conversación el 2026-12-14; se formaliza con el merge del PR #52.
+- **Quién decide:** `@hemcaceres`.
+- **Contexto:** el cobro de `F-05` usa la API de Preferencias de Checkout Pro, que Mercado Pago marca como *legacy* (sigue soportada, sin fecha de baja, sin funciones nuevas). La app de prueba actual «motoMandado» quedó atada a Preferencias. Además, el reembolso automático no se pudo probar en `F-09` por no usar cuentas de prueba.
+- **Alternativas:**
+  - Quedarse con Preferencias y sólo repetir la prueba de reembolsos con un vendedor de prueba: menos trabajo hoy, pero la migración queda pendiente y la prueba se repite después.
+  - Checkout Pro via **Orders** con una app de prueba nueva «motoEnvios»: misma experiencia de redirección, una sola API para crear, consultar, cancelar y reembolsar, y cuenta de prueba incluida en la app.
+  - Checkout API o Bricks via Orders (pago dentro de la app): más control de la pantalla, pero más trabajo y requisitos de seguridad de tarjeta; no lo pide el MVP.
+- **Resolución:** Checkout Pro via Orders con una app de prueba nueva «motoEnvios», sin costo (sandbox). Las credenciales de producción y la cuenta propia de motoEnvios quedan para antes de producción.
