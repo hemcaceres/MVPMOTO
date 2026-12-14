@@ -22,3 +22,16 @@ Entorno: Supabase local (CLI 3.4.0, migraciones `0001`..`0030`), build de produc
   - Cambio: `lib/conexion/use-navegador-sin-conexion.ts` (`useSyncExternalStore`, `false` en el servidor y al hidratar) en `motociclista-home-client.tsx` y `seguimiento-vivo-client.tsx`; los errores de red siguen marcando «sin conexión» como antes.
   - Prueba: `tests/e2e/hidratacion.ts` junta errores de hidratación y las suites E2E de `F-03` (2 casos) y `F-04` (1 caso) exigen cero. Sin el cambio: 3 fallan con «errores de hidratación de React». Con el cambio: 3 pasan (1,6 min).
 - **`T-003` (AC-003):** `app/favicon.ico` (16, 32 y 48 px, PNG dentro de ICO) generado del `public/icon.svg`. `next start` local: `GET /favicon.ico` → `200`, `content-type: image/x-icon`.
+
+## Merge, migración remota y despliegue (`T-004`, `T-005`), 2026-12-14
+
+| Fecha | Etapa | Rol SDD | Agente responsable | Salida real |
+|---|---|---|---|---|
+| 2026-12-14 | Publicación | Leader / Developer | Agente de `@hemcaceres` (Claude Code) | Con la confirmación de `@hemcaceres` en conversación («sí, mergeá el 53»): mergeó el PR #53 (`beb936b`), aplicó `0030` en Supabase remoto y guió el despliegue. `@hemcaceres` lanzó la implementación 7 en Amplify. |
+
+- **`T-004` (AC-004):** CI `pr-checks` en verde sobre `90bac1e` (PR #53): «Tipos, lint y build» y «Supabase local, RPC/RLS y E2E» en `success`.
+- **Migración remota (AC-001):** antes de aplicar, el cuerpo de `obtener_comprobante_envio` en Supabase `us-east-2` coincidía con `0022` (mismo `md5` sin `CR`). Se aplicó `0030_prefijo_comprobante` con el conector de Supabase. Consulta como el cliente del último Envío entregado (transacción con `rollback`): antes `MM-694091DC`, después `ME-694091DC`, `ok = true`.
+- **Despliegue:** implementación 7 de `main` en Amplify, «Implementación realizada» (compilación de 2 min 30 s), 2026-12-14 09:19 (hora de Buenos Aires).
+- **AC-001 en producción:** comprobante del Cliente en `app.motoenvios.com.ar` con «Comprobante N.º ME-694091DC»: [ac001-comprobante-produccion.png](artifacts/ac001-comprobante-produccion.png), recortada por el agente para dejar sólo el encabezado, sin datos personales. Teléfono de `@hemcaceres`, 720×1640.
+- **AC-003 en producción:** `https://app.motoenvios.com.ar/favicon.ico` muestra el coatí: [ac003-favicon-produccion.png](artifacts/ac003-favicon-produccion.png) (Chrome de escritorio de `@hemcaceres`, recortada para quitar la barra de marcadores).
+- **AC-002 en producción:** pendiente. Requiere abrir `/motociclista` con una cuenta de Motociclista en Chrome con la consola abierta; queda para la revisión independiente `T-006`. Localmente quedó comprobado con el build de producción (ver arriba).
