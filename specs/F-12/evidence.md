@@ -55,3 +55,57 @@ Hecha por `@hemcaceres` con sus cuentas de Administrador y de cliente; capturas 
 Hallazgo corregido durante la prueba: `integrations/ors/client.ts` limitaba la búsqueda de direcciones a un círculo de 15 km alrededor de Puerto Iguazú («Eldorado» devolvía una calle de Iguazú). PR #60: búsqueda en toda la Argentina con foco en el Origen o en la primera ciudad activa, con prueba en `tests/err-f02-03-ors.test.ts`.
 
 No se dio de alta una segunda ciudad real en producción (la decisión de abrir otra ciudad es de `@hemcaceres`); el alta, la activación, las ofertas por ciudad y el filtro del panel están cubiertos por las pruebas locales y la E2E.
+
+## Revisión independiente (`T-007`, `P-06`, 2026-12-14)
+
+| Fecha | Etapa | Rol SDD | Agente responsable | Salida real |
+|---|---|---|---|---|
+| 2026-12-14 | Revisión independiente (`P-06`, `DEC-17`) | Verifier | Agente revisor de `@hemcaceres` (Claude Code, hilo «Revisar de forma independiente F-12»), que no implementó `F-12` | Dictamen **Aprobado con observaciones**: pendientes R-01..R-03 y observaciones O-01..O-08, abajo. |
+
+**Material revisado.** Contrato [spec.md](spec.md), [tasks.md](tasks.md) y esta evidencia; diff `3e32f9c..c38c79b` (PR #58 y #60): migraciones `0023`, `0024`, `0031`, pantallas, `modules/ciudades`, `modules/envios`, `integrations/ors`, pruebas `tests/f12-ciudades.test.ts`, `tests/e2e/f12.spec.ts` y suites ajustadas; capturas de `artifacts/` (local y producción); CI `pr-checks` de los PR #58 (`b7d7c88`) y #60 (`3cef263`), en verde. Sin Docker en el entorno del revisor: las suites no se volvieron a correr, se usan los runs de CI.
+
+**Comprobaciones propias en Supabase remoto (sólo lectura, 2026-12-14 ~15:30 UTC):**
+
+- `public.ciudades`: una fila `IGU` activa; tarifas, comisión, recargo, cargo de cancelación y franjas **iguales** a `config`; `ST_Equals` entre su zona y `config.zona_servicio` = verdadero (AC-001).
+- `envios` 9 en total, 0 sin ciudad; `cotizaciones` 0 sin ciudad.
+- Disparadores presentes: `trg_ofertas_misma_ciudad`, `trg_envios_ciudad`, `trg_cotizaciones_ciudad`, `trg_ciudades_validar_franjas`, `trg_ciudades_actualizado`. RLS activa en `ciudades` con la única política `ciudades_select_activas_o_admin`.
+- Permisos: ninguna función nueva ejecutable por `anon`; las internas (`ciudad_activa_de_punto`, `calcular_precio_ciudad`, `motociclista_en_ciudad_del_envio`, `_ciudad_*`, `_ofertas_misma_ciudad`, `_asignar_ciudad_por_origen`, `_admin_error`) tampoco por `authenticated`.
+- Cuerpos remotos: `md5(prosrc)` idéntico al repositorio para `cotizar_envio`, `crear_envio`, `obtener_ofertas_cercanas`, `_ofertas_misma_ciudad`, `actualizar_disponibilidad_y_ubicacion` y `obtener_comprobante_envio`; `admin_crear_ciudad`, `admin_obtener_resumen_operativo` y `admin_listar_envios` difieren sólo en comentarios y líneas en blanco quitados al aplicarlos por partes (lógica igual, leída).
+
+**Contra el contrato.**
+
+| AC | Dictamen | Base |
+|---|---|---|
+| AC-001 | Cumple | `cotizar_envio`/`crear_envio` sólo cambian la fuente de zona y tarifas (diff contra `0013`/`0012`); IGU = `config` en remoto; suites F-02..F-08 y caso nuevo en CI. |
+| AC-002 | Cumple | RPC de alta con código `^[A-Z]{3}$`, repetido, centro fuera de Argentina y zona superpuesta; E2E y capturas. |
+| AC-003 | Cumple | Mensaje con ciudades activas (local y producción, Eldorado); Destino en otra ciudad rechazado en servidor (`cotizarEnvioCore` y RPC). |
+| AC-004 | Cumple | `crear_envio` exige ciudad activa; las ofertas de envíos en curso no dependen de que la ciudad esté activa. |
+| AC-005 | Cumple | `grep` propio: «Iguazú» sólo en el comentario de `modules/ciudades/format.ts` y en datos del stub de ORS. Capturas de Admin en escritorio, no 390×844 (menor). |
+| AC-006 | Cumple, prueba débil | Ver R-02. |
+| AC-007 | Cumple | CI en verde en #58 y #60; la suite F-12 corre en `pr-checks`. |
+| AC-008 | Cumple para el Cliente | `ME-IGU-694091DC` en producción y `ME-<código>-` en prueba. El panel no tiene comprobante propio (O-05). |
+
+**Las tres decisiones de implementación que pidió revisar:**
+
+1. **Liquidaciones sin filtro por ciudad.** El razonamiento es correcto (liquidación por persona y semana; Motociclistas y Comercios sin ciudad fija), pero el punto 8 del alcance aprobado nombra «liquidaciones». Es un desvío del contrato que decide `@hemcaceres` → **R-01**.
+2. **`aceptar_envio` no vuelve a comprobar la ciudad.** Aceptable, con una corrección del texto: `aceptar_envio` no exige una oferta (desde `F-03` acepta cualquier envío `buscando` dentro del radio con ubicación fresca). El efecto real es acotado: el id del envío sólo se conoce por una oferta recibida estando en la ciudad, y el radio se sigue validando; sólo una moto que cruzó a una ciudad vecina dentro del radio podría aceptar → **O-01**.
+3. **Columnas viejas de `config` sin uso.** Aceptable: no destructivo, comentadas en la base y el panel ya no las muestra. Borrarlas más adelante en una migración aparte.
+
+**Pendientes antes de Verificada:**
+
+- **R-01** — `@hemcaceres` acepta que las liquidaciones no se filtren por ciudad (y se aclara el punto 8 de la spec, sin reabrir el contrato) o pide el filtro.
+- **R-02** — AC-006: la prueba usa Puerto Iguazú y una ciudad de prueba en Posadas (unos 230 km); con radio máximo de unos 5 km (2 km + 1 km cada 3 minutos durante 10 minutos), el radio por sí solo ya separa las ofertas, así que el disparador `trg_ofertas_misma_ciudad` nunca es el que decide. Agregar en `tests/f12-ciudades.test.ts` un caso con dos ciudades **vecinas** y una moto dentro del radio de ambos Orígenes, que reciba sólo la de su ciudad. La lógica, leída, es correcta.
+- **R-03** — Las capturas de producción `T-006-prod-fuera-de-zona.png` y `T-006-prod-admin-ciudades.png` (PR #61) muestran la barra de marcadores personal del navegador. Recortarlas antes de fusionar el PR #61.
+
+**Observaciones (no bloquean):**
+
+- **O-01** — Opcional: sumar `motociclista_en_ciudad_del_envio` en `aceptar_envio` (migración chica) para cerrar el caso de la decisión 2.
+- **O-02** — El historial remoto de migraciones no coincide con el repositorio: `0023` figura como `0023_ciudades_parte_1..3`, y `0023`, `0024`, `0030` y `0031` con versiones de fecha. `docs/despliegue.md` pide que coincidan; un `supabase db push` intentaría volver a aplicarlas. Registrar las versiones del repositorio (cambio en producción: lo decide `@hemcaceres`).
+- **O-03** — `cliente-pedido-flow.tsx`: el aviso «Destino en otra ciudad» se calcula al validar el Destino; si después se cambia el Origen queda desactualizado. El servidor lo rechaza igual; es sólo de pantalla.
+- **O-04** — La auditoría de `admin_actualizar_ciudad` registra tarifas pero no nombre, centro, zoom ni franjas.
+- **O-05** — AC-008 menciona el comprobante «del Admin», que no existe en el panel (la spec suponía una versión de Admin en `0022`). Aclarar el AC o dejarlo como no aplicable.
+- **O-06** — `_ciudades_tocar_actualizado` y `_admin_error` sin `search_path` fijo (advisor de Supabase; mismo caso que la O-04 de `F-09`).
+- **O-07** — `docs/despliegue.md` no explica cómo abrir una ciudad (alta en el panel, zona, activar y editar `landing/zonas.json`). Útil antes de abrir la segunda.
+- **O-08** — Fuera de `F-12`: la captura de Amplify muestra la implementación 8 como «Compilación automática», y en `F-09` se acordó desactivar la compilación automática de `main`. Conviene confirmarlo en Amplify.
+
+Cierre: cuando R-01..R-03 estén resueltos, el revisor confirma su cierre (sin revisión completa nueva) y el Leader pasa `F-12` a Verificada en el catálogo.
