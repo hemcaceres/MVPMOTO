@@ -4,6 +4,7 @@ import {
   obtenerDestinosRecientes,
   obtenerOrigenComercio,
 } from '@/modules/envios/queries';
+import { listarCiudadesActivas } from '@/modules/ciudades/queries';
 import { ClientePedidoFlow } from './cliente-pedido-flow';
 
 export const dynamic = 'force-dynamic';
@@ -14,10 +15,11 @@ export default async function ClienteInicioPage() {
 
   const rol = estado.perfil.rol === 'comercio' ? 'comercio' : 'particular';
 
-  const [comercio, destinosRecientes, enviosActivos] = await Promise.all([
+  const [comercio, destinosRecientes, enviosActivos, ciudades] = await Promise.all([
     rol === 'comercio' ? obtenerOrigenComercio() : Promise.resolve(null),
     obtenerDestinosRecientes(5),
     listarEnviosActivosCliente(),
+    listarCiudadesActivas(),
   ]);
 
   return (
@@ -28,6 +30,7 @@ export default async function ClienteInicioPage() {
       comercio={comercio}
       destinosRecientes={destinosRecientes}
       enviosActivos={enviosActivos}
+      ciudades={ciudades}
     />
   );
 }

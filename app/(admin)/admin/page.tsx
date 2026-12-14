@@ -33,7 +33,7 @@ export default async function AdminPage() {
             Resumen operativo
           </h1>
           <p className="mt-1 text-base text-ink-secondary">
-            Estado en tiempo real de {MARCA} en Puerto Iguazú.
+            Estado en tiempo real de {MARCA} en todas las ciudades.
           </p>
         </div>
 

@@ -2,6 +2,7 @@ import { err, ok, type Result } from '@/lib/result';
 import { createClient } from '@/lib/supabase/server';
 import { parseAdminRpcPayload } from './errors';
 import type {
+  CiudadAdmin,
   ConfigAdminData,
   CuentaAjusteAdmin,
   CuentaCorrienteComercioItem,
@@ -510,6 +511,18 @@ export async function listarReembolsosAdmin(params?: {
   });
 }
 
+function parsearFranjas(value: unknown): FranjaCriticaConfig[] {
+  return Array.isArray(value)
+    ? value
+        .filter((f): f is Record<string, unknown> => Boolean(asRecord(f)))
+        .map((f) => ({
+          dias: Array.isArray(f.dias) ? f.dias.map((n) => Number(n)) : [],
+          desde: String(f.desde ?? ''),
+          hasta: String(f.hasta ?? ''),
+        }))
+    : [];
+}
+
 export async function obtenerConfigAdmin(): Promise<Result<ConfigAdminData>> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('admin_obtener_config');
@@ -520,23 +533,7 @@ export async function obtenerConfigAdmin(): Promise<Result<ConfigAdminData>> {
   if (!parsed.ok) return parsed;
 
   const d = parsed.data;
-  const franjas: FranjaCriticaConfig[] = Array.isArray(d.franjas_criticas)
-    ? d.franjas_criticas
-        .filter((f): f is Record<string, unknown> => Boolean(asRecord(f)))
-        .map((f) => ({
-          dias: Array.isArray(f.dias) ? f.dias.map((n) => Number(n)) : [],
-          desde: String(f.desde ?? ''),
-          hasta: String(f.hasta ?? ''),
-        }))
-    : [];
-
   return ok({
-    tarifaPorKmCentavos: Number(d.tarifa_por_km_centavos ?? 0),
-    precioMinimoCentavos: Number(d.precio_minimo_centavos ?? 0),
-    porcentajeComision: Number(d.porcentaje_comision ?? 0),
-    recargoFranjaCentavos: Number(d.recargo_franja_centavos ?? 0),
-    cargoCancelacionCentavos: Number(d.cargo_cancelacion_centavos ?? 0),
-    franjasCriticas: franjas,
     radioInicialM: Number(d.radio_inicial_m ?? 0),
     radioPasoM: Number(d.radio_paso_m ?? 0),
     radioPasoMinutos: Number(d.radio_paso_minutos ?? 0),
@@ -547,10 +544,49 @@ export async function obtenerConfigAdmin(): Promise<Result<ConfigAdminData>> {
     suspensionDuracionHoras: Number(d.suspension_duracion_horas ?? 0),
     maxIntentosPin: Number(d.max_intentos_pin ?? 0),
     ubicacionFrescuraSeg: Number(d.ubicacion_frescura_seg ?? 0),
-    zonaServicioGeojson: d.zona_servicio_geojson as PolygonGeoJson,
-    zonaAreaKm2: Number(d.zona_area_km2 ?? 0),
     actualizadoEn: String(d.actualizado_en ?? ''),
   });
+}
+
+export function parsearCiudadAdmin(c: Record<string, unknown>): CiudadAdmin {
+  return {
+    id: String(c.id ?? ''),
+    codigo: String(c.codigo ?? ''),
+    nombre: String(c.nombre ?? ''),
+    provincia: String(c.provincia ?? ''),
+    activa: Boolean(c.activa),
+    centroLat: Number(c.centro_lat ?? 0),
+    centroLng: Number(c.centro_lng ?? 0),
+    zoom: Number(c.zoom ?? 14),
+    tarifaPorKmCentavos: Number(c.tarifa_por_km_centavos ?? 0),
+    precioMinimoCentavos: Number(c.precio_minimo_centavos ?? 0),
+    porcentajeComision: Number(c.porcentaje_comision ?? 0),
+    recargoFranjaCentavos: Number(c.recargo_franja_centavos ?? 0),
+    cargoCancelacionCentavos: Number(c.cargo_cancelacion_centavos ?? 0),
+    franjasCriticas: parsearFranjas(c.franjas_criticas),
+    zonaServicioGeojson: c.zona_servicio_geojson as PolygonGeoJson,
+    zonaAreaKm2: Number(c.zona_area_km2 ?? 0),
+    actualizadoEn: String(c.actualizado_en ?? ''),
+  };
+}
+
+export async function listarCiudadesAdmin(): Promise<Result<CiudadAdmin[]>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('admin_listar_ciudades');
+  if (error) {
+    return err(error.code || 'RPC_ERROR', error.message);
+  }
+  const root = asRecord(data);
+  if (!root || root.ok !== true) {
+    const e = asRecord(root?.error);
+    return err(String(e?.code ?? 'RPC_ERROR'), String(e?.message ?? 'No pudimos cargar las ciudades.'));
+  }
+  const items = Array.isArray(root.data) ? root.data : [];
+  return ok(
+    items
+      .filter((c): c is Record<string, unknown> => Boolean(asRecord(c)))
+      .map(parsearCiudadAdmin)
+  );
 }
 
 export async function listarCuentasAjusteAdmin(): Promise<Result<CuentaAjusteAdmin[]>> {

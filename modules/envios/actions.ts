@@ -9,6 +9,7 @@ import {
   buscarDireccionesCore,
   cotizarEnvioCore,
   verificarPuntoEnZona,
+  type PuntoEnZona,
   type CotizarEnvioInput,
 } from './ors-actions-core';
 import type {
@@ -35,7 +36,7 @@ export async function buscarDireccionesAction(
 
 export async function validarPuntoZonaAction(
   punto: LatLng
-): Promise<Result<{ enZona: boolean }>> {
+): Promise<Result<PuntoEnZona>> {
   if (!Number.isFinite(punto.lat) || !Number.isFinite(punto.lng)) {
     return err('COORDENADAS_INVALIDAS', 'Las coordenadas indicadas no son válidas.');
   }

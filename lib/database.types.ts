@@ -43,6 +43,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"ciudades": {
+                  Row: {
+                    "activa": boolean,"actualizado_en": string,"cargo_cancelacion_centavos": number,"centro_lat": number,"centro_lng": number,"codigo": string,"creado_en": string,"franjas_criticas": NonNullable<Json>,"id": string,"nombre": string,"porcentaje_comision": number,"precio_minimo_centavos": number,"provincia": string,"recargo_franja_centavos": number,"tarifa_por_km_centavos": number,"zona_servicio": unknown,"zoom": number,"_ciudad_json": Json | null
+                  }
+                  ComputedFields: "_ciudad_json"
+                  Insert: {
+                    "activa"?: boolean,"actualizado_en"?: string,"cargo_cancelacion_centavos": number,"centro_lat": number,"centro_lng": number,"codigo": string,"creado_en"?: string,"franjas_criticas"?: NonNullable<Json>,"id"?: string,"nombre": string,"porcentaje_comision": number,"precio_minimo_centavos": number,"provincia": string,"recargo_franja_centavos": number,"tarifa_por_km_centavos": number,"zona_servicio": unknown,"zoom"?: number
+                  }
+                  Update: {
+                    "activa"?: boolean,"actualizado_en"?: string,"cargo_cancelacion_centavos"?: number,"centro_lat"?: number,"centro_lng"?: number,"codigo"?: string,"creado_en"?: string,"franjas_criticas"?: NonNullable<Json>,"id"?: string,"nombre"?: string,"porcentaje_comision"?: number,"precio_minimo_centavos"?: number,"provincia"?: string,"recargo_franja_centavos"?: number,"tarifa_por_km_centavos"?: number,"zona_servicio"?: unknown,"zoom"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"comercios": {
                   Row: {
                     "actualizado_en": string,"condicion_iva": string,"creado_en": string,"cuit": string,"direccion": string,"nombre_comercio": string,"origen_punto": unknown,"perfil_id": string
@@ -79,17 +93,23 @@ isOneToOne: true
                   ]
                 },"cotizaciones": {
                   Row: {
-                    "cargo_cancelacion_centavos": number,"cliente_id": string,"comision_centavos": number,"consumida_en": string | null,"creado_en": string,"destino_direccion": string,"destino_punto": unknown,"distancia_m": number,"duracion_seg": number,"en_franja_critica": boolean,"expira_en": string,"ganancia_motociclista_centavos": number,"id": string,"origen_direccion": string,"origen_punto": unknown,"precio_base_centavos": number,"precio_centavos": number,"recargo_centavos": number,"ruta_geojson": NonNullable<Json>
+                    "cargo_cancelacion_centavos": number,"ciudad_id": string,"cliente_id": string,"comision_centavos": number,"consumida_en": string | null,"creado_en": string,"destino_direccion": string,"destino_punto": unknown,"distancia_m": number,"duracion_seg": number,"en_franja_critica": boolean,"expira_en": string,"ganancia_motociclista_centavos": number,"id": string,"origen_direccion": string,"origen_punto": unknown,"precio_base_centavos": number,"precio_centavos": number,"recargo_centavos": number,"ruta_geojson": NonNullable<Json>
                   }
                   ComputedFields: never
                   Insert: {
-                    "cargo_cancelacion_centavos": number,"cliente_id": string,"comision_centavos": number,"consumida_en"?: string | null,"creado_en"?: string,"destino_direccion": string,"destino_punto": unknown,"distancia_m": number,"duracion_seg": number,"en_franja_critica"?: boolean,"expira_en"?: string,"ganancia_motociclista_centavos": number,"id"?: string,"origen_direccion": string,"origen_punto": unknown,"precio_base_centavos": number,"precio_centavos": number,"recargo_centavos": number,"ruta_geojson": NonNullable<Json>
+                    "cargo_cancelacion_centavos": number,"ciudad_id": string,"cliente_id": string,"comision_centavos": number,"consumida_en"?: string | null,"creado_en"?: string,"destino_direccion": string,"destino_punto": unknown,"distancia_m": number,"duracion_seg": number,"en_franja_critica"?: boolean,"expira_en"?: string,"ganancia_motociclista_centavos": number,"id"?: string,"origen_direccion": string,"origen_punto": unknown,"precio_base_centavos": number,"precio_centavos": number,"recargo_centavos": number,"ruta_geojson": NonNullable<Json>
                   }
                   Update: {
-                    "cargo_cancelacion_centavos"?: number,"cliente_id"?: string,"comision_centavos"?: number,"consumida_en"?: string | null,"creado_en"?: string,"destino_direccion"?: string,"destino_punto"?: unknown,"distancia_m"?: number,"duracion_seg"?: number,"en_franja_critica"?: boolean,"expira_en"?: string,"ganancia_motociclista_centavos"?: number,"id"?: string,"origen_direccion"?: string,"origen_punto"?: unknown,"precio_base_centavos"?: number,"precio_centavos"?: number,"recargo_centavos"?: number,"ruta_geojson"?: NonNullable<Json>
+                    "cargo_cancelacion_centavos"?: number,"ciudad_id"?: string,"cliente_id"?: string,"comision_centavos"?: number,"consumida_en"?: string | null,"creado_en"?: string,"destino_direccion"?: string,"destino_punto"?: unknown,"distancia_m"?: number,"duracion_seg"?: number,"en_franja_critica"?: boolean,"expira_en"?: string,"ganancia_motociclista_centavos"?: number,"id"?: string,"origen_direccion"?: string,"origen_punto"?: unknown,"precio_base_centavos"?: number,"precio_centavos"?: number,"recargo_centavos"?: number,"ruta_geojson"?: NonNullable<Json>
                   }
                   Relationships: [
                     {
+      foreignKeyName: "cotizaciones_ciudad_id_fkey"
+      columns: ["ciudad_id"]
+isOneToOne: false
+      referencedRelation: "ciudades"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "cotizaciones_cliente_id_fkey"
       columns: ["cliente_id"]
 isOneToOne: false
@@ -145,17 +165,23 @@ isOneToOne: true
                   ]
                 },"envios": {
                   Row: {
-                    "aceptado_en": string | null,"actualizado_en": string,"buscando_desde": string | null,"cargo_cancelacion_centavos": number,"cliente_id": string,"comision_centavos": number,"creado_en": string,"descripcion_paquete": string,"destinatario_nombre": string,"destinatario_telefono": string,"destino_direccion": string,"destino_punto": unknown,"distancia_m": number,"duracion_seg": number,"en_franja_critica": boolean,"estado": Database["public"]['Enums']["estado_envio"],"finalizado_en": string | null,"ganancia_motociclista_centavos": number,"id": string,"motociclista_id": string | null,"mp_preference_id": string | null,"origen_direccion": string,"origen_punto": unknown,"precio_base_centavos": number,"precio_centavos": number,"recargo_centavos": number,"retirado_en": string | null,"ruta_geojson": NonNullable<Json>,"tipo_cliente": Database["public"]['Enums']["rol_usuario"]
+                    "aceptado_en": string | null,"actualizado_en": string,"buscando_desde": string | null,"cargo_cancelacion_centavos": number,"ciudad_id": string,"cliente_id": string,"comision_centavos": number,"creado_en": string,"descripcion_paquete": string,"destinatario_nombre": string,"destinatario_telefono": string,"destino_direccion": string,"destino_punto": unknown,"distancia_m": number,"duracion_seg": number,"en_franja_critica": boolean,"estado": Database["public"]['Enums']["estado_envio"],"finalizado_en": string | null,"ganancia_motociclista_centavos": number,"id": string,"motociclista_id": string | null,"mp_preference_id": string | null,"origen_direccion": string,"origen_punto": unknown,"precio_base_centavos": number,"precio_centavos": number,"recargo_centavos": number,"retirado_en": string | null,"ruta_geojson": NonNullable<Json>,"tipo_cliente": Database["public"]['Enums']["rol_usuario"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "aceptado_en"?: string | null,"actualizado_en"?: string,"buscando_desde"?: string | null,"cargo_cancelacion_centavos": number,"cliente_id": string,"comision_centavos": number,"creado_en"?: string,"descripcion_paquete": string,"destinatario_nombre": string,"destinatario_telefono": string,"destino_direccion": string,"destino_punto": unknown,"distancia_m": number,"duracion_seg": number,"en_franja_critica"?: boolean,"estado": Database["public"]['Enums']["estado_envio"],"finalizado_en"?: string | null,"ganancia_motociclista_centavos": number,"id"?: string,"motociclista_id"?: string | null,"mp_preference_id"?: string | null,"origen_direccion": string,"origen_punto": unknown,"precio_base_centavos": number,"precio_centavos": number,"recargo_centavos": number,"retirado_en"?: string | null,"ruta_geojson": NonNullable<Json>,"tipo_cliente": Database["public"]['Enums']["rol_usuario"]
+                    "aceptado_en"?: string | null,"actualizado_en"?: string,"buscando_desde"?: string | null,"cargo_cancelacion_centavos": number,"ciudad_id": string,"cliente_id": string,"comision_centavos": number,"creado_en"?: string,"descripcion_paquete": string,"destinatario_nombre": string,"destinatario_telefono": string,"destino_direccion": string,"destino_punto": unknown,"distancia_m": number,"duracion_seg": number,"en_franja_critica"?: boolean,"estado": Database["public"]['Enums']["estado_envio"],"finalizado_en"?: string | null,"ganancia_motociclista_centavos": number,"id"?: string,"motociclista_id"?: string | null,"mp_preference_id"?: string | null,"origen_direccion": string,"origen_punto": unknown,"precio_base_centavos": number,"precio_centavos": number,"recargo_centavos": number,"retirado_en"?: string | null,"ruta_geojson": NonNullable<Json>,"tipo_cliente": Database["public"]['Enums']["rol_usuario"]
                   }
                   Update: {
-                    "aceptado_en"?: string | null,"actualizado_en"?: string,"buscando_desde"?: string | null,"cargo_cancelacion_centavos"?: number,"cliente_id"?: string,"comision_centavos"?: number,"creado_en"?: string,"descripcion_paquete"?: string,"destinatario_nombre"?: string,"destinatario_telefono"?: string,"destino_direccion"?: string,"destino_punto"?: unknown,"distancia_m"?: number,"duracion_seg"?: number,"en_franja_critica"?: boolean,"estado"?: Database["public"]['Enums']["estado_envio"],"finalizado_en"?: string | null,"ganancia_motociclista_centavos"?: number,"id"?: string,"motociclista_id"?: string | null,"mp_preference_id"?: string | null,"origen_direccion"?: string,"origen_punto"?: unknown,"precio_base_centavos"?: number,"precio_centavos"?: number,"recargo_centavos"?: number,"retirado_en"?: string | null,"ruta_geojson"?: NonNullable<Json>,"tipo_cliente"?: Database["public"]['Enums']["rol_usuario"]
+                    "aceptado_en"?: string | null,"actualizado_en"?: string,"buscando_desde"?: string | null,"cargo_cancelacion_centavos"?: number,"ciudad_id"?: string,"cliente_id"?: string,"comision_centavos"?: number,"creado_en"?: string,"descripcion_paquete"?: string,"destinatario_nombre"?: string,"destinatario_telefono"?: string,"destino_direccion"?: string,"destino_punto"?: unknown,"distancia_m"?: number,"duracion_seg"?: number,"en_franja_critica"?: boolean,"estado"?: Database["public"]['Enums']["estado_envio"],"finalizado_en"?: string | null,"ganancia_motociclista_centavos"?: number,"id"?: string,"motociclista_id"?: string | null,"mp_preference_id"?: string | null,"origen_direccion"?: string,"origen_punto"?: unknown,"precio_base_centavos"?: number,"precio_centavos"?: number,"recargo_centavos"?: number,"retirado_en"?: string | null,"ruta_geojson"?: NonNullable<Json>,"tipo_cliente"?: Database["public"]['Enums']["rol_usuario"]
                   }
                   Relationships: [
                     {
+      foreignKeyName: "envios_ciudad_id_fkey"
+      columns: ["ciudad_id"]
+isOneToOne: false
+      referencedRelation: "ciudades"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "envios_cliente_id_fkey"
       columns: ["cliente_id"]
 isOneToOne: false
@@ -425,7 +451,19 @@ isOneToOne: true
             [_ in never]: never
           }
           Functions: {
-            "_confirmar_envio_interno":
+            "_admin_error":
+{ Args: { "p_code": string,"p_message": string }; Returns: Json
+                           },
+"_ciudad_json":
+{ Args: { "p_c": Omit<Database["public"]['Tables']["ciudades"]['Row'], Database["public"]['Tables']["ciudades"]['ComputedFields']> }; Returns: Json
+                           },
+"_ciudad_por_defecto":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"_ciudad_superpuesta":
+{ Args: { "p_ciudad_id": string,"p_zona": unknown }; Returns: string
+                           },
+"_confirmar_envio_interno":
 { Args: { "p_actor_id": string,"p_actor_rol": Database["public"]['Enums']["rol_usuario"],"p_envio_id": string,"p_estado_anterior"?: Database["public"]['Enums']["estado_envio"] }; Returns: string
                            },
 "_encolar_tarea_saliente":
@@ -443,8 +481,11 @@ isOneToOne: true
 "actualizar_origen_comercio":
 { Args: { "p_direccion": string,"p_lat": number,"p_lng": number }; Returns: Json
                            },
+"admin_actualizar_ciudad":
+{ Args: { "p_cargo_cancelacion_centavos": number,"p_centro_lat": number,"p_centro_lng": number,"p_ciudad_id": string,"p_franjas_criticas": Json,"p_nombre": string,"p_porcentaje_comision": number,"p_precio_minimo_centavos": number,"p_provincia": string,"p_recargo_franja_centavos": number,"p_tarifa_por_km_centavos": number,"p_zoom": number }; Returns: Json
+                           },
 "admin_actualizar_config":
-{ Args: { "p_cargo_cancelacion_centavos": number,"p_expiracion_buscando_minutos": number,"p_expiracion_pendiente_pago_minutos": number,"p_franjas_criticas": Json,"p_max_intentos_pin": number,"p_porcentaje_comision": number,"p_precio_minimo_centavos": number,"p_radio_inicial_m": number,"p_radio_paso_m": number,"p_radio_paso_minutos": number,"p_recargo_franja_centavos": number,"p_suspension_duracion_horas": number,"p_suspension_umbral_cancelaciones": number,"p_suspension_ventana_dias": number,"p_tarifa_por_km_centavos": number,"p_ubicacion_frescura_seg": number }; Returns: Json
+{ Args: { "p_expiracion_buscando_minutos": number,"p_expiracion_pendiente_pago_minutos": number,"p_max_intentos_pin": number,"p_radio_inicial_m": number,"p_radio_paso_m": number,"p_radio_paso_minutos": number,"p_suspension_duracion_horas": number,"p_suspension_umbral_cancelaciones": number,"p_suspension_ventana_dias": number,"p_ubicacion_frescura_seg": number }; Returns: Json
                            },
 "admin_actualizar_liquidacion_comercio":
 { Args: { "p_accion": string,"p_mes_inicio": string,"p_nota"?: string,"p_perfil_id": string,"p_referencia"?: string }; Returns: Json
@@ -452,11 +493,20 @@ isOneToOne: true
 "admin_actualizar_suspension_motociclista":
 { Args: { "p_levantar_suspension_temporal"?: boolean,"p_motivo"?: string,"p_perfil_id": string,"p_suspendido_admin": boolean }; Returns: Json
                            },
-"admin_actualizar_zona_servicio":
-{ Args: { "p_geojson": Json }; Returns: Json
+"admin_actualizar_zona_ciudad":
+{ Args: { "p_ciudad_id": string,"p_geojson": Json }; Returns: Json
+                           },
+"admin_cambiar_estado_ciudad":
+{ Args: { "p_activa": boolean,"p_ciudad_id": string }; Returns: Json
                            },
 "admin_crear_ajuste_movimiento":
 { Args: { "p_envio_id"?: string,"p_monto_centavos": number,"p_nota": string,"p_perfil_id": string,"p_sentido": string }; Returns: Json
+                           },
+"admin_crear_ciudad":
+{ Args: { "p_centro_lat": number,"p_centro_lng": number,"p_codigo": string,"p_copiar_tarifas_de": string,"p_nombre": string,"p_provincia": string }; Returns: Json
+                           },
+"admin_listar_ciudades":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "admin_listar_cuentas_ajuste":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -494,6 +544,9 @@ isOneToOne: true
 "admin_obtener_resumen_operativo":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"admin_punto_en_ciudad":
+{ Args: { "p_ciudad_id": string,"p_lat": number,"p_lng": number }; Returns: Json
+                           },
 "admin_registrar_lectura_dni":
 { Args: { "p_perfil_id": string }; Returns: Json
                            },
@@ -503,12 +556,41 @@ isOneToOne: true
 "calcular_precio":
 { Args: { "p_distancia_m": number,"p_momento"?: string }; Returns: Json
                            },
+"calcular_precio_ciudad":
+{ Args: { "p_ciudad_id": string,"p_distancia_m": number,"p_momento": string }; Returns: Json
+                           },
 "cancelar_envio_cliente":
 { Args: { "p_aceptar_cargo"?: boolean,"p_envio_id": string,"p_motivo"?: string }; Returns: Json
                            },
 "cancelar_envio_motociclista":
 { Args: { "p_envio_id": string,"p_motivo"?: string }; Returns: Json
                            },
+"ciudad_activa_de_punto":
+{ Args: { "p_punto": unknown }; Returns: {
+              "activa": boolean,
+"actualizado_en": string,
+"cargo_cancelacion_centavos": number,
+"centro_lat": number,
+"centro_lng": number,
+"codigo": string,
+"creado_en": string,
+"franjas_criticas": NonNullable<Json>,
+"id": string,
+"nombre": string,
+"porcentaje_comision": number,
+"precio_minimo_centavos": number,
+"provincia": string,
+"recargo_franja_centavos": number,
+"tarifa_por_km_centavos": number,
+"zona_servicio": unknown,
+"zoom": number
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "ciudades"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "completar_tarea_saliente":
 { Args: { "p_tarea_id": string }; Returns: boolean
                            },
@@ -560,8 +642,14 @@ isOneToOne: true
 "liquidar_envio":
 { Args: { "p_envio_id": string }; Returns: Json
                            },
+"listar_ciudades_activas":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "motociclista_elegible":
 { Args: { "p_motociclista_id": string }; Returns: boolean
+                           },
+"motociclista_en_ciudad_del_envio":
+{ Args: { "p_envio_id": string,"p_motociclista_id": string }; Returns: boolean
                            },
 "no_entregar_envio":
 { Args: { "p_envio_id": string,"p_motivo"?: string }; Returns: Json

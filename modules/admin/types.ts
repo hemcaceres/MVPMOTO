@@ -324,12 +324,6 @@ export type PolygonGeoJson = {
 };
 
 export type ConfigAdminData = {
-  tarifaPorKmCentavos: number;
-  precioMinimoCentavos: number;
-  porcentajeComision: number;
-  recargoFranjaCentavos: number;
-  cargoCancelacionCentavos: number;
-  franjasCriticas: FranjaCriticaConfig[];
   radioInicialM: number;
   radioPasoM: number;
   radioPasoMinutos: number;
@@ -340,6 +334,27 @@ export type ConfigAdminData = {
   suspensionDuracionHoras: number;
   maxIntentosPin: number;
   ubicacionFrescuraSeg: number;
+  actualizadoEn: string;
+};
+
+export type TarifasCiudad = {
+  tarifaPorKmCentavos: number;
+  precioMinimoCentavos: number;
+  porcentajeComision: number;
+  recargoFranjaCentavos: number;
+  cargoCancelacionCentavos: number;
+  franjasCriticas: FranjaCriticaConfig[];
+};
+
+export type CiudadAdmin = TarifasCiudad & {
+  id: string;
+  codigo: string;
+  nombre: string;
+  provincia: string;
+  activa: boolean;
+  centroLat: number;
+  centroLng: number;
+  zoom: number;
   zonaServicioGeojson: PolygonGeoJson;
   zonaAreaKm2: number;
   actualizadoEn: string;

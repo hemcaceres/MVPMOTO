@@ -12,7 +12,7 @@ const MapaEnvioClient = dynamic(
         className="flex h-full w-full items-center justify-center bg-surface-raised text-sm text-ink-secondary"
         aria-busy="true"
       >
-        Cargando mapa de Puerto Iguazú…
+        Cargando mapa…
       </div>
     ),
   }

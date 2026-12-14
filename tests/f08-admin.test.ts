@@ -683,56 +683,52 @@ async function run() {
   assert.equal(reintAprob.ok, false);
   assert.equal(reintAprob.error.code, 'ESTADO_INVALIDO');
 
-  console.log('7. AC-008: Configuración dinámica, franjas_criticas y zona de servicio...');
+  console.log('7. AC-008: Configuración dinámica (F-12: tarifas, franjas y zona por ciudad)...');
+  const { data: ciudadesRes } = await admin.rpc('admin_listar_ciudades');
+  assert.equal(ciudadesRes.ok, true);
+  const igu = (ciudadesRes.data as Array<Record<string, unknown>>).find((c) => c.codigo === 'IGU')!;
+  assert.ok(igu, 'Puerto Iguazú (IGU) existe');
+  const datosCiudad = {
+    p_ciudad_id: igu.id,
+    p_nombre: igu.nombre,
+    p_provincia: igu.provincia,
+    p_centro_lat: igu.centro_lat,
+    p_centro_lng: igu.centro_lng,
+    p_zoom: igu.zoom,
+  };
   const { data: cfgOrig } = await admin.rpc('admin_obtener_config');
   assert.equal(cfgOrig.ok, true);
+  assert.equal(cfgOrig.data.tarifa_por_km_centavos, undefined, 'las tarifas ya no están en config');
 
   // cargo > minimo rechazado
-  const { data: cfgCargoMal } = await admin.rpc('admin_actualizar_config', {
-    p_tarifa_por_km_centavos: cfgOrig.data.tarifa_por_km_centavos,
+  const { data: cfgCargoMal } = await admin.rpc('admin_actualizar_ciudad', {
+    ...datosCiudad,
+    p_tarifa_por_km_centavos: igu.tarifa_por_km_centavos,
     p_precio_minimo_centavos: 100000,
-    p_porcentaje_comision: cfgOrig.data.porcentaje_comision,
-    p_recargo_franja_centavos: cfgOrig.data.recargo_franja_centavos,
+    p_porcentaje_comision: igu.porcentaje_comision,
+    p_recargo_franja_centavos: igu.recargo_franja_centavos,
     p_cargo_cancelacion_centavos: 150000,
-    p_franjas_criticas: cfgOrig.data.franjas_criticas,
-    p_radio_inicial_m: cfgOrig.data.radio_inicial_m,
-    p_radio_paso_m: cfgOrig.data.radio_paso_m,
-    p_radio_paso_minutos: cfgOrig.data.radio_paso_minutos,
-    p_expiracion_buscando_minutos: cfgOrig.data.expiracion_buscando_minutos,
-    p_expiracion_pendiente_pago_minutos: cfgOrig.data.expiracion_pendiente_pago_minutos,
-    p_suspension_umbral_cancelaciones: cfgOrig.data.suspension_umbral_cancelaciones,
-    p_suspension_ventana_dias: cfgOrig.data.suspension_ventana_dias,
-    p_suspension_duracion_horas: cfgOrig.data.suspension_duracion_horas,
-    p_max_intentos_pin: cfgOrig.data.max_intentos_pin,
-    p_ubicacion_frescura_seg: cfgOrig.data.ubicacion_frescura_seg,
+    p_franjas_criticas: igu.franjas_criticas,
   });
   assert.equal(cfgCargoMal.ok, false);
   assert.equal(cfgCargoMal.error.code, 'CARGO_SUPERA_MINIMO');
 
   // franjas inválidas rechazado por trigger
-  const { data: cfgFranjaMal } = await admin.rpc('admin_actualizar_config', {
-    p_tarifa_por_km_centavos: cfgOrig.data.tarifa_por_km_centavos,
-    p_precio_minimo_centavos: cfgOrig.data.precio_minimo_centavos,
-    p_porcentaje_comision: cfgOrig.data.porcentaje_comision,
-    p_recargo_franja_centavos: cfgOrig.data.recargo_franja_centavos,
-    p_cargo_cancelacion_centavos: cfgOrig.data.cargo_cancelacion_centavos,
+  const { data: cfgFranjaMal } = await admin.rpc('admin_actualizar_ciudad', {
+    ...datosCiudad,
+    p_tarifa_por_km_centavos: igu.tarifa_por_km_centavos,
+    p_precio_minimo_centavos: igu.precio_minimo_centavos,
+    p_porcentaje_comision: igu.porcentaje_comision,
+    p_recargo_franja_centavos: igu.recargo_franja_centavos,
+    p_cargo_cancelacion_centavos: igu.cargo_cancelacion_centavos,
     p_franjas_criticas: [{ dias: [9], desde: '20:00', hasta: '20:00' }],
-    p_radio_inicial_m: cfgOrig.data.radio_inicial_m,
-    p_radio_paso_m: cfgOrig.data.radio_paso_m,
-    p_radio_paso_minutos: cfgOrig.data.radio_paso_minutos,
-    p_expiracion_buscando_minutos: cfgOrig.data.expiracion_buscando_minutos,
-    p_expiracion_pendiente_pago_minutos: cfgOrig.data.expiracion_pendiente_pago_minutos,
-    p_suspension_umbral_cancelaciones: cfgOrig.data.suspension_umbral_cancelaciones,
-    p_suspension_ventana_dias: cfgOrig.data.suspension_ventana_dias,
-    p_suspension_duracion_horas: cfgOrig.data.suspension_duracion_horas,
-    p_max_intentos_pin: cfgOrig.data.max_intentos_pin,
-    p_ubicacion_frescura_seg: cfgOrig.data.ubicacion_frescura_seg,
   });
   assert.equal(cfgFranjaMal.ok, false);
   assert.equal(cfgFranjaMal.error.code, 'FRANJAS_INVALIDAS');
 
   // Polígono auto-intersectado rechazado (sin ST_MakeValid silencioso)
-  const { data: zonaMal } = await admin.rpc('admin_actualizar_zona_servicio', {
+  const { data: zonaMal } = await admin.rpc('admin_actualizar_zona_ciudad', {
+    p_ciudad_id: igu.id,
     p_geojson: {
       type: 'Polygon',
       coordinates: [
@@ -750,7 +746,8 @@ async function run() {
   assert.equal(zonaMal.error.code, 'ZONA_INVALIDA');
 
   // Polígono válido (sentido horario -> normalizado a CCW)
-  const { data: zonaOk } = await admin.rpc('admin_actualizar_zona_servicio', {
+  const { data: zonaOk } = await admin.rpc('admin_actualizar_zona_ciudad', {
+    p_ciudad_id: igu.id,
     p_geojson: {
       type: 'Polygon',
       coordinates: [
@@ -768,14 +765,16 @@ async function run() {
   assert.ok(zonaOk.data.zona_area_km2 > 1);
 
   // Restaurar polígono original
-  await admin.rpc('admin_actualizar_zona_servicio', {
-    p_geojson: cfgOrig.data.zona_servicio_geojson,
+  await admin.rpc('admin_actualizar_zona_ciudad', {
+    p_ciudad_id: igu.id,
+    p_geojson: igu.zona_servicio_geojson,
   });
 
   // Coordenadas fuera de rango WGS84 (lat = 100) deben devolver ZONA_INVALIDA (no excepción SQL cruda)
   const { data: zonaWgs84Err, error: zonaWgs84RpcErr } = await admin.rpc(
-    'admin_actualizar_zona_servicio',
+    'admin_actualizar_zona_ciudad',
     {
+      p_ciudad_id: igu.id,
       p_geojson: {
         type: 'Polygon',
         coordinates: [

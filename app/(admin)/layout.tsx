@@ -28,6 +28,7 @@ export default async function AdminLayout({
     { href: '/admin/envios', label: 'Envíos', icon: 'truck' },
     { href: '/admin/motociclistas', label: 'Motociclistas', icon: 'users' },
     { href: '/admin/liquidaciones', label: 'Liquidaciones', icon: 'wallet' },
+    { href: '/admin/ciudades', label: 'Ciudades', icon: 'map' },
     { href: '/admin/configuracion', label: 'Configuración', icon: 'settings' },
     { href: '/admin/cuenta', label: 'Cuenta', icon: 'user' },
   ];

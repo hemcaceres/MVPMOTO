@@ -15,7 +15,9 @@ import {
   validarPuntoZonaAction,
 } from '@/modules/envios/actions';
 import { crearPreferenciaPagoEnvioAction } from '@/modules/pagos/actions';
-import { MENSAJE_FUERA_DE_ZONA } from '@/modules/envios/errors';
+import { MENSAJE_DESTINO_OTRA_CIUDAD } from '@/modules/envios/errors';
+import { mensajeFueraDeZona } from '@/modules/ciudades/format';
+import type { CiudadActiva } from '@/modules/ciudades/types';
 import type {
   CotizacionEnvio,
   DestinoReciente,
@@ -49,6 +51,7 @@ type Props = {
   comercio: OrigenComercioInfo | null;
   destinosRecientes: DestinoReciente[];
   enviosActivos: EnvioClienteResumen[];
+  ciudades: CiudadActiva[];
 };
 
 export function ClientePedidoFlow({
@@ -58,7 +61,14 @@ export function ClientePedidoFlow({
   comercio,
   destinosRecientes,
   enviosActivos,
+  ciudades,
 }: Props) {
+  // Centro del mapa sin puntos: la primera ciudad activa (o la ubicación del usuario si ya dio permiso).
+  const primeraCiudad = ciudades[0] ?? null;
+  const centroMapa = primeraCiudad
+    ? { lat: primeraCiudad.centroLat, lng: primeraCiudad.centroLng, zoom: primeraCiudad.zoom }
+    : null;
+  const textoFueraDeZona = mensajeFueraDeZona(ciudades);
   const router = useRouter();
   const [paso, setPaso] = useState<Paso>('inicio');
 
@@ -82,6 +92,7 @@ export function ClientePedidoFlow({
     comercioTieneCoords ? 'eventual' : 'fijo'
   );
   const [origenEnZona, setOrigenEnZona] = useState<boolean>(true);
+  const [origenCiudadId, setOrigenCiudadId] = useState<string | null>(null);
   const [origenQuery, setOrigenQuery] = useState<string>(
     rol === 'comercio' && comercio ? comercio.direccion : ''
   );
@@ -93,6 +104,7 @@ export function ClientePedidoFlow({
   const [destinoDireccion, setDestinoDireccion] = useState<string>('');
   const [destinoPunto, setDestinoPunto] = useState<LatLng | null>(null);
   const [destinoEnZona, setDestinoEnZona] = useState<boolean>(true);
+  const [destinoOtraCiudad, setDestinoOtraCiudad] = useState<boolean>(false);
   const [destinoSugerencias, setDestinoSugerencias] = useState<SugerenciaDireccion[]>([]);
   const [destinoBusquedaError, setDestinoBusquedaError] = useState<string | null>(null);
   const [mostrarSugerenciasDestino, setMostrarSugerenciasDestino] = useState(false);
@@ -134,8 +146,15 @@ export function ClientePedidoFlow({
 
     if (tipo === 'origen') {
       setOrigenEnZona(res.data.enZona);
+      setOrigenCiudadId(res.data.ciudadId ?? null);
     } else {
       setDestinoEnZona(res.data.enZona);
+      setDestinoOtraCiudad(
+        res.data.enZona &&
+          Boolean(origenCiudadId) &&
+          Boolean(res.data.ciudadId) &&
+          res.data.ciudadId !== origenCiudadId
+      );
     }
     if (res.data.enZona) {
       setErrorGeneral(null);
@@ -251,6 +270,7 @@ export function ClientePedidoFlow({
       destinoDireccion.trim() &&
       destinoPunto &&
       destinoEnZona &&
+      !destinoOtraCiudad &&
       descripcionPaquete.trim() &&
       destinatarioNombre.trim() &&
       destinatarioTelefono.trim() &&
@@ -387,7 +407,9 @@ export function ClientePedidoFlow({
           onOrigenDragEnd={handleOrigenDragEnd}
           onDestinoDragEnd={handleDestinoDragEnd}
           className="h-full w-full"
-          ariaLabel="Mapa de envíos en Puerto Iguazú"
+          ariaLabel="Mapa de envíos"
+          centro={centroMapa}
+          usarUbicacionUsuario
         />
       </div>
 
@@ -412,7 +434,7 @@ export function ClientePedidoFlow({
                   {comercio?.nombreComercio ?? `Hola, ${perfilNombre}`}
                 </h1>
                 <p className="truncate text-xs text-ink-secondary">
-                  {comercio?.direccion ?? 'Puerto Iguazú'}
+                  {comercio?.direccion ?? 'Envíos y mandados en moto'}
                 </p>
               </div>
             </header>
@@ -573,7 +595,7 @@ export function ClientePedidoFlow({
                   {!origenEnZona && (
                     <p className="flex items-center gap-1.5 text-sm font-medium text-status-error" role="alert">
                       <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>{MENSAJE_FUERA_DE_ZONA}</span>
+                      <span>{textoFueraDeZona}</span>
                     </p>
                   )}
 
@@ -634,7 +656,7 @@ export function ClientePedidoFlow({
                 value={destinoDireccion}
                 onChange={(e) => handleDestinoInputChange(e.target.value)}
                 onFocus={() => setMostrarSugerenciasDestino(true)}
-                placeholder="Escribí una dirección en Puerto Iguazú"
+                placeholder="Escribí la dirección de entrega"
                 className="h-[48px] w-full rounded-[12px] border border-border-hairline bg-surface-raised px-3.5 text-base text-ink-primary placeholder:text-ink-secondary focus:border-ink-primary focus:outline-none"
               />
 
@@ -705,7 +727,14 @@ export function ClientePedidoFlow({
               {!destinoEnZona && (
                 <p className="flex items-center gap-1.5 text-sm font-medium text-status-error" role="alert">
                   <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{MENSAJE_FUERA_DE_ZONA}</span>
+                  <span>{origenCiudadId ? MENSAJE_DESTINO_OTRA_CIUDAD : textoFueraDeZona}</span>
+                </p>
+              )}
+
+              {destinoEnZona && destinoOtraCiudad && (
+                <p className="flex items-center gap-1.5 text-sm font-medium text-status-error" role="alert">
+                  <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{MENSAJE_DESTINO_OTRA_CIUDAD}</span>
                 </p>
               )}
             </div>

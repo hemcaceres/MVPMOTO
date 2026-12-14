@@ -1,6 +1,9 @@
 const TECHNICAL_CODE_PATTERN = /\b[A-Z][A-Z0-9_]{2,}\b/;
 
-export const MENSAJE_FUERA_DE_ZONA = 'Por ahora llegamos solo dentro de Puerto Iguazú.';
+export const MENSAJE_FUERA_DE_ZONA = 'Todavía no llegamos a tu zona.';
+
+export const MENSAJE_DESTINO_OTRA_CIUDAD =
+  'El destino tiene que estar en la misma ciudad que el origen. Por ahora no hacemos envíos entre ciudades.';
 
 const MENSAJES_POR_CODIGO: Record<string, string> = {
   NO_AUTENTICADO: 'Tenés que ingresar para continuar.',
@@ -8,7 +11,7 @@ const MENSAJES_POR_CODIGO: Record<string, string> = {
   DATOS_INCOMPLETOS: 'Completá todos los campos obligatorios para seguir.',
   COORDENADAS_INVALIDAS: 'No pudimos ubicar ese punto en el mapa. Probá moviendo el pin.',
   ORIGEN_FUERA_DE_ZONA: MENSAJE_FUERA_DE_ZONA,
-  DESTINO_FUERA_DE_ZONA: MENSAJE_FUERA_DE_ZONA,
+  DESTINO_FUERA_DE_ZONA: MENSAJE_DESTINO_OTRA_CIUDAD,
   DISTANCIA_INVALIDA: 'No pudimos validar la distancia del recorrido. Revisá los puntos en el mapa.',
   PAGO_NO_DISPONIBLE: 'El pago para particulares no está disponible en este momento.',
   COTIZACION_NO_ENCONTRADA: 'No encontramos la cotización. Volvé a calcular el envío.',
