@@ -55,3 +55,8 @@ Hecha por `@hemcaceres` con sus cuentas de Administrador y de cliente; capturas 
 Hallazgo corregido durante la prueba: `integrations/ors/client.ts` limitaba la búsqueda de direcciones a un círculo de 15 km alrededor de Puerto Iguazú («Eldorado» devolvía una calle de Iguazú). PR #60: búsqueda en toda la Argentina con foco en el Origen o en la primera ciudad activa, con prueba en `tests/err-f02-03-ors.test.ts`.
 
 No se dio de alta una segunda ciudad real en producción (la decisión de abrir otra ciudad es de `@hemcaceres`); el alta, la activación, las ofertas por ciudad y el filtro del panel están cubiertos por las pruebas locales y la E2E.
+
+## Correcciones de la revisión independiente (`P-07`, 2026-12-14)
+
+- **R-02** — `tests/f12-ciudades.test.ts` caso 9: dos ciudades activas contiguas (cuadrados de ±0,02° que comparten un borde) y un Motociclista dentro del radio inicial de los dos orígenes; recibe sólo la oferta de su ciudad y no se crea fila en `ofertas` para la vecina. Comprobado que el caso falla con `trg_ofertas_misma_ciudad` deshabilitado y pasa con el disparador activo.
+- **R-03** — Recortada la barra de marcadores del navegador en `T-006-prod-admin-ciudades.png` y `T-006-prod-fuera-de-zona.png`.

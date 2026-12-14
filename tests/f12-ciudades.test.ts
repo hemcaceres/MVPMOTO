@@ -451,6 +451,70 @@ async function run() {
     assert.equal(resNoAdmin.ok, false);
     assert.equal(resNoAdmin.error.code, 'NO_AUTORIZADO');
 
+    console.log('9. AC-006 (R-02): dos ciudades vecinas y una moto dentro del radio de ambos orígenes...');
+    // Dos ciudades contiguas (cuadrados de ±0,02° que comparten un borde, sin superponerse).
+    const VECINA = { lat: -31.0, lng: -60.0 };
+    const letra = (n: number) => String.fromCharCode(65 + (n % 26));
+    const codA = `V${letra(ts)}${letra(Math.floor(ts / 26))}`;
+    const codB = `W${letra(ts)}${letra(Math.floor(ts / 26))}`;
+    const idsVecinas: string[] = [];
+    for (const [cod, lng] of [[codA, VECINA.lng], [codB, VECINA.lng + 0.04]] as const) {
+      const { data: v } = await admin.rpc('admin_crear_ciudad', {
+        p_codigo: cod,
+        p_nombre: `Vecina ${cod} ${sufijo}`,
+        p_provincia: 'Santa Fe',
+        p_centro_lat: VECINA.lat,
+        p_centro_lng: lng,
+        p_copiar_tarifas_de: igu.id,
+      });
+      assert.equal(v.ok, true, JSON.stringify(v));
+      creadas.push(v.data.id as string);
+      idsVecinas.push(v.data.id as string);
+      const { data: act } = await admin.rpc('admin_cambiar_estado_ciudad', { p_ciudad_id: v.data.id, p_activa: true });
+      assert.equal(act.ok, true, `ciudades contiguas no se superponen: ${JSON.stringify(act)}`);
+    }
+    const origenA = { direccion: 'Origen vecina A', lat: VECINA.lat, lng: VECINA.lng + 0.017 };
+    const destinoA = { direccion: 'Destino vecina A', lat: VECINA.lat + 0.005, lng: VECINA.lng + 0.005 };
+    const origenB = { direccion: 'Origen vecina B', lat: VECINA.lat, lng: VECINA.lng + 0.023 };
+    const destinoB = { direccion: 'Destino vecina B', lat: VECINA.lat + 0.005, lng: VECINA.lng + 0.035 };
+    const motoEnA = { lat: VECINA.lat, lng: VECINA.lng + 0.019 };
+
+    // La moto está dentro del radio inicial de los dos orígenes: sólo la ciudad decide.
+    const { data: cfgRadio } = await adminService.from('config').select('radio_inicial_m').eq('id', 1).single();
+    const metrosPorGradoLng = 111320 * Math.cos((VECINA.lat * Math.PI) / 180);
+    const distA = Math.abs(motoEnA.lng - origenA.lng) * metrosPorGradoLng;
+    const distB = Math.abs(motoEnA.lng - origenB.lng) * metrosPorGradoLng;
+    assert.ok(distA < cfgRadio!.radio_inicial_m && distB < cfgRadio!.radio_inicial_m, `radio ${cfgRadio!.radio_inicial_m} m, distancias ${distA.toFixed(0)} y ${distB.toFixed(0)} m`);
+
+    const envA = await crearEnvio(adminService, com, origenA, destinoA, 'Paquete vecina A');
+    const envB = await crearEnvio(adminService, com, origenB, destinoB, 'Paquete vecina B');
+    const { data: filasVecinas } = await adminService.from('envios').select('id, ciudad_id').in('id', [envA, envB]);
+    assert.equal(filasVecinas!.find((e) => e.id === envA)!.ciudad_id, idsVecinas[0]);
+    assert.equal(filasVecinas!.find((e) => e.id === envB)!.ciudad_id, idsVecinas[1]);
+
+    await ubicarMoto(motoIgu.client, motoEnA);
+    const ofVecina = await ofertasDe(motoIgu.client);
+    assert.ok(ofVecina.includes(envA), 'recibe la oferta de su ciudad');
+    assert.ok(!ofVecina.includes(envB), 'no recibe la de la ciudad vecina aunque esté dentro del radio');
+    const { count: ofertasB } = await adminService
+      .from('ofertas')
+      .select('id', { count: 'exact', head: true })
+      .eq('envio_id', envB)
+      .eq('motociclista_id', motoIgu.id);
+    assert.equal(ofertasB ?? 0, 0, 'trg_ofertas_misma_ciudad no deja crear la oferta');
+
+    // Cancelar los envíos de prueba para no dejar pedidos buscando
+    for (const id of [envA, envB]) {
+      const { data: canc } = await admin.rpc('forzar_estado_admin', {
+        p_envio_id: id,
+        p_estado_destino: 'cancelado',
+        p_motivo: 'Cierre prueba F-12 R-02',
+        p_liquidar: false,
+        p_reembolsar: false,
+      });
+      assert.equal(canc.ok, true, JSON.stringify(canc));
+    }
+
     console.log('OK: Todas las aserciones de tests/f12-ciudades.test.ts pasaron.');
   } finally {
     // Dejar sólo Puerto Iguazú activa para el resto de las suites
