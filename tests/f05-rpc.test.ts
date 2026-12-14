@@ -137,7 +137,7 @@ async function enviarWebhookStub(params: {
   });
 
   const rawBody = JSON.stringify({
-    type: params.type ?? 'payment',
+    type: params.type ?? 'order',
     data: { id: params.dataId },
   });
 
@@ -200,6 +200,7 @@ async function run() {
     assert.equal(isMpStubAllowed(), true);
 
     const refStub = await ejecutarReembolsoMp({
+      mpOrderId: 'stub_pay_test_1',
       mpPaymentId: 'stub_pay_test_1',
       montoCentavos: 250000,
       idempotencyKey: 'test-idem-1',
@@ -260,7 +261,7 @@ async function run() {
       xRequestId: reqIdDivergente,
       queryDataId: pay1Id,
       rawBody: JSON.stringify({
-        type: 'payment',
+        type: 'order',
         data: { id: 'forged_payment_id' },
       }),
     });
@@ -293,7 +294,7 @@ async function run() {
       xRequestId: reqIdQueryOnly,
       queryDataId: payQueryOnlyId,
       rawBody: JSON.stringify({
-        type: 'payment',
+        type: 'order',
         data: {},
       }),
     });
@@ -309,6 +310,14 @@ async function run() {
     });
     assert.equal(resNoPayment.status, 200);
     assert.equal(resNoPayment.ignored, true);
+
+    // F-13: los avisos `payment` de la integración vieja (preferencias) se responden 200 sin efecto
+    const resPaymentLegacy = await enviarWebhookStub({
+      dataId: pay1Id,
+      type: 'payment',
+    });
+    assert.equal(resPaymentLegacy.status, 200);
+    assert.equal(resPaymentLegacy.ignored, true);
 
     // 503 falla transitoria consulta MP (DEC-14)
     const res503 = await enviarWebhookStub({
@@ -350,6 +359,14 @@ async function run() {
       .select('id')
       .eq('envio_id', env1.envioId);
     assert.equal(pagosEnv1?.length, 2, '1 rejected + 1 approved (duplicado no inserta fila)');
+
+    // F-13 (migración 0025): el id de la Order viaja en payload_resumen y el trigger lo copia a pagos.mp_order_id
+    const { data: pagoAprobado1 } = await adminService
+      .from('pagos')
+      .select('mp_order_id')
+      .eq('mp_payment_id', pay1Id)
+      .single();
+    assert.equal(pagoAprobado1?.mp_order_id, pay1Id);
 
     // Segundo pago distinto sobre envío ya confirmado -> pago_duplicado + 1 reembolso
     const pay2DupId = construirStubPaymentId({
@@ -459,7 +476,7 @@ async function run() {
       xRequestId: xReqQueryLower,
       queryDataId: 'ABC123XYZ',
       rawBody: JSON.stringify({
-        type: 'payment',
+        type: 'order',
         data: { id: 'ABC123XYZ' },
       }),
     });
@@ -477,7 +494,7 @@ async function run() {
       xRequestId: xReqQueryUpper,
       queryDataId: 'ABC123XYZ',
       rawBody: JSON.stringify({
-        type: 'payment',
+        type: 'order',
         data: { id: 'ABC123XYZ' },
       }),
     });

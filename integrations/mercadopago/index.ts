@@ -1,20 +1,20 @@
 import { AppConfigError, getAppEnv, type AppEnv } from '@/lib/config/app-env';
 import {
-  crearPreferenciaMpLive,
+  crearCobroMpLive,
   ejecutarReembolsoMpLive,
-  obtenerPagoMpLive,
+  obtenerCobroMpLive,
 } from './client';
 import { firmarWebhookMp, parsearXSignature, verificarWebhookMp } from './signature';
 import {
   construirStubPaymentId,
-  crearPreferenciaMpStub,
+  crearCobroMpStub,
   ejecutarReembolsoMpStub,
-  obtenerPagoMpStub,
+  obtenerCobroMpStub,
 } from './stub';
 import {
   MpError,
-  type CrearPreferenciaMpInput,
-  type CrearPreferenciaMpResult,
+  type CrearCobroMpInput,
+  type CrearCobroMpResult,
   type EjecutarReembolsoMpInput,
   type EjecutarReembolsoMpResult,
   type MpMode,
@@ -29,8 +29,8 @@ export {
   verificarWebhookMp,
 };
 export type {
-  CrearPreferenciaMpInput,
-  CrearPreferenciaMpResult,
+  CrearCobroMpInput,
+  CrearCobroMpResult,
   EjecutarReembolsoMpInput,
   EjecutarReembolsoMpResult,
   FirmarWebhookMpInput,
@@ -102,22 +102,24 @@ function getMpAccessToken(): string {
   return token;
 }
 
-export async function crearPreferenciaMp(
-  input: CrearPreferenciaMpInput
-): Promise<CrearPreferenciaMpResult> {
+export async function crearCobroMp(input: CrearCobroMpInput): Promise<CrearCobroMpResult> {
   const mode = getMpMode();
   if (mode === 'stub') {
-    return crearPreferenciaMpStub(input);
+    return crearCobroMpStub(input);
   }
-  return crearPreferenciaMpLive(input, getMpAccessToken());
+  return crearCobroMpLive(input, getMpAccessToken());
 }
 
-export async function obtenerPagoMp(mpPaymentId: string): Promise<PagoMpDetalle> {
+/**
+ * Consulta autoritativa del cobro (la Order) que avisa el webhook.
+ * Devuelve `null` si la Order todavía no tiene una transacción de pago.
+ */
+export async function obtenerCobroMp(mpOrderId: string): Promise<PagoMpDetalle | null> {
   const mode = getMpMode();
   if (mode === 'stub') {
-    return obtenerPagoMpStub(mpPaymentId);
+    return obtenerCobroMpStub(mpOrderId);
   }
-  return obtenerPagoMpLive(mpPaymentId, getMpAccessToken());
+  return obtenerCobroMpLive(mpOrderId, getMpAccessToken());
 }
 
 export async function ejecutarReembolsoMp(

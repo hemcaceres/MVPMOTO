@@ -2,7 +2,7 @@ import {
   getMpMode,
   getMpWebhookSecret,
   MpError,
-  obtenerPagoMp,
+  obtenerCobroMp,
   verificarWebhookMp,
 } from '@/integrations/mercadopago';
 import type { Json } from '@/lib/database.types';
@@ -10,6 +10,8 @@ import { dispararDespachoInmediato } from '@/lib/despacho/trigger';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { parsearRespuestaPagoRpc } from './errors';
 import type { ProcesarWebhookMpResult } from './types';
+
+const TIPOS_ORDER = new Set(['order', 'orders', 'orders_v2']);
 
 type WebhookBody = {
   type?: unknown;
@@ -110,7 +112,9 @@ export async function procesarWebhookMercadoPago(input: {
         ? body.topic.trim().toLowerCase()
         : '';
 
-  if (eventType !== 'payment') {
+  // F-13: la integración usa la API de Orders; sólo se procesan avisos de Orders.
+  // Los de tipo `payment` (integración vieja de preferencias) se responden 200 sin efecto.
+  if (!TIPOS_ORDER.has(eventType)) {
     return {
       status: 200,
       ok: true,
@@ -128,7 +132,7 @@ export async function procesarWebhookMercadoPago(input: {
 
   let pago;
   try {
-    pago = await obtenerPagoMp(dataId);
+    pago = await obtenerCobroMp(dataId);
   } catch (error) {
     if (error instanceof MpError && error.transient) {
       // DEC-14: HTTP 503 únicamente ante falla transitoria al consultar autoritativamente el pago en MP
@@ -147,6 +151,15 @@ export async function procesarWebhookMercadoPago(input: {
     };
   }
 
+  if (!pago) {
+    // La Order todavía no tiene transacción de pago (por ejemplo, recién creada o cancelada).
+    return {
+      status: 200,
+      ok: true,
+      ignored: true,
+    };
+  }
+
   const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (!pago.envioId || !UUID_REGEX.test(pago.envioId)) {
     return {
@@ -160,7 +173,7 @@ export async function procesarWebhookMercadoPago(input: {
   const { data: rpcRes, error: rpcErr } = await admin.rpc('procesar_pago_mercadopago', {
     p_envio_id: pago.envioId,
     p_mp_payment_id: pago.mpPaymentId,
-    p_mp_preference_id: pago.mpPreferenceId ?? '',
+    p_mp_preference_id: '',
     p_estado: pago.estado,
     p_estado_detalle: pago.estadoDetalle ?? '',
     p_monto_centavos: pago.montoCentavos,

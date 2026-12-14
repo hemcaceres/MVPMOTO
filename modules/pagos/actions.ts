@@ -1,7 +1,8 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { crearPreferenciaMp, MpError } from '@/integrations/mercadopago';
+import crypto from 'node:crypto';
+import { crearCobroMp, MpError } from '@/integrations/mercadopago';
 import { AppConfigError, resolveAppBaseUrl } from '@/lib/config/app-env';
 import { dispararDespachoInmediato } from '@/lib/despacho/trigger';
 import { err, ok, type Result } from '@/lib/result';
@@ -11,13 +12,13 @@ import { mapearCodigoErrorPago, parsearRespuestaPagoRpc } from './errors';
 import type {
   CancelarEnvioClienteResult,
   CancelarEnvioMotociclistaResult,
-  PreferenciaPagoEnvio,
+  CobroPagoEnvio,
 } from './types';
 import { MARCA } from '@/lib/marca';
 
-export async function crearPreferenciaPagoEnvioAction(
+export async function crearCobroPagoEnvioAction(
   envioId: string
-): Promise<Result<PreferenciaPagoEnvio>> {
+): Promise<Result<CobroPagoEnvio>> {
   const id = envioId.trim();
   if (!id) {
     return err('ENVIO_NO_ENCONTRADO', 'No encontramos ese envío.');
@@ -68,7 +69,7 @@ export async function crearPreferenciaPagoEnvioAction(
   try {
     const baseUrl = resolveAppBaseUrl();
     const retornoUrl = `${baseUrl}/cliente/envios/${id}?pago=retorno`;
-    const pref = await crearPreferenciaMp({
+    const cobro = await crearCobroMp({
       envioId: id,
       titulo: `${MARCA} — ${envio.descripcion_paquete}`.slice(0, 120),
       precioCentavos: envio.precio_centavos,
@@ -78,23 +79,23 @@ export async function crearPreferenciaPagoEnvioAction(
         failure: retornoUrl,
         pending: retornoUrl,
       },
-      notificationUrl: `${baseUrl}/api/mercadopago`,
-      expirationDateTo,
+      expiracionMinutos: (expiraMs - Date.now()) / 60_000,
+      // Una Order por intento: si el Particular vuelve a tocar «Pagar», se crea otra.
+      idempotencyKey: crypto.randomUUID(),
     });
 
     const admin = createAdminClient();
     await admin
       .from('envios')
-      .update({ mp_preference_id: pref.preferenceId })
+      .update({ mp_order_id: cobro.orderId })
       .eq('id', id)
       .eq('estado', 'pendiente_pago');
 
     return ok({
       envioId: id,
-      preferenceId: pref.preferenceId,
-      initPoint: pref.initPoint,
-      sandboxInitPoint: pref.sandboxInitPoint,
-      mode: pref.mode,
+      orderId: cobro.orderId,
+      checkoutUrl: cobro.checkoutUrl,
+      mode: cobro.mode,
       precioCentavos: envio.precio_centavos,
       expiraEn: expirationDateTo,
     });
