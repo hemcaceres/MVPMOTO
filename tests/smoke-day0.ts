@@ -66,8 +66,8 @@ async function run() {
     select
       extensions.ST_Covers(zona_servicio, extensions.ST_GeogFromText('SRID=4326;POINT(-54.5735 -25.5991)')) as dentro_iguazu,
       extensions.ST_Covers(zona_servicio, extensions.ST_GeogFromText('SRID=4326;POINT(-55.8960 -27.3670)')) as fuera_posadas
-    from public.config
-    where id = 1;
+    from public.ciudades
+    where codigo = 'IGU';
   `);
   console.log('ST_Covers:', stOut);
   assert.equal(stOut, 't|f', 'Plaza San Martín (Iguazú) debe dar t y Posadas debe dar f');

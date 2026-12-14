@@ -1,9 +1,11 @@
 'use client';
 
+import { useNavegadorSinConexion } from '@/lib/conexion/use-navegador-sin-conexion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, MapPinOff, Navigation, WifiOff } from 'lucide-react';
 import { MapaEnvioDynamic } from '@/components/mapa-envio-dynamic';
+import type { CentroMapa } from '@/components/mapa-envio';
 import { formatArsFromCents } from '@/lib/format';
 import type { LatLng } from '@/lib/geo';
 import { activarAvisosPush } from '@/lib/notificaciones/push-client';
@@ -69,10 +71,12 @@ export function MotociclistaHomeClient({
   initialEstado,
   initialOfertas,
   initialEnvioActivo,
+  centroMapa = null,
 }: {
   initialEstado: EstadoMotociclista;
   initialOfertas: OfertaCercana[];
   initialEnvioActivo: EnvioActivoMotociclista | null;
+  centroMapa?: CentroMapa | null;
 }) {
   const router = useRouter();
   const [disponible, setDisponible] = useState(initialEstado.disponible);
@@ -91,9 +95,12 @@ export function MotociclistaHomeClient({
     initialEstado.suspendidoHasta
   );
   const [sinUbicacion, setSinUbicacion] = useState(false);
-  const [sinConexion, setSinConexion] = useState(
-    typeof navigator !== 'undefined' ? !navigator.onLine : false
-  );
+  // F-14 (REV-F10-O06): `sinConexion` arranca en false igual en servidor y navegador
+  // (evita el error de hidratación #418); el estado real del navegador se suma
+  // con useNavegadorSinConexion después de hidratar.
+  const [sinConexionRed, setSinConexion] = useState(false);
+  const navegadorSinConexion = useNavegadorSinConexion();
+  const sinConexion = sinConexionRed || navegadorSinConexion;
   const [avisoEstado, setAvisoEstado] = useState<string | null>(null);
   const [togglePending, setTogglePending] = useState(false);
   const [accionOfertaPending, setAccionOfertaPending] = useState(false);
@@ -552,7 +559,9 @@ export function MotociclistaHomeClient({
         <MapaEnvioDynamic
           moto={motoPos}
           className="h-full w-full"
-          ariaLabel="Mapa de disponibilidad en Puerto Iguazú"
+          ariaLabel="Mapa de disponibilidad"
+          centro={centroMapa}
+          usarUbicacionUsuario
         />
       </div>
 
@@ -569,7 +578,7 @@ export function MotociclistaHomeClient({
               Hola, {initialEstado.nombre}
             </h1>
             <p className="text-xs text-ink-secondary">
-              {disponible ? 'Buscando ofertas cercanas' : 'Puerto Iguazú · Modo repartidor'}
+              {disponible ? 'Buscando ofertas cercanas' : 'Modo repartidor'}
             </p>
           </div>
           <span

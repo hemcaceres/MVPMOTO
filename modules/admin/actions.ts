@@ -5,7 +5,9 @@ import { dispararDespachoInmediato } from '@/lib/despacho/trigger';
 import { err, ok, type Result } from '@/lib/result';
 import { createClient } from '@/lib/supabase/server';
 import { parseAdminRpcPayload } from './errors';
+import { parsearCiudadAdmin } from './queries';
 import type {
+  CiudadAdmin,
   EstadoEnvioAdmin,
   ForzarEstadoAdminResult,
   FranjaCriticaConfig,
@@ -301,12 +303,6 @@ export async function reintentarReembolsoAction(input: {
 }
 
 export async function actualizarConfigAdminAction(input: {
-  tarifaPorKmCentavos: number;
-  precioMinimoCentavos: number;
-  porcentajeComision: number;
-  recargoFranjaCentavos: number;
-  cargoCancelacionCentavos: number;
-  franjasCriticas: FranjaCriticaConfig[];
   radioInicialM: number;
   radioPasoM: number;
   radioPasoMinutos: number;
@@ -320,12 +316,6 @@ export async function actualizarConfigAdminAction(input: {
 }): Promise<Result<{ actualizadoEn: string }>> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('admin_actualizar_config', {
-    p_tarifa_por_km_centavos: Math.round(input.tarifaPorKmCentavos),
-    p_precio_minimo_centavos: Math.round(input.precioMinimoCentavos),
-    p_porcentaje_comision: input.porcentajeComision,
-    p_recargo_franja_centavos: Math.round(input.recargoFranjaCentavos),
-    p_cargo_cancelacion_centavos: Math.round(input.cargoCancelacionCentavos),
-    p_franjas_criticas: input.franjasCriticas,
     p_radio_inicial_m: Math.round(input.radioInicialM),
     p_radio_paso_m: Math.round(input.radioPasoM),
     p_radio_paso_minutos: Math.round(input.radioPasoMinutos),
@@ -352,11 +342,108 @@ export async function actualizarConfigAdminAction(input: {
   });
 }
 
-export async function actualizarZonaServicioAdminAction(
+function revalidarCiudades(ciudadId?: string) {
+  revalidatePath('/admin/ciudades');
+  if (ciudadId) revalidatePath(`/admin/ciudades/${ciudadId}`);
+  revalidatePath('/cliente');
+  revalidatePath('/motociclista');
+}
+
+export async function crearCiudadAdminAction(input: {
+  codigo: string;
+  nombre: string;
+  provincia: string;
+  centroLat: number;
+  centroLng: number;
+  copiarTarifasDe: string;
+}): Promise<Result<CiudadAdmin>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('admin_crear_ciudad', {
+    p_codigo: input.codigo.trim().toUpperCase(),
+    p_nombre: input.nombre.trim(),
+    p_provincia: input.provincia.trim(),
+    p_centro_lat: input.centroLat,
+    p_centro_lng: input.centroLng,
+    p_copiar_tarifas_de: input.copiarTarifasDe,
+  });
+  if (error) {
+    return err(error.code || 'RPC_ERROR', error.message);
+  }
+  const parsed = parseAdminRpcPayload(data, 'No pudimos crear la ciudad.');
+  if (!parsed.ok) return parsed;
+  const ciudad = parsearCiudadAdmin(parsed.data);
+  revalidarCiudades(ciudad.id);
+  return ok(ciudad);
+}
+
+export async function actualizarCiudadAdminAction(input: {
+  ciudadId: string;
+  nombre: string;
+  provincia: string;
+  centroLat: number;
+  centroLng: number;
+  zoom: number;
+  tarifaPorKmCentavos: number;
+  precioMinimoCentavos: number;
+  porcentajeComision: number;
+  recargoFranjaCentavos: number;
+  cargoCancelacionCentavos: number;
+  franjasCriticas: FranjaCriticaConfig[];
+}): Promise<Result<CiudadAdmin>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('admin_actualizar_ciudad', {
+    p_ciudad_id: input.ciudadId,
+    p_nombre: input.nombre.trim(),
+    p_provincia: input.provincia.trim(),
+    p_centro_lat: input.centroLat,
+    p_centro_lng: input.centroLng,
+    p_zoom: Math.round(input.zoom),
+    p_tarifa_por_km_centavos: Math.round(input.tarifaPorKmCentavos),
+    p_precio_minimo_centavos: Math.round(input.precioMinimoCentavos),
+    p_porcentaje_comision: input.porcentajeComision,
+    p_recargo_franja_centavos: Math.round(input.recargoFranjaCentavos),
+    p_cargo_cancelacion_centavos: Math.round(input.cargoCancelacionCentavos),
+    p_franjas_criticas: input.franjasCriticas,
+  });
+  if (error) {
+    return err(error.code || 'RPC_ERROR', error.message);
+  }
+  const parsed = parseAdminRpcPayload(data, 'No pudimos guardar la ciudad.');
+  if (!parsed.ok) return parsed;
+  const ciudad = parsearCiudadAdmin(parsed.data);
+  revalidarCiudades(ciudad.id);
+  return ok(ciudad);
+}
+
+export async function cambiarEstadoCiudadAdminAction(input: {
+  ciudadId: string;
+  activa: boolean;
+}): Promise<Result<CiudadAdmin>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('admin_cambiar_estado_ciudad', {
+    p_ciudad_id: input.ciudadId,
+    p_activa: input.activa,
+  });
+  if (error) {
+    return err(error.code || 'RPC_ERROR', error.message);
+  }
+  const parsed = parseAdminRpcPayload(
+    data,
+    input.activa ? 'No pudimos activar la ciudad.' : 'No pudimos pausar la ciudad.'
+  );
+  if (!parsed.ok) return parsed;
+  const ciudad = parsearCiudadAdmin(parsed.data);
+  revalidarCiudades(ciudad.id);
+  return ok(ciudad);
+}
+
+export async function actualizarZonaCiudadAdminAction(
+  ciudadId: string,
   geojson: PolygonGeoJson
 ): Promise<Result<{ zonaServicioGeojson: PolygonGeoJson; zonaAreaKm2: number }>> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc('admin_actualizar_zona_servicio', {
+  const { data, error } = await supabase.rpc('admin_actualizar_zona_ciudad', {
+    p_ciudad_id: ciudadId,
     p_geojson: geojson,
   });
 
@@ -367,7 +454,7 @@ export async function actualizarZonaServicioAdminAction(
   const parsed = parseAdminRpcPayload(data, 'No pudimos guardar la zona de servicio.');
   if (!parsed.ok) return parsed;
 
-  revalidatePath('/admin/configuracion');
+  revalidarCiudades(ciudadId);
 
   return ok({
     zonaServicioGeojson: parsed.data.zona_servicio_geojson as PolygonGeoJson,
@@ -375,16 +462,18 @@ export async function actualizarZonaServicioAdminAction(
   });
 }
 
-export async function verificarPuntoZonaAdminAction(punto: {
-  lat: number;
-  lng: number;
-}): Promise<Result<{ enZona: boolean }>> {
+/** ¿El punto cae dentro de la zona de esa ciudad? Se compara con la zona guardada. */
+export async function verificarPuntoZonaAdminAction(
+  punto: { lat: number; lng: number },
+  ciudadId: string
+): Promise<Result<{ enZona: boolean }>> {
   if (!Number.isFinite(punto.lat) || !Number.isFinite(punto.lng)) {
     return err('COORDENADAS_INVALIDAS', 'Las coordenadas indicadas no son válidas.');
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc('punto_en_zona_servicio', {
+  const { data, error } = await supabase.rpc('admin_punto_en_ciudad', {
+    p_ciudad_id: ciudadId,
     p_lat: punto.lat,
     p_lng: punto.lng,
   });
@@ -392,6 +481,8 @@ export async function verificarPuntoZonaAdminAction(punto: {
   if (error) {
     return err(error.code || 'RPC_ERROR', error.message);
   }
+  const parsed = parseAdminRpcPayload(data, 'No pudimos verificar el punto.');
+  if (!parsed.ok) return parsed;
 
-  return ok({ enZona: Boolean(data) });
+  return ok({ enZona: Boolean(parsed.data.en_zona) });
 }

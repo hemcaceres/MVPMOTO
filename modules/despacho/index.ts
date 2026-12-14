@@ -1,4 +1,4 @@
-import { ejecutarReembolsoMp, MpError } from '@/integrations/mercadopago';
+import { ejecutarReembolsoMp, isMpStubAllowed, MpError } from '@/integrations/mercadopago';
 import {
   enviarWebPush,
   WebPushError,
@@ -125,9 +125,8 @@ async function procesarReembolso(
     return;
   }
 
-  // F-13: el reembolso se pide sobre la Order. En `stub` el id del pago simulado hace de Order.
-  const mpOrderId =
-    pago.mp_order_id ?? (pago.mp_payment_id.startsWith('stub_pay__') ? pago.mp_payment_id : null);
+  // F-13: el reembolso se pide sobre la Order. En `stub` no hay Orders: el id del pago simulado hace de Order.
+  const mpOrderId = pago.mp_order_id ?? (isMpStubAllowed() ? pago.mp_payment_id : null);
   if (!mpOrderId) {
     await admin.rpc('reconciliar_reembolso_despacho', {
       p_reembolso_id: reembolso.id,

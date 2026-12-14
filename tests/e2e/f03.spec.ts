@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
+import { expectSinErroresDeHidratacion, vigilarHidratacion } from './hidratacion';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 const MAILPIT_URL = 'http://127.0.0.1:54324';
@@ -254,6 +255,7 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
       viewport: { width: 390, height: 844 },
     });
     const page = await context.newPage();
+    const hidratacionPage = vigilarHidratacion(page);
     await mockOsmTiles(page);
 
     try {
@@ -304,7 +306,7 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
 
       await expect(
         page
-          .getByRole('region', { name: 'Mapa de disponibilidad en Puerto Iguazú' })
+          .getByRole('region', { name: 'Mapa de disponibilidad' })
           .locator('.leaflet-control-attribution')
       ).toContainText('OpenStreetMap');
 
@@ -322,7 +324,7 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
       await expect(page.getByRole('switch')).toContainText('Disponible');
       await expect(
         page
-          .getByRole('region', { name: 'Mapa de disponibilidad en Puerto Iguazú' })
+          .getByRole('region', { name: 'Mapa de disponibilidad' })
           .locator('.leaflet-control-attribution')
       ).toBeVisible();
 
@@ -364,7 +366,7 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
       );
       await expect(
         page
-          .getByRole('region', { name: 'Mapa de disponibilidad en Puerto Iguazú' })
+          .getByRole('region', { name: 'Mapa de disponibilidad' })
           .locator('.leaflet-control-attribution')
       ).toBeVisible();
 
@@ -388,6 +390,7 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
       await expect(page.locator('main [role="alert"]')).toContainText(
         'Tu cuenta está suspendida por administración.'
       );
+      expectSinErroresDeHidratacion(hidratacionPage);
     } finally {
       await context.close();
     }
@@ -406,8 +409,12 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
     const ctxMoto2 = await browser.newContext({ viewport: { width: 390, height: 844 } });
 
     const pageComercio = await ctxComercio.newPage();
+
+    const hidratacionPageComercio = vigilarHidratacion(pageComercio);
     const pageMoto1 = await ctxMoto1.newPage();
+    const hidratacionPageMoto1 = vigilarHidratacion(pageMoto1);
     const pageMoto2 = await ctxMoto2.newPage();
+    const hidratacionPageMoto2 = vigilarHidratacion(pageMoto2);
 
     await Promise.all([
       mockOsmTiles(pageComercio),
@@ -416,24 +423,24 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
     ]);
 
     const { data: configOrig, error: configOrigErr } = await admin
-      .from('config')
+      .from('ciudades')
       .select('franjas_criticas')
-      .eq('id', 1)
+      .eq('codigo', 'IGU')
       .single();
     if (configOrigErr) {
-      throw new Error(`No se pudo leer config.franjas_criticas: ${configOrigErr.message}`);
+      throw new Error(`No se pudo leer ciudades.franjas_criticas (IGU): ${configOrigErr.message}`);
     }
 
     try {
       // Forzar franja crítica activa 24/7 para garantizar Plus +$X en AC-005
       const { error: updConfigErr } = await admin
-        .from('config')
+        .from('ciudades')
         .update({
           franjas_criticas: [{ dias: [0, 1, 2, 3, 4, 5, 6], desde: '00:00', hasta: '23:59' }],
         })
-        .eq('id', 1);
+        .eq('codigo', 'IGU');
       if (updConfigErr) {
-        throw new Error(`No se pudo actualizar config.franjas_criticas: ${updConfigErr.message}`);
+        throw new Error(`No se pudo actualizar ciudades.franjas_criticas (IGU): ${updConfigErr.message}`);
       }
 
       await Promise.all([
@@ -667,17 +674,20 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
         path: path.join(ARTIFACTS_DIR, 'AC-007-cliente-aceptado-mobile.png'),
         fullPage: true,
       });
+      expectSinErroresDeHidratacion(hidratacionPageComercio);
+      expectSinErroresDeHidratacion(hidratacionPageMoto1);
+      expectSinErroresDeHidratacion(hidratacionPageMoto2);
     } finally {
       if (configOrig) {
         const { error: restoreConfigErr } = await admin
-          .from('config')
+          .from('ciudades')
           .update({
             franjas_criticas: configOrig.franjas_criticas,
           })
-          .eq('id', 1);
+          .eq('codigo', 'IGU');
         if (restoreConfigErr) {
           throw new Error(
-            `No se pudo restaurar config.franjas_criticas: ${restoreConfigErr.message}`
+            `No se pudo restaurar ciudades.franjas_criticas (IGU): ${restoreConfigErr.message}`
           );
         }
       }

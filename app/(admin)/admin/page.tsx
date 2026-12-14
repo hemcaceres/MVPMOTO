@@ -9,17 +9,23 @@ import {
   Wallet,
 } from 'lucide-react';
 import { ErrorBanner } from '@/components/error-banner';
-import { obtenerResumenOperativoAdmin } from '@/modules/admin/queries';
+import { listarCiudadesAdmin, obtenerResumenOperativoAdmin } from '@/modules/admin/queries';
 import { obtenerEstadoCuenta } from '@/modules/cuentas/queries';
 import { MARCA } from '@/lib/marca';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminPage() {
-  const [estado, resumenRes] = await Promise.all([
-    obtenerEstadoCuenta(),
-    obtenerResumenOperativoAdmin(),
-  ]);
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ciudad?: string }>;
+}) {
+  const sp = await searchParams;
+  const [estado, ciudadesRes] = await Promise.all([obtenerEstadoCuenta(), listarCiudadesAdmin()]);
+  const ciudades = ciudadesRes.ok ? ciudadesRes.data : [];
+  const ciudadFiltro = ciudades.find((c) => c.id === sp.ciudad) ?? null;
+  const resumenRes = await obtenerResumenOperativoAdmin({ ciudadId: ciudadFiltro?.id ?? null });
+  const qCiudad = ciudadFiltro ? `&ciudad=${ciudadFiltro.id}` : '';
 
   if (!estado.autenticado || !estado.perfil) return null;
 
@@ -33,18 +39,48 @@ export default async function AdminPage() {
             Resumen operativo
           </h1>
           <p className="mt-1 text-base text-ink-secondary">
-            Estado en tiempo real de {MARCA} en Puerto Iguazú.
+            Estado en tiempo real de {MARCA}{' '}
+            {ciudadFiltro ? `en ${ciudadFiltro.nombre}` : 'en todas las ciudades'}.
           </p>
         </div>
 
         <Link
-          href="/admin/envios?soloIncidencias=1"
+          href={`/admin/envios?soloIncidencias=1${qCiudad}`}
           className="inline-flex min-h-[48px] items-center gap-2 rounded-[12px] bg-action-primary px-4 text-sm font-semibold text-on-action-primary transition-opacity hover:opacity-90"
         >
           <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Ver incidencias</span>
         </Link>
       </header>
+
+      {ciudades.length > 1 && (
+        <form method="get" action="/admin" className="flex flex-wrap items-end gap-2">
+          <div className="flex min-w-[200px] flex-col gap-1">
+            <label htmlFor="filtro-ciudad" className="text-xs font-semibold text-ink-secondary">
+              Ciudad
+            </label>
+            <select
+              id="filtro-ciudad"
+              name="ciudad"
+              defaultValue={ciudadFiltro?.id ?? ''}
+              className="min-h-[48px] rounded-[12px] border border-border-hairline bg-surface-base px-3 text-sm text-ink-primary"
+            >
+              <option value="">Todas las ciudades</option>
+              {ciudades.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre} ({c.codigo})
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            type="submit"
+            className="min-h-[48px] rounded-[12px] border border-border-hairline bg-surface-base px-4 text-sm font-semibold text-ink-primary hover:bg-surface-raised"
+          >
+            Ver
+          </button>
+        </form>
+      )}
 
       {!resumenRes.ok && <ErrorBanner message={resumenRes.error.message} />}
 
@@ -95,7 +131,7 @@ export default async function AdminPage() {
                 Envíos finalizados con entrega fallida.
               </p>
               <Link
-                href="/admin/envios?estado=no_entregado"
+                href={`/admin/envios?estado=no_entregado${qCiudad}`}
                 className="mt-3 inline-flex min-h-[48px] items-center gap-1.5 text-sm font-semibold text-ink-primary underline-offset-4 hover:underline"
               >
                 <span>Revisar no entregados</span>
@@ -105,7 +141,9 @@ export default async function AdminPage() {
 
             <div className="rounded-[12px] border border-border-hairline bg-surface-raised p-4">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-ink-secondary">Motociclistas</p>
+                <p className="text-xs font-semibold text-ink-secondary">
+                  Motociclistas{ciudadFiltro ? ' (todas las ciudades)' : ''}
+                </p>
                 <Bike className="h-4 w-4 text-status-success" aria-hidden="true" />
               </div>
               <div className="mt-2 flex items-baseline gap-4">
@@ -184,7 +222,7 @@ export default async function AdminPage() {
             </h2>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Link
-                href="/admin/envios?soloIncidencias=1"
+                href={`/admin/envios?soloIncidencias=1${qCiudad}`}
                 className="flex min-h-[48px] items-center justify-between rounded-[12px] border border-border-hairline bg-surface-raised px-4 py-3 text-sm font-semibold text-ink-primary transition-colors hover:bg-surface-base"
               >
                 <span className="flex items-center gap-2.5">

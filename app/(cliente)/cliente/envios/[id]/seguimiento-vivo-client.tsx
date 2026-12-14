@@ -1,5 +1,6 @@
 'use client';
 
+import { useNavegadorSinConexion } from '@/lib/conexion/use-navegador-sin-conexion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -111,9 +112,12 @@ export function SeguimientoVivoClient({
   const [finalizadoEn, setFinalizadoEn] = useState<string | null>(
     initialEnvio.finalizadoEn ?? null
   );
-  const [sinConexion, setSinConexion] = useState<boolean>(
-    typeof navigator !== 'undefined' ? !navigator.onLine : false
-  );
+  // F-14 (REV-F10-O06): `sinConexion` arranca en false igual en servidor y navegador
+  // (evita el error de hidratación #418); el estado real del navegador se suma
+  // con useNavegadorSinConexion después de hidratar.
+  const [sinConexionRed, setSinConexion] = useState(false);
+  const navegadorSinConexion = useNavegadorSinConexion();
+  const sinConexion = sinConexionRed || navegadorSinConexion;
   const [reintentarPending, setReintentarPending] = useState(false);
   const [confirmarCancelar, setConfirmarCancelar] = useState(false);
   const [cancelarConCargo, setCancelarConCargo] = useState(false);

@@ -132,6 +132,9 @@ jobs:
       - name: Suite Panel Administrador F-08
         run: npx tsx tests/f08-admin.test.ts
 
+      - name: Suite varias ciudades F-12
+        run: npx tsx tests/f12-ciudades.test.ts
+
       - name: Suite RLS / Storage
         run: |
           supabase db reset

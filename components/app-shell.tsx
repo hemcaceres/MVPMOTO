@@ -11,6 +11,7 @@ import {
   Truck,
   Users,
   Settings,
+  MapPinned,
 } from 'lucide-react';
 import { CoatiLogo } from '@/components/coati-illustration';
 import { SignOutButton } from '@/components/sign-out-button';
@@ -24,7 +25,8 @@ export type NavIconName =
   | 'wallet'
   | 'truck'
   | 'users'
-  | 'settings';
+  | 'settings'
+  | 'map';
 
 export type NavItem = {
   href: string;
@@ -41,6 +43,7 @@ const ICON_MAP: Record<NavIconName, React.ComponentType<{ className?: string }>>
   truck: Truck,
   users: Users,
   settings: Settings,
+  map: MapPinned,
 };
 
 export function MobileShell({

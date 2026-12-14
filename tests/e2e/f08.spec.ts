@@ -791,16 +791,24 @@ test.describe('F-08 E2E: Panel de Administrador completo (AC-001..AC-008)', () =
       // ---------------------------------------------------------------------
       // 9. AC-008: Configuración dinámica, Editor Leaflet Zona de servicio y nueva cotización
       // ---------------------------------------------------------------------
-      await pageAdmin.goto('/admin/configuracion');
+      // Desde F-12 la tarifa y la zona son de cada ciudad (/admin/ciudades/[id]).
+      const { data: ciudadIgu } = await admin
+        .from('ciudades')
+        .select('id')
+        .eq('codigo', 'IGU')
+        .single();
+      await pageAdmin.goto('/admin/ciudades');
       await expect(
-        pageAdmin.getByRole('heading', { name: 'Configuración', exact: true })
+        pageAdmin.getByRole('heading', { name: 'Ciudades', exact: true })
       ).toBeVisible();
+      await pageAdmin.goto(`/admin/ciudades/${ciudadIgu!.id}`);
+      await expect(pageAdmin.getByRole('heading', { level: 1 })).toContainText('Puerto Iguazú');
 
       // Cambiar tarifa por km a 1200 ARS
       await pageAdmin.locator('#cfg-tarifa').fill('1200');
-      await pageAdmin.getByRole('button', { name: 'Guardar configuración' }).click();
+      await pageAdmin.getByRole('button', { name: 'Guardar ciudad' }).click();
       await expect(
-        pageAdmin.getByText(/Configuración guardada .* Aplica a nuevas cotizaciones\./)
+        pageAdmin.getByText(/Ciudad guardada .* Aplica a nuevas cotizaciones\./)
       ).toBeVisible();
 
       // Verificar punto dentro de zona en el editor Leaflet y guardar zona
@@ -815,7 +823,7 @@ test.describe('F-08 E2E: Panel de Administrador completo (AC-001..AC-008)', () =
       ).toBeVisible();
 
       await pageAdmin
-        .getByRole('heading', { name: 'Zona de servicio (Leaflet)' })
+        .getByRole('heading', { name: 'Zona de servicio de Puerto Iguazú' })
         .scrollIntoViewIfNeeded();
       await pageAdmin.screenshot({
         path: path.join(ARTIFACTS_DIR, 'AC-008-admin-config-zona-desktop.png'),

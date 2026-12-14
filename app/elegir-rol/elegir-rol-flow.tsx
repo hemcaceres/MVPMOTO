@@ -255,7 +255,7 @@ export function ElegirRolFlow({
                   Quiero repartir
                 </span>
                 <span className="block text-sm text-ink-secondary">
-                  Tomá envíos en Puerto Iguazú con tu moto y ganá por viaje.
+                  Tomá envíos cerca tuyo con tu moto y ganá por viaje.
                 </span>
               </span>
             </button>
@@ -320,7 +320,7 @@ export function ElegirRolFlow({
                 required
                 value={cNombreComercio}
                 onChange={(e) => setCNombreComercio(e.target.value)}
-                placeholder="Ej. Farmacia Iguazú"
+                placeholder="Ej. Farmacia del Centro"
                 className="min-h-[48px] w-full rounded-[12px] border border-border-hairline bg-surface-raised px-3.5 text-base text-ink-primary focus:border-ink-primary focus:outline-none"
               />
             </div>

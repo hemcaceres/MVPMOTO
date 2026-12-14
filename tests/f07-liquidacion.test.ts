@@ -716,6 +716,11 @@ async function run() {
   assert.ifError(compComErr);
   assert.equal(compCom.ok, true);
   assert.match(compCom.data.leyenda, /Comprobante no fiscal/);
+  // F-14 AC-001 + F-12 AC-008: prefijo de la marca, código de la ciudad (IGU) y 8 caracteres del id.
+  assert.equal(
+    compCom.data.numero_comprobante,
+    'ME-IGU-' + envComEnt.envioId.replace(/-/g, '').slice(0, 8).toUpperCase()
+  );
   assert.equal(compCom.data.comercio.cuit, '20123456789');
   assert.equal(compCom.data.importe_total_centavos, envComEnt.precioCentavos);
   assert.equal('pin_visible' in compCom.data, false);

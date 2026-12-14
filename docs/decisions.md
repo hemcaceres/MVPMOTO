@@ -159,6 +159,14 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
 - **Resolución:** implementa el equipo de `@hemcaceres` (`@hemcaceres` y sus agentes) tanto `F-10` como `F-11`. Revisa (`P-06`) otro agente que no haya implementado los cambios. Las consolas (DNS, Amplify, Supabase, Mercado Pago, Brevo) las opera quien tenga las cuentas y cada despliegue lo confirma `@hemcaceres` en el momento (`DEC-17`).
 - **Cambio de proveedor (2026-12-13):** en `T-001` AWS rechazó crear la segunda app de Amplify porque el plan gratuito de la cuenta admite una sola. `@hemcaceres` eligió publicar la landing en **Cloudflare Pages** (gratuito, misma cuenta que el DNS de `DEC-20`), frente a pasar Amplify a plan pago o integrar la landing en la app. El resto de la decisión (sitio estático aparte en `landing/`) se mantiene.
 
+## DEC-22 — Modelo de ciudades (`F-12`)
+- **Fecha:** 2026-12-14
+- **Estado:** Aprobada por `@hemcaceres` el 2026-12-14 con la spec de `F-12` (PR #51).
+- **Quién decide:** `@hemcaceres`.
+- **Contexto:** hoy `public.config` (`id = 1`) guarda un único polígono de Zona de servicio y una única tarifa. La marca apunta a toda la Argentina y Puerto Iguazú es sólo la primera ciudad.
+- **Alternativas:** (a) tabla `ciudades` con código corto, zona, centro de mapa, estado y tarifas propias, y `config` sólo para reglas generales; (b) varias zonas dentro de `config` con tarifas únicas; (c) un proyecto o despliegue por ciudad. (b) no permite precios por ciudad y (c) multiplica costos y operación.
+- **Resolución:** (a), con migración no destructiva que crea Puerto Iguazú desde la configuración actual.
+
 ## DEC-23 — Cobro con la API de Orders de Mercado Pago (`F-13`)
 - **Fecha:** 2026-12-14
 - **Estado:** Aprobada por `@hemcaceres` en conversación el 2026-12-14; se formaliza con el merge del PR #52.

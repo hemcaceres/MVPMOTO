@@ -3,13 +3,14 @@ import type { Json } from '@/lib/database.types';
 import { err, ok, type Result } from '@/lib/result';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
-import { mapearCodigoErrorEnvio, MENSAJE_FUERA_DE_ZONA, parsearRespuestaEnvioRpc } from './errors';
+import { mapearCodigoErrorEnvio, MENSAJE_FUERA_DE_ZONA,
+  MENSAJE_DESTINO_OTRA_CIUDAD, parsearRespuestaEnvioRpc } from './errors';
 import type { CotizacionEnvio, LatLng, RutaGeoJson, SugerenciaDireccion } from './types';
 
 export type BuscarDireccionesDeps = {
   getUser?: () => Promise<{ user: { id: string } | null; error: unknown }>;
   getUserRole?: (userId: string) => Promise<{ rol: string | null; error: unknown }>;
-  autocompleteDireccion?: (query: string) => Promise<SugerenciaDireccion[]>;
+  autocompleteDireccion?: (query: string, foco?: LatLng | null) => Promise<SugerenciaDireccion[]>;
 };
 
 async function verificarRolCliente(
@@ -53,7 +54,7 @@ export type CotizarEnvioInput = {
 export type CotizarEnvioDeps = {
   getUser?: () => Promise<{ user: { id: string } | null; error: unknown }>;
   getUserRole?: (userId: string) => Promise<{ rol: string | null; error: unknown }>;
-  checkPointInZone?: (punto: LatLng) => Promise<Result<{ enZona: boolean }>>;
+  checkPointInZone?: (punto: LatLng) => Promise<Result<PuntoEnZona>>;
   calcularRuta?: typeof calcularRuta;
   cotizarEnvioRpc?: (params: {
     p_cliente_id: string;
@@ -69,10 +70,12 @@ export type CotizarEnvioDeps = {
   }) => Promise<{ data: unknown; error: unknown }>;
 };
 
+export type PuntoEnZona = { enZona: boolean; ciudadId?: string | null };
+
 export async function verificarPuntoEnZona(
   supabase: Awaited<ReturnType<typeof createClient>>,
   punto: LatLng
-): Promise<Result<{ enZona: boolean }>> {
+): Promise<Result<PuntoEnZona>> {
   const { data, error } = await supabase.rpc('punto_en_zona_servicio', {
     p_lat: punto.lat,
     p_lng: punto.lng,
@@ -90,12 +93,17 @@ export async function verificarPuntoEnZona(
     return err(parsed.code, parsed.message);
   }
 
-  return ok({ enZona: Boolean(parsed.data.en_zona) });
+  const ciudad = parsed.data.ciudad as { id?: unknown } | null | undefined;
+  return ok({
+    enZona: Boolean(parsed.data.en_zona),
+    ciudadId: ciudad && typeof ciudad.id === 'string' ? ciudad.id : null,
+  });
 }
 
 export async function buscarDireccionesCore(
   query: string,
-  deps?: BuscarDireccionesDeps
+  deps?: BuscarDireccionesDeps,
+  foco?: LatLng | null
 ): Promise<Result<SugerenciaDireccion[]>> {
   try {
     const needsSupabase = !deps?.getUser || !deps?.getUserRole;
@@ -127,7 +135,9 @@ export async function buscarDireccionesCore(
       return ok([]);
     }
     const autocomplete = deps?.autocompleteDireccion ?? autocompleteDireccion;
-    const sugerencias = await autocomplete(trimmed);
+    const focoValido =
+      foco && Number.isFinite(foco.lat) && Number.isFinite(foco.lng) ? foco : null;
+    const sugerencias = await autocomplete(trimmed, focoValido);
     return ok(sugerencias);
   } catch (error) {
     if (error instanceof OrsError) {
@@ -204,8 +214,12 @@ export async function cotizarEnvioCore(
   if (!destinoZona.ok) {
     return err(destinoZona.error.code, destinoZona.error.message);
   }
-  if (!destinoZona.data.enZona) {
-    return err('DESTINO_FUERA_DE_ZONA', MENSAJE_FUERA_DE_ZONA);
+  const otraCiudad =
+    Boolean(origenZona.data.ciudadId) &&
+    Boolean(destinoZona.data.ciudadId) &&
+    origenZona.data.ciudadId !== destinoZona.data.ciudadId;
+  if (!destinoZona.data.enZona || otraCiudad) {
+    return err('DESTINO_FUERA_DE_ZONA', MENSAJE_DESTINO_OTRA_CIUDAD);
   }
 
   const calcRuta = deps?.calcularRuta ?? calcularRuta;
