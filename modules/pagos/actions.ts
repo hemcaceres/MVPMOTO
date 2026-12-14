@@ -235,7 +235,12 @@ export async function conciliarPagoEnvioAction(
     return err('ENVIO_NO_ENCONTRADO', 'No encontramos ese envío.');
   }
 
-  if (envio.estado !== 'pendiente_pago' || !envio.mp_order_id) {
+  // `cancelado` cubre el pago tardío: el Envío venció mientras el cliente pagaba. La RPC lo
+  // registra como tardío y encola el reembolso total, igual que si hubiera llegado el aviso.
+  if (
+    (envio.estado !== 'pendiente_pago' && envio.estado !== 'cancelado') ||
+    !envio.mp_order_id
+  ) {
     return ok({ estado: envio.estado });
   }
 

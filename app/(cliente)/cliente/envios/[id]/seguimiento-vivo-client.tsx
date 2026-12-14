@@ -267,8 +267,14 @@ export function SeguimientoVivoClient({
   }, [esSeguimientoActivo, refrescarSeguimiento]);
 
   // F-13: si el aviso de Mercado Pago no llega, consultar la Order al volver del checkout
+  // También al abrir un Envío cancelado: cubre el pago tardío (el Envío venció mientras se pagaba).
   const esPendientePago = estado === 'pendiente_pago';
+  const esCancelado = estado === 'cancelado';
   useEffect(() => {
+    if (esCancelado) {
+      void conciliarPagoEnvioAction(initialEnvio.id).catch(() => undefined);
+      return;
+    }
     if (!esPendientePago) {
       return;
     }
@@ -298,7 +304,7 @@ export function SeguimientoVivoClient({
       cancelado = true;
       window.clearInterval(timer);
     };
-  }, [esPendientePago, initialEnvio.id, refrescarSeguimiento]);
+  }, [esCancelado, esPendientePago, initialEnvio.id, refrescarSeguimiento]);
 
   // Realtime sobre public.envios + respaldo <= 15 s + visibilitychange
   useEffect(() => {
