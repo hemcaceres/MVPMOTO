@@ -26,15 +26,15 @@
 
 - **Incluye:**
   1. **Ciudades como dato.** Una lista de ciudades, cada una con nombre, provincia, polígono de Zona de servicio, centro y zoom del mapa, y estado (activa o pausada). Puerto Iguazú se crea a partir de la configuración actual (mismo polígono y tarifas), sin cambiar el comportamiento de hoy.
-  2. **Alta y edición desde el panel (pendiente P-1).** El Administrador crea una ciudad, dibuja su zona en el mapa (reutilizando el editor de `F-08`), la activa o la pausa. Pausar una ciudad impide pedidos nuevos allí; los envíos en curso terminan normalmente.
-  3. **Tarifas por ciudad (pendiente P-2).** Precio por km, precio mínimo, recargo y franjas críticas, cargo de cancelación y porcentaje de comisión pasan a ser de cada ciudad; al crear una ciudad se copian de otra. Las reglas generales (radio y tiempos de ofertas, expiraciones, suspensiones, intentos de PIN) siguen siendo únicas.
+  2. **Alta y edición desde el panel.** El Administrador crea una ciudad, dibuja su zona en el mapa (reutilizando el editor de `F-08`), la activa o la pausa. Pausar una ciudad impide pedidos nuevos allí; los envíos en curso terminan normalmente.
+  3. **Tarifas por ciudad.** Precio por km, precio mínimo, recargo y franjas críticas, cargo de cancelación y porcentaje de comisión pasan a ser de cada ciudad; al crear una ciudad se copian de otra. Las reglas generales (radio y tiempos de ofertas, expiraciones, suspensiones, intentos de PIN) siguen siendo únicas.
   4. **Ciudad de cada envío.** La cotización resuelve la ciudad por el punto de Origen; el envío guarda su ciudad y el precio se calcula con las tarifas de esa ciudad (el Precio congelado de `F-02` no cambia).
-  5. **Fuera de zona (pendiente P-3).** Si el Origen no está en ninguna ciudad activa: «Todavía no llegamos a tu zona», con la lista de ciudades habilitadas. Si el Destino está fuera de la ciudad del Origen: no se permite (sin envíos entre ciudades).
+  5. **Fuera de zona.** Si el Origen no está en ninguna ciudad activa: «Todavía no llegamos a tu zona», con la lista de ciudades habilitadas. Si el Destino está fuera de la ciudad del Origen: no se permite (sin envíos entre ciudades).
   6. **Textos y mapa sin ciudad fija.** Los textos que hoy dicen «Puerto Iguazú» usan el nombre de la ciudad que corresponda (la del envío, la del Comercio o la detectada) o un texto neutro. El mapa se centra en la ubicación del usuario si dio permiso; si no, en su ciudad o en la primera ciudad activa.
   7. **Panel de Administrador con filtro por ciudad** en monitoreo, envíos y liquidaciones (pendiente P-4).
   8. **Ciudad en el número de comprobante** (idea de `@hemcaceres`, 2026-12-14). Cada ciudad tiene un código corto de 3 letras, único y fijo, que el Administrador carga al crearla (por ejemplo `IGU` para Puerto Iguazú). El número pasa de `ME-` + 8 caracteres del envío (formato que deja `F-14`) a `ME-<código>-` + 8 caracteres, por ejemplo `ME-IGU-1A2B3C4D`, en el comprobante del Cliente y en su versión del panel de Admin. Los envíos anteriores quedan con la ciudad asignada por la migración (Puerto Iguazú).
 - **Excluye:**
-  - Envíos entre ciudades o interurbanos (pendiente P-3).
+  - Envíos entre ciudades o interurbanos.
   - Monedas, idiomas o husos horarios distintos (toda la Argentina usa `America/Argentina/Buenos_Aires`).
   - Sincronizar automáticamente `landing/zonas.json` con la lista de ciudades de la app (pendiente P-6).
   - Abrir una ciudad real con clientes: la salida suave en Puerto Iguazú sigue siendo una decisión aparte.
@@ -64,17 +64,17 @@
 ## Preguntas resueltas
 
 1. **Ciudad en el número de comprobante: sí.** `@hemcaceres` (2026-12-14, hilo de `F-14`): «Ok con ME hasta hacerla multi ciudad». `F-14` usa `ME-` y esta feature agrega el código de ciudad (punto 8 del alcance, `AC-008`).
+2. **P-1 — Quién habilita una ciudad:** el Administrador desde el panel (nombre, provincia, zona dibujada, activa/pausada), sin programador. `@hemcaceres`, 2026-12-14 («Si a todo», sobre la recomendación).
+3. **P-2 — Tarifas:** por ciudad (precio por km, mínimo, recargo y franjas críticas, cargo de cancelación y comisión), copiadas de otra ciudad al crearla; reglas generales únicas. `@hemcaceres`, 2026-12-14.
+4. **P-3 — Fuera de zona:** «Todavía no llegamos a tu zona» con la lista de ciudades habilitadas; Origen y Destino en la misma ciudad, sin envíos entre ciudades. `@hemcaceres`, 2026-12-14.
 
 ## Preguntas abiertas
 
 Preguntas para `@hemcaceres`, con la recomendación del agente:
 
-1. **P-1 — ¿Quién habilita una ciudad?** Recomendación: el Administrador desde el panel (nombre, provincia, zona dibujada, activa/pausada), sin programador.
-2. **P-2 — ¿Tarifas iguales en todo el país o por ciudad?** Recomendación: por ciudad (precio por km, mínimo, recargo y franjas críticas), copiadas de otra al crearla; reglas generales únicas.
-3. **P-3 — ¿Qué pasa fuera de una ciudad habilitada?** Recomendación: «Todavía no llegamos a tu zona» con la lista de ciudades; Origen y Destino en la misma ciudad.
-4. **P-4 — ¿Administradores por ciudad?** Recomendación: por ahora un solo tipo de Administrador que ve todas las ciudades, con filtro por ciudad; administradores limitados a una ciudad quedan para más adelante.
-5. **P-5 — ¿El Motociclista queda atado a una ciudad?** Recomendación: no; recibe ofertas por cercanía GPS como hoy, y la búsqueda se limita a envíos de la ciudad donde está.
-6. **P-6 — ¿La landing se actualiza sola con las ciudades activas?** Recomendación: no por ahora; se sigue editando `landing/zonas.json` a mano al abrir una ciudad.
+1. **P-4 — ¿Administradores por ciudad?** Recomendación: por ahora un solo tipo de Administrador que ve todas las ciudades, con filtro por ciudad; administradores limitados a una ciudad quedan para más adelante.
+2. **P-5 — ¿El Motociclista queda atado a una ciudad?** Recomendación: no; recibe ofertas por cercanía GPS como hoy, y la búsqueda se limita a envíos de la ciudad donde está.
+3. **P-6 — ¿La landing se actualiza sola con las ciudades activas?** Recomendación: no por ahora; se sigue editando `landing/zonas.json` a mano al abrir una ciudad.
 
 ## Aprobación del contrato
 
