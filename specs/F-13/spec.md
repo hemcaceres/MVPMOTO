@@ -85,7 +85,9 @@
 - **Vuelta atrás:** redeploy del commit anterior con las variables de la app «motoMandado». La columna nueva no estorba al código viejo.
 - **Dependencias:** `F-05`, `F-06`, `F-08` y `F-09` Verificadas. `F-12` (varias ciudades) puede cambiar cómo se lee `config` en [modules/pagos/actions.ts](../../modules/pagos/actions.ts); se coordina con ese hilo antes de implementar.
 
-## Preguntas abiertas
+## Preguntas resueltas
 
-1. **¿Quién crea la app nueva en Mercado Pago?** Propuesta: el agente la crea con el conector de Mercado Pago (que ya opera sobre la cuenta de `@hemcaceres`) y configura su webhook; `@hemcaceres` sólo copia la clave secreta y el access token de prueba a Amplify, guiado paso a paso. Alternativa: lo hace `@hemcaceres` en el panel, guiado.
-2. **¿Una feature o dos?** Propuesta: una sola. La re-prueba de reembolsos con la integración vieja exigiría preparar cuentas de prueba que la migración igual reemplaza; con Orders, la app nueva trae su cuenta de prueba y las credenciales de prueba sirven para reembolsar. Si la migración se trabara, `T-007` puede hacerse sobre la integración vieja.
+`@hemcaceres` aprobó la spec en conversación el 2026-12-14 («Estoy de acuerdo, aprobado») y aceptó las dos propuestas:
+
+1. **App nueva en Mercado Pago:** la crea el agente con el conector de Mercado Pago, que ya opera sobre la cuenta de `@hemcaceres`, y configura su webhook. `@hemcaceres` copia la clave secreta y el access token de prueba a Amplify, guiado paso a paso.
+2. **Una sola feature:** la nueva prueba de reembolsos se hace con la integración de Orders (`T-007`). Si la migración se trabara, `T-007` puede hacerse sobre la integración vieja.

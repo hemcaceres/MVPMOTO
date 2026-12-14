@@ -7,6 +7,7 @@ Historia de actividades, cambios, ejecuciones y revisiones de `F-13` (cobro con 
 | Fecha | Etapa | Rol SDD | Agente responsable | Salida real |
 |---|---|---|---|---|
 | 2026-12-14 | Propuesta y especificación (`P-04`) | Leader / Analyst | Agente de `@hemcaceres` (Claude Code) | Relevó la integración actual y la documentación de Checkout Pro via Orders, y redactó la propuesta de [spec.md](spec.md) (`AC-001`..`AC-008`) y [tasks.md](tasks.md) (`T-001`..`T-008`), con la propuesta `DEC-23` en [decisions.md](../../docs/decisions.md). Contrato pendiente de aprobación; sin código, configuración ni despliegue. |
+| 2026-12-14 | Aprobación | Owner | `@hemcaceres` | Aprobó la spec en conversación («Estoy de acuerdo, aprobado») y aceptó las dos propuestas (app nueva creada por el agente, una sola feature); pidió al agente mergear el PR #52. Registrado en «Preguntas resueltas» y `DEC-23`. |
 
 ## Hallazgos de discovery (2026-12-14)
 
