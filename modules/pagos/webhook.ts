@@ -130,6 +130,14 @@ export async function procesarWebhookMercadoPago(input: {
     };
   }
 
+  return procesarOrderMp(dataId);
+}
+
+/**
+ * F-13: consulta la Order en Mercado Pago (fuente autoritativa) y registra el pago.
+ * La usan el webhook y la conciliación al volver del checkout (por si el aviso no llega).
+ */
+export async function procesarOrderMp(dataId: string): Promise<ProcesarWebhookMpResult> {
   let pago;
   try {
     pago = await obtenerCobroMp(dataId);
