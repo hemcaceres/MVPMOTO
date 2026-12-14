@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
+import { expectSinErroresDeHidratacion, vigilarHidratacion } from './hidratacion';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 const MAILPIT_URL = 'http://127.0.0.1:54324';
@@ -254,7 +255,9 @@ test.describe('F-04 E2E: Seguimiento en vivo, retiro, PIN, llamada tel:, entrega
     const ctxComercio = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const ctxMoto = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const pageComercio = await ctxComercio.newPage();
+    const hidratacionPageComercio = vigilarHidratacion(pageComercio);
     const pageMoto = await ctxMoto.newPage();
+    const hidratacionPageMoto = vigilarHidratacion(pageMoto);
 
     await Promise.all([mockOsmTiles(pageComercio), mockOsmTiles(pageMoto)]);
 
@@ -565,6 +568,8 @@ test.describe('F-04 E2E: Seguimiento en vivo, retiro, PIN, llamada tel:, entrega
       await expect(
         pageMoto.getByRole('navigation', { name: 'Navegación principal' })
       ).toBeVisible();
+      expectSinErroresDeHidratacion(hidratacionPageComercio);
+      expectSinErroresDeHidratacion(hidratacionPageMoto);
     } finally {
       await Promise.all([ctxComercio.close(), ctxMoto.close()]);
     }
