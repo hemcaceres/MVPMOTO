@@ -10,6 +10,7 @@ Historia de actividades, cambios, ejecuciones y revisiones de `F-12` (varias ciu
 | 2026-12-14 | Nueva capacidad (`P-04`) | Analyst | Agente de `@hemcaceres` (Claude Code) | `@hemcaceres` aceptó las recomendaciones de P-1..P-6 («Si a todo», dos veces) y pidió que el número de comprobante identifique la ciudad (en el hilo de `F-14`). Se registraron en «Preguntas resueltas», se completaron `AC-001`..`AC-008` con escenarios y comprobación, y la spec pasó a Especificada, pendiente de aprobación en el PR #51. |
 | 2026-12-14 | Aprobación del contrato | Leader | Agente de `@hemcaceres` (Claude Code) | `@hemcaceres` aprobó la spec en conversación («hacelo vos, esta OK») y pidió a su agente mergear el PR #51. `F-12` pasa a Aprobada y `DEC-22` a Aprobada. |
 | 2026-12-14 | Implementación (`P-05`) | Developer | Agente de `@hemcaceres` (Claude Code) | `T-001`..`T-004` en la rama `claude/project-thread-lnrg1s`: migraciones `0023_ciudades.sql` (tabla `ciudades`, Puerto Iguazú `IGU` creada desde `config`, `ciudad_id` en cotizaciones y envíos, precio por ciudad, ofertas sólo de la ciudad donde está el Motociclista, RPC de Admin con auditoría), `0024_admin_filtro_ciudad.sql` (filtro por ciudad en Resumen y Envíos del panel) y `0031_comprobante_con_ciudad.sql` (`ME-IGU-…`, después de `0030` de `F-14`). Pantallas: panel «Ciudades» (alta pausada con zona inicial y tarifas copiadas, edición de datos, tarifas, franjas y zona, activar/pausar), «Configuración» sólo con reglas generales, mensaje de fuera de zona con la lista de ciudades activas, mapa sin centro fijo y textos sin «Puerto Iguazú». Sin despliegue. |
+| 2026-12-14 | Despliegue (`T-006`) | Developer | Agente de `@hemcaceres` (Claude Code) | PR #58 fusionado (`36c65dd`) a pedido de `@hemcaceres`. Migraciones aplicadas en Supabase remoto por MCP: `0023` (en tres partes), `0031` y `0024`; verificado: `IGU` activa con las tarifas de `config`, 0 envíos sin ciudad, `anon` sin EXECUTE en `listar_ciudades_activas`. `@hemcaceres` publicó en Amplify (implementación 8). En la prueba apareció que el buscador de direcciones seguía limitado a 15 km de Iguazú; corregido en PR #60 (`c38c79b`, CI en verde) y publicado (implementación 9). |
 
 ## Ejecuciones locales de la implementación (2026-12-14)
 
@@ -39,3 +40,18 @@ Decisiones de implementación a confirmar en la revisión:
 1. **Liquidaciones sin filtro por ciudad.** Las liquidaciones son por persona y por semana, y Motociclistas y Comercios no tienen ciudad fija, así que una liquidación suma todas las ciudades. El filtro por ciudad quedó en Resumen y Envíos; en el Resumen, los contadores de Motociclistas son de todas las ciudades.
 2. **`aceptar_envio` no vuelve a comprobar la ciudad.** Las ofertas ya se filtran por la ciudad donde está la moto (`obtener_ofertas_cercanas` y el disparador de `ofertas`); aceptar usa la oferta existente.
 3. **La configuración vieja (`config`) conserva sus columnas de tarifa y zona** sin uso, comentadas, para no romper un despliegue a medias; se pueden borrar más adelante.
+
+## Prueba en producción (`T-006`, 2026-12-14, `app.motoenvios.com.ar`)
+
+Hecha por `@hemcaceres` con sus cuentas de Administrador y de cliente; capturas en [artifacts/](artifacts/).
+
+| Comprobación | Resultado | AC |
+|---|---|---|
+| Amplify implementación 8 en verde | [T-006-prod-amplify-implementacion-8.png](artifacts/T-006-prod-amplify-implementacion-8.png) | — |
+| `/admin/ciudades`: Puerto Iguazú · IGU activa, $ 1.200 por km y mínimo $ 2.500 (los mismos valores de antes) | [T-006-prod-admin-ciudades.png](artifacts/T-006-prod-admin-ciudades.png) | AC-001, AC-002 |
+| Origen «Eldorado, Misiones» (después del PR #60): «Todavía no llegamos a tu zona. Hoy estamos en Puerto Iguazú (Misiones).» | [T-006-prod-fuera-de-zona.png](artifacts/T-006-prod-fuera-de-zona.png) | AC-003 |
+| Comprobante de un envío entregado anterior: `ME-IGU-694091DC` | [T-006-prod-comprobante-me-igu.png](artifacts/T-006-prod-comprobante-me-igu.png) | AC-008 |
+
+Hallazgo corregido durante la prueba: `integrations/ors/client.ts` limitaba la búsqueda de direcciones a un círculo de 15 km alrededor de Puerto Iguazú («Eldorado» devolvía una calle de Iguazú). PR #60: búsqueda en toda la Argentina con foco en el Origen o en la primera ciudad activa, con prueba en `tests/err-f02-03-ors.test.ts`.
+
+No se dio de alta una segunda ciudad real en producción (la decisión de abrir otra ciudad es de `@hemcaceres`); el alta, la activación, las ofertas por ciudad y el filtro del panel están cubiertos por las pruebas locales y la E2E.
