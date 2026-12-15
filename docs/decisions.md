@@ -189,3 +189,14 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
   - Google Maps/Places: mejor cobertura, pero exige cuenta de facturación con tarjeta (contra la regla de usar sólo planes gratuitos hasta producción).
 - **Resolución:** Georef como complemento de ORS. Se consulta sólo desde el servidor y sólo cuando el texto trae una altura, acotado a la provincia y el departamento del foco (ciudad del pedido). Sus resultados van primero; ORS sigue para lugares y calles. Si Georef falla, la búsqueda sigue sólo con ORS. El pin sigue arrastrable y la zona se valida igual que antes.
 - **Resultado (2026-12-15):** desplegada en Amplify (implementación 14, PR #68), no encontró «Ruiz de Montoya 963» ni «Av. Lavalle 5200» (Posadas). Consultando Georef directamente: tiene las calles de Misiones, pero todas con rangos de altura en 0, así que no puede ubicar números en esa provincia. Error del agente: no comprobó la cobertura de datos antes de proponerla. El código se quitó en el PR siguiente; `ERR-F02-05` sigue abierto.
+
+## DEC-25 — Google Maps Platform para mapa y buscador del piloto (`F-15`)
+- **Fecha:** 2026-12-15
+- **Estado:** Propuesta. `@hemcaceres` eligió Google en conversación el 2026-12-15; se formaliza con la aprobación de la spec de `F-15`.
+- **Quién decide:** `@hemcaceres`.
+- **Contexto:** `ERR-F02-05` (el buscador no encuentra alturas). OpenStreetMap/Pelias y Georef no alcanzan. Comparación de cobertura y condiciones en [F-15/spec.md](../specs/F-15/spec.md).
+- **Alternativas:**
+  - Google: mejor cobertura probada; exige mapa de Google y borrar coordenadas a los 30 días (el `place_id` se puede guardar); 10.000 gratis por servicio por mes; tarjeta; topes diarios por cuota.
+  - HERE: 14 de 14, sirve con el mapa actual, guardado de 30 días, 30.000 gratis; tarjeta sin tope que corte.
+  - Mapbox (modo permanente, pago), TomTom (gratis sólo para evaluación y sin guardado), sin proveedor (número tipeado y pin a mano).
+- **Resolución propuesta:** Google (Places Autocomplete New + Place Details Essentials + Maps JavaScript) para el piloto, con interruptor en Admin, caída a Leaflet/OpenRouteService y topes diarios. Antes de producción se revisa con el uso real (HERE queda como alternativa).
