@@ -256,3 +256,16 @@ Historia de actividades, cambios, errores, ejecuciones y revisiones de `F-02` (C
   - `REV-F02-05` (Sugerencia, fuera de alcance): «Recargo» aparece en la insignia y en la fila del desglose. **Pendiente** como ajuste de UX futuro.
   - `REV-F02-06` (Sugerencia): la sección «Publicación» de `specs/index.md` no registra el PR #35; está atrasada desde `F-08`. **Pendiente** hasta poner al día el catálogo.
 - **Estado:** con el dictamen registrado y `REV-F02-01`..`03` corregidos, `F-02` recupera `Verificada` (`ERR-F02-04` cerrado).
+
+## Error `ERR-F02-05` — El buscador de direcciones no encuentra la altura
+
+- **Fecha:** 2026-12-15
+- **Origen:** reporte de `@hemcaceres` en conversación, con captura de la app publicada (`app.motoenvios.com.ar`, pantalla «Nuevo envío»).
+- **Síntoma / reproducción:** en Origen o Destino, al escribir «Ruiz de Montoya 963» (Puerto Iguazú) o «Avenida General Juan Lavalle 5200» (Posadas), las sugerencias muestran sólo la calle sin altura (por ejemplo «Avenida General Juan Lavalle, MN, Argentina» y la misma calle en BA).
+- **Esperado:** una sugerencia con la altura escrita, ubicada en esa cuadra.
+- **Observado / causa:** `autocompleteDireccionLive` usa Pelias de OpenRouteService (`DEC-05`), que se alimenta de OpenStreetMap; en Misiones casi no hay números de casa cargados, así que Pelias devuelve la calle y su punto central. No es un defecto del filtro por país ni del foco de `F-12` (PR #60).
+- **Rol SDD:** Leader/Analyst/Developer, agente de este hilo. No hubo reproducción en ejecución desde el contenedor del agente (sin acceso de red a `api.heigit.org` ni a `apis.datos.gob.ar`); la causa se confirmó leyendo el código y la captura.
+- **Decisión:** como suma un proveedor, se consultó a `@hemcaceres`, que eligió Georef (`DEC-24`).
+- **Corrección (`T-014`):** nuevo `integrations/ors/georef.ts`. Si el texto trae una altura y hay foco, resuelve provincia y departamento del foco con `/ubicacion` (con cache en memoria) y busca en `/direcciones` acotado a esa zona; descarta resultados sin coordenadas. `autocompleteDireccion` (modo `live`) combina Georef primero y ORS después (máximo 8). Si Georef falla, sigue ORS; si ORS falla pero Georef respondió, muestra Georef. El modo `stub` no cambia.
+- **Comprobación técnica (autocontrol):** `npx tsx tests/err-f02-05-georef.test.ts` → `OK: Todas las aserciones de ERR-F02-05 (Georef con altura) pasaron.`; `npx tsx tests/err-f02-03-ors.test.ts` → OK; `npx tsc --noEmit -p .` y `eslint` sobre los archivos cambiados sin errores.
+- **Pendiente:** prueba en producción tras el despliegue (con «Ruiz de Montoya 963» y «Avenida Lavalle 5200, Posadas») con captura, y revisión independiente (`T-015`).
