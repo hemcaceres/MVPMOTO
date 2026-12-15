@@ -278,3 +278,7 @@ Historia de actividades, cambios, errores, ejecuciones y revisiones de `F-02` (C
 - **Diagnóstico (agente, consultando Georef desde el Chrome de `@hemcaceres`):** `/direcciones?direccion=Ruiz de Montoya 963&provincia=54&departamento=54028` devuelve `total: 0`. `/calles` muestra que Georef sí tiene «RUIZ DE MONTOYA» y «AV LAVALLE» en Posadas (departamento Capital, `54028`), pero con `altura.inicio` y `altura.fin` en `0`: sin numeración de cuadras en Misiones, Georef no puede ubicar una altura. Nota: en `T-014` el agente no comprobó esa cobertura antes de proponer el proveedor.
 - **Reversión (`T-016`):** a pedido de `@hemcaceres` («si Georef no funcionó, no la dejemos ahí... quitémosla»), se quitaron `integrations/ors/georef.ts`, `tests/err-f02-05-georef.test.ts` y su paso en CI, y `integrations/ors/index.ts` volvió a como estaba antes del PR #68. `DEC-24` queda Revertida.
 - **Estado:** `ERR-F02-05` sigue abierto; la próxima solución se elige con `@hemcaceres` y se valida la cobertura de datos antes de implementarla.
+
+### Próxima solución de `ERR-F02-05` (2026-12-15)
+
+- Tras comparar proveedores (tabla en [F-15/spec.md](../F-15/spec.md)), `@hemcaceres` eligió Google para el piloto. Como suma un proveedor y cambia el mapa, se especifica como feature nueva `F-15` (`DEC-25`). `ERR-F02-05` se cierra cuando `F-15` quede Verificada.
