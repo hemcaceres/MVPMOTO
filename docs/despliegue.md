@@ -150,7 +150,7 @@ Con un email del equipo y alias `+cliente` (Gmail entrega en la misma casilla, S
 
 1. Ingreso con OTP: llega el mail «Tu código de ingreso a motoMandado» y se entra a `/elegir-rol`.
 2. *Quiero mandar algo* → cotizar un envío en Puerto Iguazú: sugerencias de direcciones, ruta en el mapa y precio (ORS real).
-3. *Pagar y pedir moto* en una ventana de incógnito, con un comprador de prueba de MP y la tarjeta de prueba con titular `APRO`: al volver, el envío queda `Buscando` y `public.pagos` tiene una fila `approved` (sólo el webhook crea esas filas).
+3. *Pagar y pedir moto* en una ventana de incógnito, con la tarjeta de prueba de MP y titular `APRO`: al volver, el envío queda `Buscando` y `public.pagos` tiene una fila `approved` (la crean el webhook o, desde `F-13`, la conciliación de la pantalla del envío; con cuentas de prueba sólo la conciliación, ver [Mercado Pago con la API de Orders](#mercado-pago-con-la-api-de-orders-f-13)). Pagar como invitado, sin iniciar sesión en Mercado Pago.
 4. Admin (`/admin`): *Resumen operativo* carga; en *Liquidaciones → Reembolsos* aparecen los reembolsos y se pueden reintentar.
 5. `net._http_response` con respuestas `200` del despachador.
 6. `POST /api/health/dispatch` con el `DISPATCH_SECRET` correcto → `200`; con uno incorrecto → `401`.
@@ -301,10 +301,20 @@ En Amplify → app → *Hosting* → *Environment variables* (rama `main`) cambi
 ### 3. Probar con las cuentas de prueba
 
 1. Abrir `https://app.motoenvios.com.ar` en una ventana de incógnito e ingresar como Particular de prueba.
-2. Crear un Envío y tocar «Pagar». En el checkout de Mercado Pago **iniciar sesión con la cuenta compradora de prueba** (no con una cuenta real) y pagar con una [tarjeta de prueba](https://www.mercadopago.com.ar/developers/es/docs/your-integrations/test/cards): titular `APRO` para aprobar, `OTHE` para rechazar.
-3. Reembolso por pago tardío: con `config.expiracion_pendiente_pago_minutos` bajo (por ejemplo 2) abrir el checkout, esperar a que el Envío venza y pagar. El despachador reembolsa el total; en la base `reembolsos.estado = 'aprobado'`.
-4. Reembolso parcial: pagar un Envío, que un Motociclista lo acepte y cancelarlo como Particular aceptando el Cargo. Se devuelve el pago menos el Cargo.
-5. Volver a dejar `expiracion_pendiente_pago_minutos` en su valor.
+2. Crear un Envío y tocar «Pagar». En el checkout de Mercado Pago **no iniciar sesión**: elegir *Tarjeta* y pagar **como invitado** con una [tarjeta de prueba](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test/test-purchase-with-card) (por ejemplo Mastercard `5031 7557 3453 0604`, vencimiento `11/30`, código `123`, DNI `12345678`): titular `APRO` para aprobar, `OTHE` para rechazar. Con la sesión de la compradora de prueba iniciada, Mercado Pago ignora el titular y aprueba siempre (visto en `T-007`). Si la ventana normal tiene la sesión de Mercado Pago de una cuenta real, abrir el checkout en incógnito.
+3. **Sin avisos con cuentas de prueba:** con el vendedor de prueba Mercado Pago no envía el aviso `order` (el monitor de *Webhooks* de la app queda vacío). El pago se registra por la **conciliación**: al volver del checkout, la pantalla del Envío consulta la Order (al entrar y cada 10 s, hasta 6 veces, mientras está «Pendiente de pago»). Hay que volver a la app (*Volver al sitio*) y quedarse en la pantalla del Envío unos segundos. Con credenciales productivas el aviso debe comprobarse antes de cobrar de verdad.
+4. Reembolso por pago tardío: abrir el checkout del Envío y, **sin pagar todavía**, forzar el vencimiento en el SQL Editor (lo que se hizo en `T-007`; el Envío debe tener al menos 1 minuto de creado):
+
+   ```sql
+   begin;
+   update public.config set expiracion_pendiente_pago_minutos = 1 where id = 1;
+   select public.expirar_envios();
+   update public.config set expiracion_pendiente_pago_minutos = 30 where id = 1; -- valor anterior
+   commit;
+   ```
+
+   Después pagar con `APRO` y volver a la app: al abrir el Envío **cancelado**, la conciliación detecta el pago tardío y el despachador reembolsa el total (`pagos.es_tardio = true`, `reembolsos.estado = 'aprobado'`).
+5. Reembolso parcial: pagar un Envío, que un Motociclista lo acepte y cancelarlo como Particular aceptando el Cargo. Se devuelve el pago menos el Cargo. El Motociclista de prueba necesita ubicación en Puerto Iguazú (en Chrome: *DevTools* → *Sensors* → *Location*, por ejemplo `-25.61589`, `-54.57326`, con la ubicación habilitada en el sistema y en el sitio).
 
 Consultas útiles (sin datos personales):
 
