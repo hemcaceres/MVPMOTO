@@ -177,3 +177,14 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
   - Checkout Pro via **Orders** con una app de prueba nueva «motoEnvios»: misma experiencia de redirección, una sola API para crear, consultar, cancelar y reembolsar, y cuenta de prueba incluida en la app.
   - Checkout API o Bricks via Orders (pago dentro de la app): más control de la pantalla, pero más trabajo y requisitos de seguridad de tarjeta; no lo pide el MVP.
 - **Resolución:** Checkout Pro via Orders con una app de prueba nueva «motoEnvios», sin costo (sandbox). Las credenciales de producción y la cuenta propia de motoEnvios quedan para antes de producción.
+
+## DEC-24 — Georef para direcciones con altura (`ERR-F02-05`)
+- **Fecha:** 2026-12-15
+- **Estado:** Aprobada por `@hemcaceres` en conversación el 2026-12-15 (eligió la opción en la tarjeta de decisión del hilo).
+- **Quién decide:** `@hemcaceres`.
+- **Contexto:** el buscador de Origen y Destino (`DEC-05`, OpenRouteService/Pelias) se alimenta de OpenStreetMap, que en Misiones casi no tiene números de casa cargados. Con «Ruiz de Montoya 963» o «Avenida General Juan Lavalle 5200» sólo sugiere la calle, y si se elige, el pin cae en el centro de la calle.
+- **Alternativas:**
+  - Sumar **Georef** (`apis.datos.gob.ar/georef`, API pública del Estado argentino, gratuita y sin clave), que ubica la altura interpolando sobre las cuadras del nomenclador de calles.
+  - Sin proveedor nuevo: conservar el número tipeado y pedir mover el pin a mano (pin aproximado).
+  - Google Maps/Places: mejor cobertura, pero exige cuenta de facturación con tarjeta (contra la regla de usar sólo planes gratuitos hasta producción).
+- **Resolución:** Georef como complemento de ORS. Se consulta sólo desde el servidor y sólo cuando el texto trae una altura, acotado a la provincia y el departamento del foco (ciudad del pedido). Sus resultados van primero; ORS sigue para lugares y calles. Si Georef falla, la búsqueda sigue sólo con ORS. El pin sigue arrastrable y la zona se valida igual que antes.
