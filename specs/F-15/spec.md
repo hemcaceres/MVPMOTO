@@ -116,7 +116,7 @@ Ninguna.
 
 ## Aprobación del contrato
 
-- **Estado:** Propuesta, pendiente de aprobación de `@hemcaceres`.
+- **Estado:** Aprobada por `@hemcaceres` el 2026-12-15 (PR #70). Implementación en espera: Eric consulta si la construye Fernando con su equipo.
 - **Quién decide:** `@hemcaceres` (`DEC-13`).
 - **Referencia:** pedido de `@hemcaceres` en conversación el 2026-12-15 («Si, armá la spec primero, y luego la revisamos»). Aprobar el contrato no autoriza desplegar: cada despliegue lo confirma `@hemcaceres` en el momento (`DEC-17`).
 

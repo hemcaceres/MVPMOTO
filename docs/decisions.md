@@ -192,7 +192,7 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
 
 ## DEC-25 — Google Maps Platform para mapas, buscador y rutas del piloto (`F-15`)
 - **Fecha:** 2026-12-15
-- **Estado:** Propuesta. `@hemcaceres` eligió Google y «todo Google» en conversación el 2026-12-15; se formaliza con la aprobación de la spec de `F-15`.
+- **Estado:** Aprobada por `@hemcaceres` el 2026-12-15 junto con la spec de `F-15` (PR #70).
 - **Quién decide:** `@hemcaceres`.
 - **Contexto:** `ERR-F02-05` (el buscador no encuentra alturas). OpenStreetMap/Pelias y Georef no alcanzan. Comparación de cobertura y condiciones en [F-15/spec.md](../specs/F-15/spec.md).
 - **Alternativas:**
