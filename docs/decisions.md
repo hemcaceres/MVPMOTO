@@ -180,7 +180,7 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
 
 ## DEC-24 — Georef para direcciones con altura (`ERR-F02-05`)
 - **Fecha:** 2026-12-15
-- **Estado:** Aprobada por `@hemcaceres` en conversación el 2026-12-15 (eligió la opción en la tarjeta de decisión del hilo).
+- **Estado:** **Revertida** el 2026-12-15. Fue aprobada por `@hemcaceres` en conversación ese mismo día, pero la prueba en producción falló (ver «Resultado») y `@hemcaceres` pidió quitarla antes de evaluar otras opciones.
 - **Quién decide:** `@hemcaceres`.
 - **Contexto:** el buscador de Origen y Destino (`DEC-05`, OpenRouteService/Pelias) se alimenta de OpenStreetMap, que en Misiones casi no tiene números de casa cargados. Con «Ruiz de Montoya 963» o «Avenida General Juan Lavalle 5200» sólo sugiere la calle, y si se elige, el pin cae en el centro de la calle.
 - **Alternativas:**
@@ -188,3 +188,4 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
   - Sin proveedor nuevo: conservar el número tipeado y pedir mover el pin a mano (pin aproximado).
   - Google Maps/Places: mejor cobertura, pero exige cuenta de facturación con tarjeta (contra la regla de usar sólo planes gratuitos hasta producción).
 - **Resolución:** Georef como complemento de ORS. Se consulta sólo desde el servidor y sólo cuando el texto trae una altura, acotado a la provincia y el departamento del foco (ciudad del pedido). Sus resultados van primero; ORS sigue para lugares y calles. Si Georef falla, la búsqueda sigue sólo con ORS. El pin sigue arrastrable y la zona se valida igual que antes.
+- **Resultado (2026-12-15):** desplegada en Amplify (implementación 14, PR #68), no encontró «Ruiz de Montoya 963» ni «Av. Lavalle 5200» (Posadas). Consultando Georef directamente: tiene las calles de Misiones, pero todas con rangos de altura en 0, así que no puede ubicar números en esa provincia. Error del agente: no comprobó la cobertura de datos antes de proponerla. El código se quitó en el PR siguiente; `ERR-F02-05` sigue abierto.

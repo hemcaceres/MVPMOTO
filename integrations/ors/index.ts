@@ -1,5 +1,4 @@
 import { autocompleteDireccionLive, calcularRutaLive } from './client';
-import { buscarDireccionConAlturaGeoref } from './georef';
 import { autocompleteDireccionStub, calcularRutaStub, SIMULAR_ERROR_ORS_TOKEN } from './stub';
 import { OrsError, type LatLng, type ResultadoRuta, type SugerenciaDireccion } from './types';
 
@@ -30,16 +29,7 @@ export async function autocompleteDireccion(
 
   const { mode, apiKey } = getOrsConfig();
   if (mode === 'live') {
-    // ERR-F02-05: con altura, Georef primero (ubica el número); ORS sigue para lugares y calles.
-    const [conAltura, ors] = await Promise.all([
-      buscarDireccionConAlturaGeoref(trimmed, foco).catch(() => []),
-      autocompleteDireccionLive(trimmed, apiKey, { foco }).catch((error: unknown) => error),
-    ]);
-    if (ors instanceof Error || !Array.isArray(ors)) {
-      if (conAltura.length > 0) return conAltura;
-      throw ors;
-    }
-    return [...conAltura, ...ors].slice(0, 8);
+    return autocompleteDireccionLive(trimmed, apiKey, { foco });
   }
 
   return autocompleteDireccionStub(trimmed);

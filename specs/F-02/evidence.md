@@ -269,3 +269,12 @@ Historia de actividades, cambios, errores, ejecuciones y revisiones de `F-02` (C
 - **Corrección (`T-014`):** nuevo `integrations/ors/georef.ts`. Si el texto trae una altura y hay foco, resuelve provincia y departamento del foco con `/ubicacion` (con cache en memoria) y busca en `/direcciones` acotado a esa zona; descarta resultados sin coordenadas. `autocompleteDireccion` (modo `live`) combina Georef primero y ORS después (máximo 8). Si Georef falla, sigue ORS; si ORS falla pero Georef respondió, muestra Georef. El modo `stub` no cambia.
 - **Comprobación técnica (autocontrol):** `npx tsx tests/err-f02-05-georef.test.ts` → `OK: Todas las aserciones de ERR-F02-05 (Georef con altura) pasaron.`; `npx tsx tests/err-f02-03-ors.test.ts` → OK; `npx tsc --noEmit -p .` y `eslint` sobre los archivos cambiados sin errores.
 - **Pendiente:** prueba en producción tras el despliegue (con «Ruiz de Montoya 963» y «Avenida Lavalle 5200, Posadas») con captura, y revisión independiente (`T-015`).
+
+### Prueba en producción de `T-014` y reversión (`T-016`)
+
+- **Fecha:** 2026-12-15
+- **Despliegue:** `@hemcaceres` mergeó el PR #68 (CI en verde) y desplegó en Amplify (implementación 14).
+- **Prueba (`@hemcaceres`, celular, ciudad Posadas):** Origen «Ruiz de Montoya 963» y Destino «Av. Lavalle 5200». **Falló:** las sugerencias siguen mostrando sólo calles sin altura («Avenida General Juan Lavalle, MN, Argentina», «Avenida Lavalle, CR, Argentina», etc.).
+- **Diagnóstico (agente, consultando Georef desde el Chrome de `@hemcaceres`):** `/direcciones?direccion=Ruiz de Montoya 963&provincia=54&departamento=54028` devuelve `total: 0`. `/calles` muestra que Georef sí tiene «RUIZ DE MONTOYA» y «AV LAVALLE» en Posadas (departamento Capital, `54028`), pero con `altura.inicio` y `altura.fin` en `0`: sin numeración de cuadras en Misiones, Georef no puede ubicar una altura. Nota: en `T-014` el agente no comprobó esa cobertura antes de proponer el proveedor.
+- **Reversión (`T-016`):** a pedido de `@hemcaceres` («si Georef no funcionó, no la dejemos ahí... quitémosla»), se quitaron `integrations/ors/georef.ts`, `tests/err-f02-05-georef.test.ts` y su paso en CI, y `integrations/ors/index.ts` volvió a como estaba antes del PR #68. `DEC-24` queda Revertida.
+- **Estado:** `ERR-F02-05` sigue abierto; la próxima solución se elige con `@hemcaceres` y se valida la cobertura de datos antes de implementarla.

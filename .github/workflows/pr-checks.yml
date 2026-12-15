@@ -114,9 +114,6 @@ jobs:
       - name: Suite ORS / acciones F-02 (ERR-F02-03)
         run: npx tsx tests/err-f02-03-ors.test.ts
 
-      - name: Buscador con altura via Georef (ERR-F02-05)
-        run: npx tsx tests/err-f02-05-georef.test.ts
-
       - name: Suite RPC F-03
         run: npx tsx tests/f03-rpc.test.ts
 
