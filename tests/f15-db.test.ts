@@ -32,8 +32,8 @@ assert.ok(ANON_KEY, 'Falta NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY en .env.local');
 assert.ok(SERVICE_KEY, 'Falta SUPABASE_SERVICE_ROLE_KEY en .env.local');
 
 const SEED_IDS = {
-  admin: '00000000-0000-0000-0000-000000000001',
-  comercio: '00000000-0000-0000-0000-000000000002',
+  admin: '00000000-0000-4000-8000-000000000001',
+  comercio: '00000000-0000-4000-8000-000000000002',
 };
 
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, {
@@ -46,7 +46,7 @@ async function signIn(email: string): Promise<SupabaseClient> {
   });
   const { error } = await client.auth.signInWithPassword({
     email,
-    password: 'PasswordLocal123!',
+    password: 'TestPassword123!',
   });
   assert.ifError(error);
   return client;

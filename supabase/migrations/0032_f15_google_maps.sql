@@ -986,35 +986,37 @@ begin
   )
   returning id into v_envio_id;
 
-  v_pin := lpad(((floor(random() * 10000))::integer)::text, 4, '0');
+  if v_rol = 'particular' then
+    insert into public.envio_eventos (envio_id, estado_anterior, estado_nuevo, actor_id, actor_rol)
+    values (v_envio_id, null, 'pendiente_pago', v_uid, v_rol);
 
-  insert into public.envio_pines (envio_id, pin_hash, pin_visible)
-  values (v_envio_id, extensions.crypt(v_pin, extensions.gen_salt('bf')), v_pin);
-
-  insert into public.envio_eventos (envio_id, estado_anterior, estado_nuevo, actor_id, actor_rol, motivo)
-  values (
-    v_envio_id,
-    null,
-    v_estado_inicial,
-    v_uid,
-    v_rol,
-    case when v_estado_inicial = 'pendiente_pago' then 'Envío creado pendiente de pago' else 'Envío confirmado por comercio' end
-  );
-
-  if v_estado_inicial = 'buscando' then
-    perform public.generar_ofertas(v_envio_id);
+    return jsonb_build_object(
+      'ok', true,
+      'data', jsonb_build_object(
+        'envio_id', v_envio_id,
+        'estado', 'pendiente_pago',
+        'pin_visible', null,
+        'precio_centavos', v_cot.precio_centavos,
+        'recargo_centavos', v_cot.recargo_centavos,
+        'en_franja_critica', v_cot.en_franja_critica,
+        'buscando_desde', null,
+        'creado_en', v_ahora
+      )
+    );
   end if;
+
+  v_pin := public._confirmar_envio_interno(v_envio_id, v_uid, v_rol, null);
 
   return jsonb_build_object(
     'ok', true,
     'data', jsonb_build_object(
       'envio_id', v_envio_id,
-      'estado', v_estado_inicial,
-      'pin_visible', case when v_estado_inicial = 'buscando' then v_pin else null end,
+      'estado', 'buscando',
+      'pin_visible', v_pin,
       'precio_centavos', v_cot.precio_centavos,
       'recargo_centavos', v_cot.recargo_centavos,
       'en_franja_critica', v_cot.en_franja_critica,
-      'buscando_desde', case when v_estado_inicial = 'buscando' then v_ahora else null end,
+      'buscando_desde', v_ahora,
       'creado_en', v_ahora
     )
   );
