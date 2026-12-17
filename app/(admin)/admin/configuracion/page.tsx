@@ -1,12 +1,16 @@
 import Link from 'next/link';
 import { ErrorBanner } from '@/components/error-banner';
-import { obtenerConfigAdmin } from '@/modules/admin/queries';
+import { obtenerConfigAdmin, obtenerUsoGoogleMapsAdmin } from '@/modules/admin/queries';
 import { ConfigForm } from './config-form';
+import { UsoGoogleMapsPanel } from './uso-google-maps-panel';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminConfiguracionPage() {
-  const res = await obtenerConfigAdmin();
+  const [res, usoRes] = await Promise.all([
+    obtenerConfigAdmin(),
+    obtenerUsoGoogleMapsAdmin(),
+  ]);
 
   return (
     <section className="flex flex-col gap-6">
@@ -23,6 +27,12 @@ export default async function AdminConfiguracionPage() {
       </header>
 
       {!res.ok ? <ErrorBanner message={res.error.message} /> : <ConfigForm initialConfig={res.data} />}
+
+      {!usoRes.ok ? (
+        <ErrorBanner message={usoRes.error.message} />
+      ) : (
+        <UsoGoogleMapsPanel uso={usoRes.data} />
+      )}
     </section>
   );
 }

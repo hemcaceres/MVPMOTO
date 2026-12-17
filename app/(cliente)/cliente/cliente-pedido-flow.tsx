@@ -8,10 +8,13 @@ import { CoatiIllustration, CoatiLogo } from '@/components/coati-illustration';
 import { MapaEnvioDynamic } from '@/components/mapa-envio-dynamic';
 import { formatArsFromCents } from '@/lib/format';
 import {
-  buscarDireccionesAction,
+  buscarDireccionesPlacesAction,
   cotizarEnvioAction,
   crearEnvioAction,
   guardarOrigenComercioAction,
+  obtenerDetalleLugarAction,
+  refrescarOrigenComercioSiVencidoAction,
+  resolverDestinoRecienteAction,
   validarPuntoZonaAction,
 } from '@/modules/envios/actions';
 import { crearCobroPagoEnvioAction } from '@/modules/pagos/actions';
@@ -26,9 +29,16 @@ import type {
   LatLng,
   OrigenComercioInfo,
   RolClienteEnvio,
-  SugerenciaDireccion,
+  SugerenciaDireccionPlace,
 } from '@/modules/envios/types';
 import { MARCA } from '@/lib/marca';
+
+function generarSessionToken(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
 
 type Paso = 'inicio' | 'nuevo' | 'confirmar';
 
@@ -96,16 +106,20 @@ export function ClientePedidoFlow({
   const [origenQuery, setOrigenQuery] = useState<string>(
     rol === 'comercio' && comercio ? comercio.direccion : ''
   );
-  const [origenSugerencias, setOrigenSugerencias] = useState<SugerenciaDireccion[]>([]);
+  const [origenPlaceId, setOrigenPlaceId] = useState<string | null>(
+    rol === 'comercio' && comercio ? (comercio.placeId ?? null) : null
+  );
+  const [origenSugerencias, setOrigenSugerencias] = useState<SugerenciaDireccionPlace[]>([]);
   const [origenBusquedaError, setOrigenBusquedaError] = useState<string | null>(null);
   const [mostrarSugerenciasOrigen, setMostrarSugerenciasOrigen] = useState(false);
 
   // Destino
   const [destinoDireccion, setDestinoDireccion] = useState<string>('');
   const [destinoPunto, setDestinoPunto] = useState<LatLng | null>(null);
+  const [destinoPlaceId, setDestinoPlaceId] = useState<string | null>(null);
   const [destinoEnZona, setDestinoEnZona] = useState<boolean>(true);
   const [destinoOtraCiudad, setDestinoOtraCiudad] = useState<boolean>(false);
-  const [destinoSugerencias, setDestinoSugerencias] = useState<SugerenciaDireccion[]>([]);
+  const [destinoSugerencias, setDestinoSugerencias] = useState<SugerenciaDireccionPlace[]>([]);
   const [destinoBusquedaError, setDestinoBusquedaError] = useState<string | null>(null);
   const [mostrarSugerenciasDestino, setMostrarSugerenciasDestino] = useState(false);
 
@@ -123,6 +137,8 @@ export function ClientePedidoFlow({
 
   const origenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const destinoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const origenSessionTokenRef = useRef<string | null>(null);
+  const destinoSessionTokenRef = useRef<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -130,6 +146,27 @@ export function ClientePedidoFlow({
       if (destinoTimerRef.current) clearTimeout(destinoTimerRef.current);
     };
   }, []);
+
+  // Refrescar origen fijo de comercio si sus coordenadas vencieron (>30 días) o fueron purgadas
+  useEffect(() => {
+    if (rol !== 'comercio' || !comercio) return;
+    if (!comercio.requiereRefresco && comercio.lat !== null && comercio.lng !== null) return;
+    if (!comercio.placeId) return;
+    let cancelado = false;
+    refrescarOrigenComercioSiVencidoAction().then((res) => {
+      if (cancelado || !res.ok || !res.data) return;
+      if (res.data.lat !== null && res.data.lng !== null) {
+        setOrigenDireccion(res.data.direccion);
+        setOrigenQuery(res.data.direccion);
+        setOrigenPunto({ lat: res.data.lat, lng: res.data.lng });
+        setOrigenPlaceId(res.data.placeId ?? null);
+        setEditandoOrigen(false);
+      }
+    });
+    return () => {
+      cancelado = true;
+    };
+  }, [rol, comercio]);
 
   async function validarPunto(punto: LatLng, tipo: 'origen' | 'destino') {
     const res = await validarPuntoZonaAction(punto);
@@ -164,18 +201,30 @@ export function ClientePedidoFlow({
   function handleOrigenInputChange(val: string) {
     setOrigenQuery(val);
     setOrigenDireccion(val);
+    setOrigenPlaceId(null);
     setOrigenBusquedaError(null);
     setMostrarSugerenciasOrigen(true);
 
     if (origenTimerRef.current) clearTimeout(origenTimerRef.current);
+
+    if (val.trim().length === 0) {
+      origenSessionTokenRef.current = null;
+      setOrigenSugerencias([]);
+      return;
+    }
+
+    if (!origenSessionTokenRef.current) {
+      origenSessionTokenRef.current = generarSessionToken();
+    }
 
     if (val.trim().length < 3) {
       setOrigenSugerencias([]);
       return;
     }
 
+    const token = origenSessionTokenRef.current;
     origenTimerRef.current = setTimeout(async () => {
-      const res = await buscarDireccionesAction(val, origenPunto ?? centroMapa);
+      const res = await buscarDireccionesPlacesAction(val, origenPunto ?? centroMapa, token);
       if (!res.ok) {
         setOrigenSugerencias([]);
         setOrigenBusquedaError(res.error.message);
@@ -185,11 +234,37 @@ export function ClientePedidoFlow({
     }, 250);
   }
 
-  async function seleccionarOrigen(sug: SugerenciaDireccion) {
-    const punto = { lat: sug.lat, lng: sug.lng };
-    setOrigenDireccion(sug.label);
-    setOrigenQuery(sug.label);
+  async function seleccionarOrigen(sug: SugerenciaDireccionPlace) {
+    let punto: LatLng | null =
+      sug.lat !== null && sug.lng !== null ? { lat: sug.lat, lng: sug.lng } : null;
+    let direccionFinal = sug.label;
+    let placeIdFinal: string | null = sug.placeId ?? null;
+    const token = origenSessionTokenRef.current;
+    origenSessionTokenRef.current = null;
+
+    if (sug.placeId && (sug.proveedor === 'google' || punto === null)) {
+      const det = await obtenerDetalleLugarAction({
+        placeId: sug.placeId,
+        sessionToken: token,
+      });
+      if (!det.ok) {
+        setOrigenBusquedaError(det.error.message);
+        return;
+      }
+      punto = { lat: det.data.lat, lng: det.data.lng };
+      direccionFinal = det.data.direccion;
+      placeIdFinal = det.data.placeId;
+    }
+
+    if (!punto) {
+      setOrigenBusquedaError('No pudimos obtener las coordenadas de esa dirección.');
+      return;
+    }
+
+    setOrigenDireccion(direccionFinal);
+    setOrigenQuery(direccionFinal);
     setOrigenPunto(punto);
+    setOrigenPlaceId(placeIdFinal);
     setOrigenSugerencias([]);
     setMostrarSugerenciasOrigen(false);
     setOrigenBusquedaError(null);
@@ -198,6 +273,7 @@ export function ClientePedidoFlow({
 
   async function handleOrigenDragEnd(punto: LatLng) {
     setOrigenPunto(punto);
+    setOrigenPlaceId(null);
     if (!origenDireccion.trim()) {
       const fallbackLabel = 'Origen ajustado en el mapa';
       setOrigenDireccion(fallbackLabel);
@@ -208,18 +284,30 @@ export function ClientePedidoFlow({
 
   function handleDestinoInputChange(val: string) {
     setDestinoDireccion(val);
+    setDestinoPlaceId(null);
     setDestinoBusquedaError(null);
     setMostrarSugerenciasDestino(true);
 
     if (destinoTimerRef.current) clearTimeout(destinoTimerRef.current);
+
+    if (val.trim().length === 0) {
+      destinoSessionTokenRef.current = null;
+      setDestinoSugerencias([]);
+      return;
+    }
+
+    if (!destinoSessionTokenRef.current) {
+      destinoSessionTokenRef.current = generarSessionToken();
+    }
 
     if (val.trim().length < 3) {
       setDestinoSugerencias([]);
       return;
     }
 
+    const token = destinoSessionTokenRef.current;
     destinoTimerRef.current = setTimeout(async () => {
-      const res = await buscarDireccionesAction(val, origenPunto ?? centroMapa);
+      const res = await buscarDireccionesPlacesAction(val, origenPunto ?? centroMapa, token);
       if (!res.ok) {
         setDestinoSugerencias([]);
         setDestinoBusquedaError(res.error.message);
@@ -229,18 +317,80 @@ export function ClientePedidoFlow({
     }, 250);
   }
 
-  async function seleccionarDestino(item: { label: string; lat: number; lng: number }) {
-    const punto = { lat: item.lat, lng: item.lng };
-    setDestinoDireccion(item.label);
+  async function seleccionarDestinoSugerencia(sug: SugerenciaDireccionPlace) {
+    let punto: LatLng | null =
+      sug.lat !== null && sug.lng !== null ? { lat: sug.lat, lng: sug.lng } : null;
+    let direccionFinal = sug.label;
+    let placeIdFinal: string | null = sug.placeId ?? null;
+    const token = destinoSessionTokenRef.current;
+    destinoSessionTokenRef.current = null;
+
+    if (sug.placeId && (sug.proveedor === 'google' || punto === null)) {
+      const det = await obtenerDetalleLugarAction({
+        placeId: sug.placeId,
+        sessionToken: token,
+      });
+      if (!det.ok) {
+        setDestinoBusquedaError(det.error.message);
+        return;
+      }
+      punto = { lat: det.data.lat, lng: det.data.lng };
+      direccionFinal = det.data.direccion;
+      placeIdFinal = det.data.placeId;
+    }
+
+    if (!punto) {
+      setDestinoBusquedaError('No pudimos obtener las coordenadas de esa dirección.');
+      return;
+    }
+
+    setDestinoDireccion(direccionFinal);
     setDestinoPunto(punto);
+    setDestinoPlaceId(placeIdFinal);
     setDestinoSugerencias([]);
     setMostrarSugerenciasDestino(false);
     setDestinoBusquedaError(null);
     await validarPunto(punto, 'destino');
   }
 
+  async function seleccionarDestinoReciente(rec: DestinoReciente) {
+    destinoSessionTokenRef.current = null;
+    setDestinoBusquedaError(null);
+
+    let punto: LatLng | null =
+      rec.lat !== null && rec.lng !== null ? { lat: rec.lat, lng: rec.lng } : null;
+    let direccionFinal = rec.direccion;
+    let placeIdFinal: string | null = rec.placeId ?? null;
+
+    if (punto === null || rec.requiereRefresco) {
+      const res = await resolverDestinoRecienteAction({
+        direccion: rec.direccion,
+        lat: rec.lat,
+        lng: rec.lng,
+        placeId: rec.placeId,
+        requiereRefresco: rec.requiereRefresco,
+        creadoEn: rec.creadoEn,
+      });
+      if (!res.ok) {
+        setDestinoBusquedaError(res.error.message);
+        return;
+      }
+      punto = { lat: res.data.lat, lng: res.data.lng };
+      direccionFinal = res.data.direccion;
+      placeIdFinal = res.data.placeId ?? placeIdFinal;
+    }
+
+    setDestinoDireccion(direccionFinal);
+    setDestinoPunto(punto);
+    setDestinoPlaceId(placeIdFinal);
+    setDestinoSugerencias([]);
+    setMostrarSugerenciasDestino(false);
+    await validarPunto(punto, 'destino');
+  }
+
   async function handleDestinoDragEnd(punto: LatLng) {
     setDestinoPunto(punto);
+    setDestinoPlaceId(null);
     if (!destinoDireccion.trim()) {
       setDestinoDireccion('Destino ajustado en el mapa');
     }
@@ -295,6 +445,7 @@ export function ClientePedidoFlow({
           direccion: origenDireccion,
           lat: origenPunto.lat,
           lng: origenPunto.lng,
+          placeId: origenPlaceId,
         });
         if (!resGuardar.ok) {
           setErrorGeneral(resGuardar.error.message);
@@ -306,9 +457,11 @@ export function ClientePedidoFlow({
         origenDireccion,
         origenLat: origenPunto.lat,
         origenLng: origenPunto.lng,
+        origenPlaceId,
         destinoDireccion,
         destinoLat: destinoPunto.lat,
         destinoLng: destinoPunto.lng,
+        destinoPlaceId,
       });
 
       if (!resCot.ok) {
@@ -344,9 +497,11 @@ export function ClientePedidoFlow({
             origenDireccion: cotizacion.origenDireccion,
             origenLat: cotizacion.origenLat,
             origenLng: cotizacion.origenLng,
+            origenPlaceId,
             destinoDireccion: cotizacion.destinoDireccion,
             destinoLat: cotizacion.destinoLat,
             destinoLng: cotizacion.destinoLng,
+            destinoPlaceId,
           });
 
           if (recot.ok) {
@@ -572,24 +727,31 @@ export function ClientePedidoFlow({
                   )}
 
                   {mostrarSugerenciasOrigen && origenSugerencias.length > 0 && (
-                    <ul
-                      role="listbox"
-                      aria-label="Sugerencias de origen"
-                      className="flex flex-col divide-y divide-border-hairline rounded-[12px] border border-border-hairline bg-surface-base"
-                    >
-                      {origenSugerencias.map((sug) => (
-                        <li key={sug.id}>
-                          <button
-                            type="button"
-                            onClick={() => seleccionarOrigen(sug)}
-                            className="flex min-h-[48px] w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-ink-primary hover:bg-surface-raised"
-                          >
-                            <MapPin className="h-4 w-4 shrink-0 text-brand-selva" aria-hidden="true" />
-                            <span>{sug.label}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
+                    <div className="overflow-hidden rounded-[12px] border border-border-hairline bg-surface-base">
+                      <ul
+                        role="listbox"
+                        aria-label="Sugerencias de origen"
+                        className="flex flex-col divide-y divide-border-hairline"
+                      >
+                        {origenSugerencias.map((sug) => (
+                          <li key={sug.id}>
+                            <button
+                              type="button"
+                              onClick={() => seleccionarOrigen(sug)}
+                              className="flex min-h-[48px] w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-ink-primary hover:bg-surface-raised"
+                            >
+                              <MapPin className="h-4 w-4 shrink-0 text-brand-selva" aria-hidden="true" />
+                              <span>{sug.label}</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                      {origenSugerencias.some((s) => s.proveedor === 'google') && (
+                        <p className="border-t border-border-hairline bg-surface-raised px-3 py-1.5 text-right text-[11px] font-medium text-ink-secondary">
+                          Google Maps
+                        </p>
+                      )}
+                    </div>
                   )}
 
                   {!origenEnZona && (
@@ -679,13 +841,7 @@ export function ClientePedidoFlow({
                         <li key={`${rec.direccion}-${idx}`}>
                           <button
                             type="button"
-                            onClick={() =>
-                              seleccionarDestino({
-                                label: rec.direccion,
-                                lat: rec.lat,
-                                lng: rec.lng,
-                              })
-                            }
+                            onClick={() => void seleccionarDestinoReciente(rec)}
                             className="flex min-h-[48px] w-full items-center gap-2.5 px-2 py-2 text-left text-sm text-ink-primary hover:bg-surface-raised"
                           >
                             <Navigation className="h-4 w-4 shrink-0 text-ink-secondary" aria-hidden="true" />
@@ -698,24 +854,31 @@ export function ClientePedidoFlow({
                 )}
 
               {mostrarSugerenciasDestino && destinoSugerencias.length > 0 && (
-                <ul
-                  role="listbox"
-                  aria-label="Sugerencias de destino"
-                  className="flex flex-col divide-y divide-border-hairline rounded-[12px] border border-border-hairline bg-surface-base"
-                >
-                  {destinoSugerencias.map((sug) => (
-                    <li key={sug.id}>
-                      <button
-                        type="button"
-                        onClick={() => seleccionarDestino(sug)}
-                        className="flex min-h-[48px] w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-ink-primary hover:bg-surface-raised"
-                      >
-                        <MapPin className="h-4 w-4 shrink-0 text-ink-primary" aria-hidden="true" />
-                        <span>{sug.label}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                <div className="overflow-hidden rounded-[12px] border border-border-hairline bg-surface-base">
+                  <ul
+                    role="listbox"
+                    aria-label="Sugerencias de destino"
+                    className="flex flex-col divide-y divide-border-hairline"
+                  >
+                    {destinoSugerencias.map((sug) => (
+                      <li key={sug.id}>
+                        <button
+                          type="button"
+                          onClick={() => void seleccionarDestinoSugerencia(sug)}
+                          className="flex min-h-[48px] w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-ink-primary hover:bg-surface-raised"
+                        >
+                          <MapPin className="h-4 w-4 shrink-0 text-ink-primary" aria-hidden="true" />
+                          <span>{sug.label}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  {destinoSugerencias.some((s) => s.proveedor === 'google') && (
+                    <p className="border-t border-border-hairline bg-surface-raised px-3 py-1.5 text-right text-[11px] font-medium text-ink-secondary">
+                      Google Maps
+                    </p>
+                  )}
+                </div>
               )}
 
               {destinoPunto && (
