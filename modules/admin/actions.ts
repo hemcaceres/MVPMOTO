@@ -313,6 +313,8 @@ export async function actualizarConfigAdminAction(input: {
   suspensionDuracionHoras: number;
   maxIntentosPin: number;
   ubicacionFrescuraSeg: number;
+  usarGoogleMaps?: boolean;
+  respaldoAlLimiteGratis?: boolean;
 }): Promise<Result<{ actualizadoEn: string }>> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('admin_actualizar_config', {
@@ -326,6 +328,12 @@ export async function actualizarConfigAdminAction(input: {
     p_suspension_duracion_horas: Math.round(input.suspensionDuracionHoras),
     p_max_intentos_pin: Math.round(input.maxIntentosPin),
     p_ubicacion_frescura_seg: Math.round(input.ubicacionFrescuraSeg),
+    p_usar_google_maps:
+      typeof input.usarGoogleMaps === 'boolean' ? input.usarGoogleMaps : undefined,
+    p_respaldo_al_limite_gratis:
+      typeof input.respaldoAlLimiteGratis === 'boolean'
+        ? input.respaldoAlLimiteGratis
+        : undefined,
   });
 
   if (error) {
@@ -338,6 +346,36 @@ export async function actualizarConfigAdminAction(input: {
   revalidatePath('/admin/configuracion');
 
   return ok({
+    actualizadoEn: String(parsed.data.actualizado_en ?? ''),
+  });
+}
+
+export async function actualizarGoogleMapsConfigAdminAction(input: {
+  usarGoogleMaps: boolean;
+  respaldoAlLimiteGratis: boolean;
+}): Promise<
+  Result<{ usarGoogleMaps: boolean; respaldoAlLimiteGratis: boolean; actualizadoEn: string }>
+> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('admin_actualizar_google_maps_config', {
+    p_usar_google_maps: Boolean(input.usarGoogleMaps),
+    p_respaldo_al_limite_gratis: Boolean(input.respaldoAlLimiteGratis),
+  });
+
+  if (error) {
+    return err(error.code || 'RPC_ERROR', error.message);
+  }
+
+  const parsed = parseAdminRpcPayload(data, 'No pudimos guardar los ajustes de Google Maps.');
+  if (!parsed.ok) return parsed;
+
+  revalidatePath('/admin/configuracion');
+  revalidatePath('/cliente');
+  revalidatePath('/motociclista');
+
+  return ok({
+    usarGoogleMaps: Boolean(parsed.data.usar_google_maps),
+    respaldoAlLimiteGratis: Boolean(parsed.data.respaldo_al_limite_gratis),
     actualizadoEn: String(parsed.data.actualizado_en ?? ''),
   });
 }

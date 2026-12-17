@@ -27,6 +27,8 @@ import type {
   ResumenOperativoAdmin,
   RolUsuarioAdmin,
   SentidoMovimientoAdmin,
+  ServicioGoogleMapsAdmin,
+  UsoGoogleMapsAdminData,
 } from './types';
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -552,7 +554,39 @@ export async function obtenerConfigAdmin(): Promise<Result<ConfigAdminData>> {
     suspensionDuracionHoras: Number(d.suspension_duracion_horas ?? 0),
     maxIntentosPin: Number(d.max_intentos_pin ?? 0),
     ubicacionFrescuraSeg: Number(d.ubicacion_frescura_seg ?? 0),
+    usarGoogleMaps: Boolean(d.usar_google_maps),
+    respaldoAlLimiteGratis: d.respaldo_al_limite_gratis !== false,
     actualizadoEn: String(d.actualizado_en ?? ''),
+  });
+}
+
+export async function obtenerUsoGoogleMapsAdmin(
+  mes?: string
+): Promise<Result<UsoGoogleMapsAdminData>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('admin_obtener_uso_google_maps', {
+    p_mes: mes?.trim() || undefined,
+  });
+  if (error) {
+    return err(error.code || 'RPC_ERROR', error.message);
+  }
+  const parsed = parseAdminRpcPayload(data, 'No pudimos cargar el uso de Google Maps.');
+  if (!parsed.ok) return parsed;
+
+  const d = parsed.data;
+  const servicios = asArray(d.servicios).map((item) => ({
+    servicio: String(item.servicio ?? 'maps_js') as ServicioGoogleMapsAdmin,
+    usos: Number(item.usos ?? 0),
+    umbral: Number(item.umbral ?? 9500),
+    avisoEnviadoAt: typeof item.aviso_enviado_at === 'string' ? item.aviso_enviado_at : null,
+    enRespaldo: Boolean(item.en_respaldo),
+  }));
+
+  return ok({
+    mes: String(d.mes ?? ''),
+    usarGoogleMaps: Boolean(d.usar_google_maps),
+    respaldoAlLimiteGratis: d.respaldo_al_limite_gratis !== false,
+    servicios,
   });
 }
 

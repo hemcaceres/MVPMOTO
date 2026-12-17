@@ -27,6 +27,9 @@ export async function obtenerOrigenComercio(): Promise<OrigenComercioInfo | null
     direccion: row.direccion,
     lat: typeof row.lat === 'number' ? row.lat : null,
     lng: typeof row.lng === 'number' ? row.lng : null,
+    placeId: typeof row.place_id === 'string' ? row.place_id : null,
+    coordsActualizadasAt:
+      typeof row.coords_actualizadas_at === 'string' ? row.coords_actualizadas_at : null,
   };
 }
 
@@ -45,13 +48,24 @@ export async function obtenerDestinosRecientes(limite = 5): Promise<DestinoRecie
       (item): item is { [key: string]: Json | undefined } =>
         Boolean(item && typeof item === 'object' && !Array.isArray(item))
     )
-    .map((item) => ({
-      direccion: String(item.direccion ?? ''),
-      lat: Number(item.lat),
-      lng: Number(item.lng),
-      creadoEn: typeof item.creado_en === 'string' ? item.creado_en : undefined,
-    }))
-    .filter((item) => item.direccion.length > 0 && Number.isFinite(item.lat) && Number.isFinite(item.lng));
+    .flatMap((item) => {
+      const direccion = String(item.direccion ?? '');
+      const hasCoords = typeof item.lat === 'number' && typeof item.lng === 'number';
+      const placeId = typeof item.place_id === 'string' ? item.place_id : null;
+      if (!direccion || (!hasCoords && !placeId)) {
+        return [];
+      }
+      return [
+        {
+          direccion,
+          lat: hasCoords ? Number(item.lat) : 0,
+          lng: hasCoords ? Number(item.lng) : 0,
+          placeId,
+          requiereRefresco: !hasCoords && Boolean(placeId),
+          creadoEn: typeof item.creado_en === 'string' ? item.creado_en : undefined,
+        },
+      ];
+    });
 }
 
 export async function obtenerEnvioClientePorId(

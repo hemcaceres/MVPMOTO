@@ -45,6 +45,8 @@ jobs:
         run: npx tsx tests/f10-marca.test.ts
       - name: F-13 cobro y reembolsos con la API de Orders de Mercado Pago (T-002)
         run: npx tsx tests/f13-mp-orders.test.ts
+      - name: F-15 adaptadores, respaldo y alertas de Google Maps (T-001, T-004, T-005)
+        run: npx tsx tests/f15-google-maps.test.ts
       - name: F-11 landing (build estático y pruebas)
         run: node landing/build.mjs && node landing/test.mjs
 
@@ -56,6 +58,7 @@ jobs:
       APP_ENV: local
       DISPATCH_SECRET: ci-dispatch-secret
       ORS_MODE: stub
+      GOOGLE_MAPS_MODE: stub
       MP_MODE: stub
       MP_ALLOW_STUB: 'true'
       MP_WEBHOOK_SECRET: ci-mp-webhook-secret
@@ -89,6 +92,7 @@ jobs:
             echo "APP_ENV=${APP_ENV}"
             echo "DISPATCH_SECRET=${DISPATCH_SECRET}"
             echo "ORS_MODE=${ORS_MODE}"
+            echo "GOOGLE_MAPS_MODE=${GOOGLE_MAPS_MODE}"
             echo "MP_MODE=${MP_MODE}"
             echo "MP_ALLOW_STUB=${MP_ALLOW_STUB}"
             echo "MP_WEBHOOK_SECRET=${MP_WEBHOOK_SECRET}"
@@ -134,6 +138,9 @@ jobs:
 
       - name: Suite varias ciudades F-12
         run: npx tsx tests/f12-ciudades.test.ts
+
+      - name: Suite Google Maps, contador 9500 y borrado 30 días F-15
+        run: npx tsx tests/f15-db.test.ts
 
       - name: Suite RLS / Storage
         run: |

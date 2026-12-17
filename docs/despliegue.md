@@ -330,3 +330,50 @@ from public.reembolsos r order by r.creado_en desc limit 5;
 
 Desplegar el commit anterior a `F-13` con `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET` de la app «motoMandado». La migración `0025` puede quedar: el código viejo no usa sus columnas. Los pagos hechos con Orders quedan registrados, pero sus reembolsos automáticos fallarían con el código viejo (reembolsarlos a mano en Mercado Pago).
 
+## Google Maps Platform (F-15, `DEC-25`)
+
+Google Maps reemplaza a OpenStreetMap/OpenRouteService como proveedor principal para el buscador de direcciones con altura, mapas de envío, editor de zonas y cálculo de rutas (`computeRoutes`). OpenStreetMap + OpenRouteService quedan como respaldo automático.
+
+### 1. Proyecto, facturación y APIs en Google Cloud
+
+1. En [Google Cloud Console](https://console.cloud.google.com/), crear un proyecto propio (por ejemplo `motoenvios-prod`) y vincularle una cuenta de facturación con tarjeta.
+2. En *APIs y servicios → Biblioteca*, habilitar **únicamente** las 3 APIs necesarias:
+   - **Maps JavaScript API**
+   - **Places API (New)**
+   - **Routes API**
+3. **Sin tope diario:** no configurar límites diarios de cuotas en Google Cloud (el control de costo del piloto se hace en la app al llegar a 9.500 usos/mes por servicio).
+4. En *Facturación → Presupuestos y alertas*, crear una alerta mensual desde **US$ 1** con notificación por correo electrónico al equipo como segundo aviso.
+
+### 2. Claves restringidas
+
+Crear dos claves distintas en *APIs y servicios → Credenciales*:
+
+1. **Clave del navegador (`NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY`):**
+   - *Restricciones de aplicación:* **Sitios web** → agregar `https://app.motoenvios.com.ar/*` (y `http://127.0.0.1:3000/*` sólo si se prueba en local).
+   - *Restricciones de API:* **Maps JavaScript API**.
+2. **Clave del servidor (`GOOGLE_MAPS_SERVER_KEY`):**
+   - *Restricciones de aplicación:* **Ninguna** (o IPs de salida si se usan IPs fijas; Amplify SSR usa IPs dinámicas).
+   - *Restricciones de API:* **Places API (New)** y **Routes API**.
+
+### 3. Variables de entorno (Amplify) y Brevo
+
+Agregar en Amplify → *Environment variables* (rama `main`):
+
+| Variable | Valor |
+|---|---|
+| `GOOGLE_MAPS_MODE` | `live` (`stub` en local/CI) |
+| `GOOGLE_MAPS_SERVER_KEY` | Clave del servidor (restringida a Places API New y Routes API) |
+| `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` | Clave del navegador (restringida por dominio `app.motoenvios.com.ar`) |
+| `BREVO_API_KEY` | Clave API v3 de Brevo (*SMTP & API → API Keys*) para enviar el aviso al llegar a 9.500 |
+| `BREVO_SENDER_EMAIL` | `no-responder@motoenvios.com.ar` |
+| `BREVO_SENDER_NAME` | `motoEnvios` |
+
+### 4. Migración, encendido y verificación
+
+1. Aplicar `supabase/migrations/0032_f15_google_maps.sql` en Supabase remoto **antes** del despliegue.
+2. Desplegar en Amplify (`usar_google_maps` arranca apagado en `false`; `respaldo_al_limite_gratis` arranca encendido en `true`).
+3. En `/admin/configuracion`, activar **«Usar Google Maps»** y verificar:
+   - Búsqueda de direcciones con altura (ej. «Ruiz de Montoya 963, Posadas») y selección de pin.
+   - Carga del mapa de Google en Nuevo envío, Seguimiento, Motociclista y Editor de zonas, y que la tabla de uso mensual sume en `/admin/configuracion`.
+   - Al apagar «Usar Google Maps», la app vuelve a Leaflet/OSM + OpenRouteService.
+

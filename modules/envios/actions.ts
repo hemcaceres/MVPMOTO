@@ -7,13 +7,17 @@ import { createClient } from '@/lib/supabase/server';
 import { parsearRespuestaEnvioRpc } from './errors';
 import {
   buscarDireccionesCore,
+  buscarDireccionesPlacesCore,
   cotizarEnvioCore,
+  necesitaRefrescoCoords,
+  obtenerDetalleLugarCore,
   verificarPuntoEnZona,
   type PuntoEnZona,
   type CotizarEnvioInput,
 } from './ors-actions-core';
 import type {
   CotizacionEnvio,
+  DetalleDireccionPlace,
   EntregaEnvioResultado,
   EnvioClienteResumen,
   EnvioCreado,
@@ -25,14 +29,34 @@ import type {
   RetiroEnvioResultado,
   SeguimientoVivoCliente,
   SugerenciaDireccion,
+  SugerenciaDireccionPlace,
 } from './types';
-import { obtenerEnvioClientePorId, obtenerSeguimientoVivoCliente } from './queries';
+import {
+  obtenerEnvioClientePorId,
+  obtenerOrigenComercio,
+  obtenerSeguimientoVivoCliente,
+} from './queries';
 
 export async function buscarDireccionesAction(
   query: string,
   foco?: LatLng | null
 ): Promise<Result<SugerenciaDireccion[]>> {
   return buscarDireccionesCore(query, undefined, foco);
+}
+
+export async function buscarDireccionesPlacesAction(
+  query: string,
+  foco?: LatLng | null,
+  sessionToken?: string | null
+): Promise<Result<SugerenciaDireccionPlace[]>> {
+  return buscarDireccionesPlacesCore(query, undefined, foco, sessionToken);
+}
+
+export async function obtenerDetalleLugarAction(input: {
+  placeId: string;
+  sessionToken?: string | null;
+}): Promise<Result<DetalleDireccionPlace>> {
+  return obtenerDetalleLugarCore(input);
 }
 
 export async function validarPuntoZonaAction(
@@ -50,6 +74,7 @@ export async function guardarOrigenComercioAction(input: {
   direccion: string;
   lat: number;
   lng: number;
+  placeId?: string | null;
 }): Promise<Result<OrigenComercioInfo>> {
   const direccion = input.direccion.trim();
   if (!direccion) {
@@ -64,6 +89,7 @@ export async function guardarOrigenComercioAction(input: {
     p_direccion: direccion,
     p_lat: input.lat,
     p_lng: input.lng,
+    p_place_id: input.placeId?.trim() || undefined,
   });
 
   if (error) {
@@ -83,7 +109,105 @@ export async function guardarOrigenComercioAction(input: {
     direccion: String(parsed.data.direccion ?? direccion),
     lat: Number(parsed.data.lat ?? input.lat),
     lng: Number(parsed.data.lng ?? input.lng),
+    placeId: typeof parsed.data.place_id === 'string' ? parsed.data.place_id : (input.placeId ?? null),
+    coordsActualizadasAt:
+      typeof parsed.data.coords_actualizadas_at === 'string'
+        ? parsed.data.coords_actualizadas_at
+        : null,
   });
+}
+
+export async function refrescarOrigenComercioSiVencidoAction(): Promise<
+  Result<OrigenComercioInfo | null>
+> {
+  const origen = await obtenerOrigenComercio();
+  if (!origen) {
+    return ok(null);
+  }
+
+  if (
+    !origen.placeId ||
+    !necesitaRefrescoCoords(origen.coordsActualizadasAt, origen.lat, origen.lng)
+  ) {
+    return ok(origen);
+  }
+
+  const detalle = await obtenerDetalleLugarCore({ placeId: origen.placeId });
+  if (!detalle.ok) {
+    return ok(origen);
+  }
+
+  const guardado = await guardarOrigenComercioAction({
+    direccion: detalle.data.direccion || origen.direccion,
+    lat: detalle.data.lat,
+    lng: detalle.data.lng,
+    placeId: detalle.data.placeId ?? origen.placeId,
+  });
+
+  if (!guardado.ok) {
+    return ok(origen);
+  }
+
+  return ok({
+    ...origen,
+    ...guardado.data,
+  });
+}
+
+export async function resolverDestinoRecienteAction(input: {
+  direccion: string;
+  lat: number | null;
+  lng: number | null;
+  placeId?: string | null;
+  requiereRefresco?: boolean;
+  creadoEn?: string;
+}): Promise<
+  Result<{
+    direccion: string;
+    lat: number;
+    lng: number;
+    placeId: string | null;
+    refrescado: boolean;
+  }>
+> {
+  const placeId = input.placeId?.trim() || null;
+  const debeRefrescar =
+    Boolean(input.requiereRefresco) ||
+    necesitaRefrescoCoords(input.creadoEn, input.lat, input.lng);
+
+  if (placeId && debeRefrescar) {
+    const detalle = await obtenerDetalleLugarCore({ placeId });
+    if (detalle.ok) {
+      return ok({
+        direccion: detalle.data.direccion || input.direccion,
+        lat: detalle.data.lat,
+        lng: detalle.data.lng,
+        placeId: detalle.data.placeId ?? placeId,
+        refrescado: true,
+      });
+    }
+  }
+
+  if (
+    !input.requiereRefresco &&
+    typeof input.lat === 'number' &&
+    typeof input.lng === 'number' &&
+    Number.isFinite(input.lat) &&
+    Number.isFinite(input.lng)
+  ) {
+    return ok({
+      direccion: input.direccion,
+      lat: input.lat,
+      lng: input.lng,
+      placeId,
+      refrescado: false,
+    });
+  }
+
+  return err(
+    'COORDENADAS_NO_DISPONIBLES',
+    'Esta dirección ya no tiene coordenadas guardadas. Buscala de nuevo en el mapa.'
+  );
 }
 
 export async function cotizarEnvioAction(
