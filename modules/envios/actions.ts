@@ -11,6 +11,7 @@ import {
   cotizarEnvioCore,
   necesitaRefrescoCoords,
   obtenerDetalleLugarCore,
+  resolverDestinoRecienteCore,
   verificarPuntoEnZona,
   type PuntoEnZona,
   type CotizarEnvioInput,
@@ -170,44 +171,7 @@ export async function resolverDestinoRecienteAction(input: {
     refrescado: boolean;
   }>
 > {
-  const placeId = input.placeId?.trim() || null;
-  const debeRefrescar =
-    Boolean(input.requiereRefresco) ||
-    necesitaRefrescoCoords(input.creadoEn, input.lat, input.lng);
-
-  if (placeId && debeRefrescar) {
-    const detalle = await obtenerDetalleLugarCore({ placeId });
-    if (detalle.ok) {
-      return ok({
-        direccion: detalle.data.direccion || input.direccion,
-        lat: detalle.data.lat,
-        lng: detalle.data.lng,
-        placeId: detalle.data.placeId ?? placeId,
-        refrescado: true,
-      });
-    }
-  }
-
-  if (
-    !input.requiereRefresco &&
-    typeof input.lat === 'number' &&
-    typeof input.lng === 'number' &&
-    Number.isFinite(input.lat) &&
-    Number.isFinite(input.lng)
-  ) {
-    return ok({
-      direccion: input.direccion,
-      lat: input.lat,
-      lng: input.lng,
-      placeId,
-      refrescado: false,
-    });
-  }
-
-  return err(
-    'COORDENADAS_NO_DISPONIBLES',
-    'Esta dirección ya no tiene coordenadas guardadas. Buscala de nuevo en el mapa.'
-  );
+  return resolverDestinoRecienteCore(input);
 }
 
 export async function cotizarEnvioAction(

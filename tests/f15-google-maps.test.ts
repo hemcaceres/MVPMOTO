@@ -6,13 +6,18 @@ import {
   placeDetailsGoogleLive,
 } from '../integrations/google-maps/client';
 import { SIMULAR_ERROR_GOOGLE_TOKEN } from '../integrations/google-maps/stub';
-import { registrarUsoServicioGoogleMaps, type EstadoServicioGoogleMaps } from '../lib/google-maps/uso';
+import {
+  registrarUsoServicioGoogleMaps,
+  validarSolicitudUsoMapsJs,
+  type EstadoServicioGoogleMaps,
+} from '../lib/google-maps/uso';
 import { ok } from '../lib/result';
 import {
   buscarDireccionesPlacesCore,
   cotizarEnvioCore,
   necesitaRefrescoCoords,
   obtenerDetalleLugarCore,
+  resolverDestinoRecienteCore,
   TREINTA_DIAS_MS,
 } from '../modules/envios/ors-actions-core';
 import { enviarAvisoLimiteGoogleMaps } from '../modules/notificaciones/aviso-google-maps';
@@ -381,6 +386,163 @@ async function testRefresco30DiasYPlaceDetails() {
   assert.equal(detRes.ok, true);
   assert.equal(detailCalls, 1);
   assert.equal(usoCalls, 1);
+
+  // En modo respaldo ORS, obtenerDetalleLugarCore devuelve GOOGLE_MAPS_DESACTIVADO sin llamar a Google
+  let detailCallsRespaldo = 0;
+  let usoCallsRespaldo = 0;
+  const detRespaldo = await obtenerDetalleLugarCore(
+    { placeId: 'place-963' },
+    {
+      getUser: async () => ({ user: { id: 'comercio-1' }, error: null }),
+      getUserRole: async () => ({ rol: 'comercio', error: null }),
+      consultarServicio: async () => estadoEnRespaldo('place_details'),
+      registrarUso: async () => {
+        usoCallsRespaldo += 1;
+      },
+      placeDetailsGoogle: async () => {
+        detailCallsRespaldo += 1;
+        throw new Error('No debe llamarse en respaldo');
+      },
+    }
+  );
+  assert.equal(detRespaldo.ok, false);
+  if (!detRespaldo.ok) {
+    assert.equal(detRespaldo.error.code, 'GOOGLE_MAPS_DESACTIVADO');
+  }
+  assert.equal(detailCallsRespaldo, 0);
+  assert.equal(usoCallsRespaldo, 0);
+
+  // resolverDestinoRecienteCore: refresca cuando >30 días o cuando coords son null
+  let refrescoCalls = 0;
+  const depsRefresco = {
+    getUser: async () => ({ user: { id: 'cliente-1' }, error: null }),
+    getUserRole: async () => ({ rol: 'particular' as const, error: null }),
+    consultarServicio: async () => estadoActivo('place_details'),
+    registrarUso: async () => undefined,
+    placeDetailsGoogle: async (placeId: string) => {
+      refrescoCalls += 1;
+      return {
+        placeId,
+        direccion: 'Avenida Lavalle 5200, Posadas, Misiones',
+        lat: -27.3924,
+        lng: -55.9102,
+        proveedor: 'google' as const,
+      };
+    },
+  };
+
+  const resVencido = await resolverDestinoRecienteCore(
+    {
+      direccion: 'Lavalle 5200',
+      lat: -27.39,
+      lng: -55.91,
+      placeId: 'ChIJ-destino-456',
+      creadoEn: hace31Dias,
+      ahoraMs: ahora,
+    },
+    depsRefresco
+  );
+  assert.equal(resVencido.ok, true);
+  if (resVencido.ok) {
+    assert.equal(resVencido.data.refrescado, true);
+    assert.equal(resVencido.data.lat, -27.3924);
+  }
+  assert.equal(refrescoCalls, 1);
+
+  const resNullCoords = await resolverDestinoRecienteCore(
+    {
+      direccion: 'Lavalle 5200',
+      lat: null,
+      lng: null,
+      placeId: 'ChIJ-destino-456',
+      requiereRefresco: true,
+      creadoEn: hace29Dias,
+      ahoraMs: ahora,
+    },
+    depsRefresco
+  );
+  assert.equal(resNullCoords.ok, true);
+  if (resNullCoords.ok) {
+    assert.equal(resNullCoords.data.refrescado, true);
+  }
+  assert.equal(refrescoCalls, 2);
+
+  const resVigente = await resolverDestinoRecienteCore(
+    {
+      direccion: 'Lavalle 5200',
+      lat: -27.39,
+      lng: -55.91,
+      placeId: 'ChIJ-destino-456',
+      requiereRefresco: false,
+      creadoEn: hace29Dias,
+      ahoraMs: ahora,
+    },
+    depsRefresco
+  );
+  assert.equal(resVigente.ok, true);
+  if (resVigente.ok) {
+    assert.equal(resVigente.data.refrescado, false);
+    assert.equal(resVigente.data.lat, -27.39);
+  }
+  assert.equal(refrescoCalls, 2);
+
+  const resSinCoordsNiPlace = await resolverDestinoRecienteCore(
+    {
+      direccion: 'Sin coords',
+      lat: null,
+      lng: null,
+      placeId: null,
+    },
+    depsRefresco
+  );
+  assert.equal(resSinCoordsNiPlace.ok, false);
+  if (!resSinCoordsNiPlace.ok) {
+    assert.equal(resSinCoordsNiPlace.error.code, 'COORDENADAS_NO_DISPONIBLES');
+  }
+}
+
+async function testValidacionYRegistroUsoMapsJs() {
+  assert.deepEqual(validarSolicitudUsoMapsJs({}), { ok: true, servicio: 'maps_js' });
+  assert.deepEqual(validarSolicitudUsoMapsJs({ servicio: 'maps_js' }), {
+    ok: true,
+    servicio: 'maps_js',
+  });
+  const invalido = validarSolicitudUsoMapsJs({ servicio: 'routes' });
+  assert.equal(invalido.ok, false);
+  if (!invalido.ok) {
+    assert.equal(invalido.code, 'SERVICIO_NO_PERMITIDO');
+  }
+
+  let servicioRegistrado = '';
+  let cantidadRegistrada = 0;
+  const reg = await registrarUsoServicioGoogleMaps('maps_js', 1, {
+    registrarUsoRpc: async (servicio, cantidad) => {
+      servicioRegistrado = servicio;
+      cantidadRegistrada = cantidad ?? 0;
+      return {
+        data: {
+          ok: true,
+          data: {
+            mes: '2026-12',
+            servicio: 'maps_js',
+            usos: 1,
+            umbral: 9500,
+            alcanzo_limite: false,
+            debe_avisar: false,
+            usar_google_maps: true,
+            respaldo_al_limite_gratis: true,
+            en_respaldo: false,
+          },
+        },
+        error: null,
+      };
+    },
+  });
+  assert.ok(reg);
+  assert.equal(servicioRegistrado, 'maps_js');
+  assert.equal(cantidadRegistrada, 1);
+  assert.equal(reg.servicio, 'maps_js');
+  assert.equal(reg.usos, 1);
 }
 
 async function main() {
@@ -388,6 +550,7 @@ async function main() {
   await testFallbackAutomaticoAOrs();
   await testContador9500YAvisosBrevoPush();
   await testRefresco30DiasYPlaceDetails();
+  await testValidacionYRegistroUsoMapsJs();
   console.log('OK: tests/f15-google-maps.test.ts');
 }
 

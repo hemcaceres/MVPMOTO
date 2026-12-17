@@ -1,16 +1,20 @@
 import Link from 'next/link';
 import { ErrorBanner } from '@/components/error-banner';
+import { AvisosCuentaCard } from '@/components/notificaciones/avisos-cuenta-card';
 import { obtenerConfigAdmin, obtenerUsoGoogleMapsAdmin } from '@/modules/admin/queries';
+import { obtenerEstadoPushUsuarioAction } from '@/modules/notificaciones/actions';
 import { ConfigForm } from './config-form';
 import { UsoGoogleMapsPanel } from './uso-google-maps-panel';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminConfiguracionPage() {
-  const [res, usoRes] = await Promise.all([
+  const [res, usoRes, estadoPush] = await Promise.all([
     obtenerConfigAdmin(),
     obtenerUsoGoogleMapsAdmin(),
+    obtenerEstadoPushUsuarioAction(),
   ]);
+  const pushActivo = estadoPush.ok ? estadoPush.data.activa : false;
 
   return (
     <section className="flex flex-col gap-6">
@@ -33,6 +37,8 @@ export default async function AdminConfiguracionPage() {
       ) : (
         <UsoGoogleMapsPanel uso={usoRes.data} />
       )}
+
+      <AvisosCuentaCard initialActivo={pushActivo} adminMode />
     </section>
   );
 }

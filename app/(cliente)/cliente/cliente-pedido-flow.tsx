@@ -40,6 +40,13 @@ function generarSessionToken(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+const TREINTA_DIAS_MS = 30 * 24 * 60 * 60 * 1000;
+
+function esDestinoRecienteVencido(creadoEn?: string): boolean {
+  const creadoEnMs = creadoEn ? Date.parse(creadoEn) : Number.NaN;
+  return !Number.isFinite(creadoEnMs) || Date.now() - creadoEnMs > TREINTA_DIAS_MS;
+}
+
 type Paso = 'inicio' | 'nuevo' | 'confirmar';
 
 const CHIPS_PAQUETE = ['Remedio', 'Flores', 'Repuesto', 'Comida', 'Otro'] as const;
@@ -150,8 +157,13 @@ export function ClientePedidoFlow({
   // Refrescar origen fijo de comercio si sus coordenadas vencieron (>30 días) o fueron purgadas
   useEffect(() => {
     if (rol !== 'comercio' || !comercio) return;
-    if (!comercio.requiereRefresco && comercio.lat !== null && comercio.lng !== null) return;
     if (!comercio.placeId) return;
+    const ms30Dias = 30 * 24 * 60 * 60 * 1000;
+    const coordsVencidas =
+      !comercio.coordsActualizadasAt ||
+      Number.isNaN(Date.parse(comercio.coordsActualizadasAt)) ||
+      Date.now() - Date.parse(comercio.coordsActualizadasAt) > ms30Dias;
+    if (!coordsVencidas && comercio.lat !== null && comercio.lng !== null) return;
     let cancelado = false;
     refrescarOrigenComercioSiVencidoAction().then((res) => {
       if (cancelado || !res.ok || !res.data) return;
@@ -362,7 +374,10 @@ export function ClientePedidoFlow({
     let direccionFinal = rec.direccion;
     let placeIdFinal: string | null = rec.placeId ?? null;
 
-    if (punto === null || rec.requiereRefresco) {
+    const vencidoPorEdad =
+      Boolean(rec.placeId) && esDestinoRecienteVencido(rec.creadoEn);
+
+    if (rec.requiereRefresco || punto === null || vencidoPorEdad) {
       const res = await resolverDestinoRecienteAction({
         direccion: rec.direccion,
         lat: rec.lat,

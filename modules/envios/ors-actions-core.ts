@@ -366,6 +366,66 @@ export async function obtenerDetalleLugarCore(
   }
 }
 
+export async function resolverDestinoRecienteCore(
+  input: {
+    direccion: string;
+    lat: number | null;
+    lng: number | null;
+    placeId?: string | null;
+    requiereRefresco?: boolean;
+    creadoEn?: string;
+    ahoraMs?: number;
+  },
+  deps?: ObtenerDetalleLugarDeps
+): Promise<
+  Result<{
+    direccion: string;
+    lat: number;
+    lng: number;
+    placeId: string | null;
+    refrescado: boolean;
+  }>
+> {
+  const placeId = input.placeId?.trim() || null;
+  const debeRefrescar =
+    Boolean(input.requiereRefresco) ||
+    necesitaRefrescoCoords(input.creadoEn, input.lat, input.lng, input.ahoraMs);
+
+  if (placeId && debeRefrescar) {
+    const detalle = await obtenerDetalleLugarCore({ placeId }, deps);
+    if (detalle.ok) {
+      return ok({
+        direccion: detalle.data.direccion || input.direccion,
+        lat: detalle.data.lat,
+        lng: detalle.data.lng,
+        placeId: detalle.data.placeId ?? placeId,
+        refrescado: true,
+      });
+    }
+  }
+
+  if (
+    !input.requiereRefresco &&
+    typeof input.lat === 'number' &&
+    typeof input.lng === 'number' &&
+    Number.isFinite(input.lat) &&
+    Number.isFinite(input.lng)
+  ) {
+    return ok({
+      direccion: input.direccion,
+      lat: input.lat,
+      lng: input.lng,
+      placeId,
+      refrescado: false,
+    });
+  }
+
+  return err(
+    'COORDENADAS_NO_DISPONIBLES',
+    'Esta dirección ya no tiene coordenadas guardadas. Buscala de nuevo en el mapa.'
+  );
+}
+
 export async function cotizarEnvioCore(
   input: CotizarEnvioInput,
   deps?: CotizarEnvioDeps

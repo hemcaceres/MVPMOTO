@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { registrarUsoServicioGoogleMaps } from '@/lib/google-maps/uso';
+import { registrarUsoServicioGoogleMaps, validarSolicitudUsoMapsJs } from '@/lib/google-maps/uso';
 import { createClient } from '@/lib/supabase/server';
 
 export async function POST(request: Request) {
@@ -23,21 +23,21 @@ export async function POST(request: Request) {
     body = {};
   }
 
-  const servicio = typeof body.servicio === 'string' ? body.servicio.trim() : 'maps_js';
-  if (servicio !== 'maps_js') {
+  const validacion = validarSolicitudUsoMapsJs(body);
+  if (!validacion.ok) {
     return NextResponse.json(
       {
         ok: false,
         error: {
-          code: 'SERVICIO_NO_PERMITIDO',
-          message: 'Solo se puede registrar carga de mapa JS desde el navegador.',
+          code: validacion.code,
+          message: validacion.message,
         },
       },
       { status: 400 }
     );
   }
 
-  const registro = await registrarUsoServicioGoogleMaps('maps_js', 1);
+  const registro = await registrarUsoServicioGoogleMaps(validacion.servicio, 1);
   if (!registro) {
     return NextResponse.json(
       { ok: false, error: { code: 'RPC_ERROR', message: 'No pudimos registrar el uso del mapa.' } },

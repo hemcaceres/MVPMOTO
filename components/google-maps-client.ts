@@ -35,7 +35,6 @@ declare global {
 
 const authFailureListeners = new Set<() => void>();
 let loaderPromise: Promise<GoogleMapsApi> | null = null;
-let loadRegisteredInSession = false;
 
 export function getGoogleMapsBrowserKey(): string {
   return (process.env.NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY ?? '').trim();
@@ -185,7 +184,6 @@ export function loadGoogleMapsJsApi(): Promise<GoogleMapsApi> {
 
 /**
  * Consulta si `maps_js` está habilitado en el servidor.
- * Se actualizará con la firma exacta de `@dev-be-f15` cuando publique en el tablero.
  */
 export async function fetchGoogleMapsJsEstado(): Promise<GoogleMapsClientState> {
   if (!hasGoogleMapsBrowserKey() || hasGoogleMapsAuthFailed()) {
@@ -217,10 +215,6 @@ export async function fetchGoogleMapsJsEstado(): Promise<GoogleMapsClientState> 
  * Registra una carga exitosa del mapa Google JS en el contador mensual del servidor.
  */
 export async function registrarCargaGoogleMapsJs(): Promise<void> {
-  if (loadRegisteredInSession) {
-    // Igual registramos por montaje de mapa Google; mantenemos el flag para evitar duplicados en re-renders.
-  }
-  loadRegisteredInSession = true;
   try {
     await fetch('/api/google-maps/uso', {
       method: 'POST',

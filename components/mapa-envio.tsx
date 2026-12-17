@@ -29,11 +29,13 @@ export type MapaEnvioProps = {
   usarUbicacionUsuario?: boolean;
 };
 
-type ProveedorMapa = 'google' | 'leaflet';
+type ProveedorMapa = 'cargando' | 'google' | 'leaflet';
 
 export function MapaEnvio(props: MapaEnvioProps) {
   const puedeIntentarGoogle = hasGoogleMapsBrowserKey() && !hasGoogleMapsAuthFailed();
-  const [proveedor, setProveedor] = useState<ProveedorMapa>('leaflet');
+  const [proveedor, setProveedor] = useState<ProveedorMapa>(() =>
+    puedeIntentarGoogle ? 'cargando' : 'leaflet'
+  );
 
   useEffect(() => {
     if (!puedeIntentarGoogle) return;
@@ -50,6 +52,18 @@ export function MapaEnvio(props: MapaEnvioProps) {
       cancelado = true;
     };
   }, [puedeIntentarGoogle]);
+
+  if (proveedor === 'cargando') {
+    return (
+      <div
+        role="status"
+        aria-label={props.ariaLabel ?? 'Cargando mapa'}
+        className={`flex items-center justify-center bg-surface-raised text-xs text-ink-secondary ${props.className ?? 'h-full w-full'}`}
+      >
+        Cargando mapa…
+      </div>
+    );
+  }
 
   if (proveedor === 'google') {
     return (

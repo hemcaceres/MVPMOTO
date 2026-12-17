@@ -1,5 +1,6 @@
 import type { Json } from '@/lib/database.types';
 import { createClient } from '@/lib/supabase/server';
+import { necesitaRefrescoCoords } from './ors-actions-core';
 import type {
   DestinoReciente,
   EnvioClienteResumen,
@@ -55,14 +56,20 @@ export async function obtenerDestinosRecientes(limite = 5): Promise<DestinoRecie
       if (!direccion || (!hasCoords && !placeId)) {
         return [];
       }
+      const creadoEn = typeof item.creado_en === 'string' ? item.creado_en : undefined;
+      const latNum = hasCoords ? Number(item.lat) : 0;
+      const lngNum = hasCoords ? Number(item.lng) : 0;
+      const requiereRefresco =
+        Boolean(placeId) &&
+        (!hasCoords || necesitaRefrescoCoords(creadoEn, latNum, lngNum));
       return [
         {
           direccion,
-          lat: hasCoords ? Number(item.lat) : 0,
-          lng: hasCoords ? Number(item.lng) : 0,
+          lat: latNum,
+          lng: lngNum,
           placeId,
-          requiereRefresco: !hasCoords && Boolean(placeId),
-          creadoEn: typeof item.creado_en === 'string' ? item.creado_en : undefined,
+          requiereRefresco,
+          creadoEn,
         },
       ];
     });

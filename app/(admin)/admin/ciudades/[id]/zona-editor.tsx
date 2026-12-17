@@ -121,7 +121,9 @@ export function ZonaEditor({
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const puedeIntentarGoogle = hasGoogleMapsBrowserKey() && !hasGoogleMapsAuthFailed();
-  const [proveedor, setProveedor] = useState<'google' | 'leaflet'>('leaflet');
+  const [proveedor, setProveedor] = useState<'cargando' | 'google' | 'leaflet'>(() =>
+    puedeIntentarGoogle ? 'cargando' : 'leaflet'
+  );
   const [fitTrigger, setFitTrigger] = useState(0);
 
   useEffect(() => {
@@ -416,7 +418,15 @@ export function ZonaEditor({
       )}
 
       <div className="h-[420px] w-full overflow-hidden rounded-[12px] border border-border-hairline">
-        {proveedor === 'google' ? (
+        {proveedor === 'cargando' ? (
+          <div
+            role="status"
+            aria-label="Cargando editor de mapa"
+            className="flex h-full w-full items-center justify-center bg-surface-raised text-sm text-ink-secondary"
+          >
+            Cargando mapa…
+          </div>
+        ) : proveedor === 'google' ? (
           <ZonaMapGoogle
             centro={centro}
             vertices={vertices}

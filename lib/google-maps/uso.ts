@@ -143,3 +143,19 @@ export async function registrarUsoServicioGoogleMaps(
     return null;
   }
 }
+
+export function validarSolicitudUsoMapsJs(body: {
+  servicio?: unknown;
+}):
+  | { ok: true; servicio: 'maps_js' }
+  | { ok: false; code: 'SERVICIO_NO_PERMITIDO'; message: string } {
+  const servicio = typeof body.servicio === 'string' ? body.servicio.trim() : 'maps_js';
+  if (servicio !== 'maps_js') {
+    return {
+      ok: false,
+      code: 'SERVICIO_NO_PERMITIDO',
+      message: 'Solo se puede registrar carga de mapa JS desde el navegador.',
+    };
+  }
+  return { ok: true, servicio: 'maps_js' };
+}

@@ -15,9 +15,13 @@ import { desbloquearAudio } from '@/lib/notificaciones/sonido';
 export function AvisosCuentaCard({
   initialActivo,
   riderMode = false,
+  adminMode = false,
+  description,
 }: {
   initialActivo: boolean;
   riderMode?: boolean;
+  adminMode?: boolean;
+  description?: string;
 }) {
   const [soportado, setSoportado] = useState(true);
   const [permiso, setPermiso] = useState<PermisoNotificaciones>('default');
@@ -106,11 +110,16 @@ export function AvisosCuentaCard({
             <BellOff className="h-5 w-5 text-ink-secondary" aria-hidden="true" />
           )}
           <div>
-            <h2 className="text-base font-semibold text-ink-primary">Avisos en el celular</h2>
+            <h2 className="text-base font-semibold text-ink-primary">
+              {adminMode ? 'Avisos para Administrador' : 'Avisos en el celular'}
+            </h2>
             <p className="text-xs text-ink-secondary">
-              {riderMode
-                ? 'Te avisamos cuando entra una oferta nueva o se cancela un envío.'
-                : 'Te avisamos cuando cambia el estado de tu envío.'}
+              {description ??
+                (adminMode
+                  ? 'Te avisamos cuando Google Maps alcanza el límite mensual y pasa a respaldo.'
+                  : riderMode
+                    ? 'Te avisamos cuando entra una oferta nueva o se cancela un envío.'
+                    : 'Te avisamos cuando cambia el estado de tu envío.')}
             </p>
           </div>
         </div>
