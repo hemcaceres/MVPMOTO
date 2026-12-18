@@ -29,7 +29,7 @@ declare global {
       maps?: GoogleMapsApi;
     };
     gm_authFailure?: () => void;
-    __motomandadoGmAuthFailed?: boolean;
+    __motoenviosGmAuthFailed?: boolean;
   }
 }
 
@@ -45,7 +45,7 @@ export function hasGoogleMapsBrowserKey(): boolean {
 }
 
 export function hasGoogleMapsAuthFailed(): boolean {
-  return typeof window !== 'undefined' && Boolean(window.__motomandadoGmAuthFailed);
+  return typeof window !== 'undefined' && Boolean(window.__motoenviosGmAuthFailed);
 }
 
 export function onGoogleMapsAuthFailure(listener: () => void): () => void {
@@ -57,7 +57,7 @@ export function onGoogleMapsAuthFailure(listener: () => void): () => void {
 
 function notifyAuthFailure() {
   if (typeof window !== 'undefined') {
-    window.__motomandadoGmAuthFailed = true;
+    window.__motoenviosGmAuthFailed = true;
   }
   loaderPromise = null;
   authFailureListeners.forEach((fn) => {
@@ -84,7 +84,7 @@ export function loadGoogleMapsJsApi(): Promise<GoogleMapsApi> {
     return Promise.reject(new Error('Falta NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY.'));
   }
 
-  if (window.__motomandadoGmAuthFailed) {
+  if (window.__motoenviosGmAuthFailed) {
     return Promise.reject(new Error('Google Maps browser key inválida o bloqueada.'));
   }
 
@@ -110,11 +110,11 @@ export function loadGoogleMapsJsApi(): Promise<GoogleMapsApi> {
 
   loaderPromise = new Promise<GoogleMapsApi>((resolve, reject) => {
     const existingScript = document.querySelector<HTMLScriptElement>(
-      'script[data-motomandado-google-maps="true"]'
+      'script[data-motoenvios-google-maps="true"]'
     );
 
     const finishSuccess = () => {
-      if (window.__motomandadoGmAuthFailed) {
+      if (window.__motoenviosGmAuthFailed) {
         reject(new Error('Google Maps authentication failed.'));
         return;
       }
@@ -145,7 +145,7 @@ export function loadGoogleMapsJsApi(): Promise<GoogleMapsApi> {
     script.type = 'text/javascript';
     script.async = true;
     script.defer = true;
-    script.dataset.motomandadoGoogleMaps = 'true';
+    script.dataset.motoenviosGoogleMaps = 'true';
     const params = new URLSearchParams({
       key,
       language: 'es',
