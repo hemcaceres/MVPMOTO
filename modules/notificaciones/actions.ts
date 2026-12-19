@@ -72,6 +72,8 @@ export async function registrarSuscripcionPushAction(input: {
 
   revalidatePath('/cliente/cuenta');
   revalidatePath('/motociclista/cuenta');
+  revalidatePath('/admin/cuenta');
+  revalidatePath('/admin/configuracion');
   return ok({ registrada: true });
 }
 
@@ -96,6 +98,8 @@ export async function eliminarSuscripcionPushAction(
 
   revalidatePath('/cliente/cuenta');
   revalidatePath('/motociclista/cuenta');
+  revalidatePath('/admin/cuenta');
+  revalidatePath('/admin/configuracion');
   return ok({ eliminada: true });
 }
 

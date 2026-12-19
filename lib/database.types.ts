@@ -479,13 +479,16 @@ isOneToOne: true
 { Args: { "p_disponible": boolean,"p_lat"?: number,"p_lng"?: number,"p_rumbo"?: number }; Returns: Json
                            },
 "actualizar_origen_comercio":
-{ Args: { "p_direccion": string,"p_lat": number,"p_lng": number }; Returns: Json
+{ Args: { "p_direccion": string,"p_lat": number,"p_lng": number,"p_place_id"?: string }; Returns: Json
                            },
 "admin_actualizar_ciudad":
 { Args: { "p_cargo_cancelacion_centavos": number,"p_centro_lat": number,"p_centro_lng": number,"p_ciudad_id": string,"p_franjas_criticas": Json,"p_nombre": string,"p_porcentaje_comision": number,"p_precio_minimo_centavos": number,"p_provincia": string,"p_recargo_franja_centavos": number,"p_tarifa_por_km_centavos": number,"p_zoom": number }; Returns: Json
                            },
 "admin_actualizar_config":
-{ Args: { "p_expiracion_buscando_minutos": number,"p_expiracion_pendiente_pago_minutos": number,"p_max_intentos_pin": number,"p_radio_inicial_m": number,"p_radio_paso_m": number,"p_radio_paso_minutos": number,"p_suspension_duracion_horas": number,"p_suspension_umbral_cancelaciones": number,"p_suspension_ventana_dias": number,"p_ubicacion_frescura_seg": number }; Returns: Json
+{ Args: { "p_expiracion_buscando_minutos": number,"p_expiracion_pendiente_pago_minutos": number,"p_max_intentos_pin": number,"p_radio_inicial_m": number,"p_radio_paso_m": number,"p_radio_paso_minutos": number,"p_respaldo_al_limite_gratis"?: boolean,"p_suspension_duracion_horas": number,"p_suspension_umbral_cancelaciones": number,"p_suspension_ventana_dias": number,"p_ubicacion_frescura_seg": number,"p_usar_google_maps"?: boolean }; Returns: Json
+                           },
+"admin_actualizar_google_maps_config":
+{ Args: { "p_respaldo_al_limite_gratis": boolean,"p_usar_google_maps": boolean }; Returns: Json
                            },
 "admin_actualizar_liquidacion_comercio":
 { Args: { "p_accion": string,"p_mes_inicio": string,"p_nota"?: string,"p_perfil_id": string,"p_referencia"?: string }; Returns: Json
@@ -544,6 +547,9 @@ isOneToOne: true
 "admin_obtener_resumen_operativo":
 { Args: { "p_ciudad_id"?: string }; Returns: Json
                            },
+"admin_obtener_uso_google_maps":
+{ Args: { "p_mes"?: string }; Returns: Json
+                           },
 "admin_punto_en_ciudad":
 { Args: { "p_ciudad_id": string,"p_lat": number,"p_lng": number }; Returns: Json
                            },
@@ -597,8 +603,11 @@ isOneToOne: true
 "configurar_despacho_interno":
 { Args: { "p_dispatch_secret": string,"p_dispatch_url": string }; Returns: boolean
                            },
+"consultar_servicio_google_maps":
+{ Args: { "p_mes"?: string,"p_servicio": string }; Returns: Json
+                           },
 "cotizar_envio":
-{ Args: { "p_cliente_id": string,"p_destino_direccion": string,"p_destino_lat": number,"p_destino_lng": number,"p_distancia_m": number,"p_duracion_seg": number,"p_origen_direccion": string,"p_origen_lat": number,"p_origen_lng": number,"p_ruta_geojson": Json }; Returns: Json
+{ Args: { "p_cliente_id": string,"p_destino_direccion": string,"p_destino_lat": number,"p_destino_lng": number,"p_destino_place_id"?: string,"p_distancia_m": number,"p_duracion_seg": number,"p_origen_direccion": string,"p_origen_lat": number,"p_origen_lng": number,"p_origen_place_id"?: string,"p_ruta_geojson": Json }; Returns: Json
                            },
 "crear_envio":
 { Args: { "p_cotizacion_id": string,"p_descripcion_paquete": string,"p_destinatario_nombre": string,"p_destinatario_telefono": string }; Returns: Json
@@ -672,6 +681,12 @@ isOneToOne: true
 "obtener_estado_push_usuario":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"obtener_emails_admin":
+{ Args: Record<PropertyKey, never>; Returns: { email: string; nombre: string; perfil_id: string }[]
+                           },
+"obtener_estado_google_maps":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "obtener_ganancias_motociclista":
 { Args: { "p_limite_viajes"?: number,"p_offset_viajes"?: number }; Returns: Json
                            },
@@ -707,6 +722,9 @@ isOneToOne: true
                            },
 "registrar_comercio":
 { Args: { "p_condicion_iva": string,"p_cuit": string,"p_direccion": string,"p_nombre": string,"p_nombre_comercio": string,"p_telefono": string }; Returns: Json
+                           },
+"registrar_uso_google_maps":
+{ Args: { "p_cantidad"?: number,"p_mes"?: string,"p_servicio": string }; Returns: Json
                            },
 "registrar_motociclista":
 { Args: { "p_cvu_cbu": string,"p_dni_foto_path": string,"p_dni_numero": string,"p_nombre": string,"p_telefono": string }; Returns: Json

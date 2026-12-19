@@ -13,14 +13,35 @@ export type SugerenciaDireccion = {
   lng: number;
 };
 
+export type SugerenciaDireccionPlace = {
+  id: string;
+  placeId: string | null;
+  label: string;
+  textoPrincipal?: string;
+  textoSecundario?: string;
+  lat: number | null;
+  lng: number | null;
+  proveedor: 'google' | 'ors';
+};
+
+export type DetalleDireccionPlace = {
+  placeId: string | null;
+  direccion: string;
+  lat: number;
+  lng: number;
+  proveedor: 'google' | 'ors';
+};
+
 export type CotizacionEnvio = {
   cotizacionId: string;
   origenDireccion: string;
   origenLat: number;
   origenLng: number;
+  origenPlaceId?: string | null;
   destinoDireccion: string;
   destinoLat: number;
   destinoLng: number;
+  destinoPlaceId?: string | null;
   distanciaM: number;
   duracionSeg: number;
   rutaGeojson: RutaGeoJson;
@@ -156,6 +177,8 @@ export type DestinoReciente = {
   direccion: string;
   lat: number;
   lng: number;
+  placeId?: string | null;
+  requiereRefresco?: boolean;
   creadoEn?: string;
 };
 
@@ -164,4 +187,6 @@ export type OrigenComercioInfo = {
   direccion: string;
   lat: number | null;
   lng: number | null;
+  placeId?: string | null;
+  coordsActualizadasAt?: string | null;
 };

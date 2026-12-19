@@ -232,10 +232,18 @@ export function EnvioActivoClient({
 
       <div className="relative h-[200px] w-full shrink-0">
         <MapaEnvioDynamic
-          origen={{ lat: envio.origenLat, lng: envio.origenLng }}
-          destino={{ lat: envio.destinoLat, lng: envio.destinoLng }}
+          origen={
+            typeof envio.origenLat === 'number' && typeof envio.origenLng === 'number'
+              ? { lat: envio.origenLat, lng: envio.origenLng }
+              : null
+          }
+          destino={
+            typeof envio.destinoLat === 'number' && typeof envio.destinoLng === 'number'
+              ? { lat: envio.destinoLat, lng: envio.destinoLng }
+              : null
+          }
           moto={motoPos}
-          rutaGeojson={envio.rutaGeojson}
+          rutaGeojson={envio.rutaGeojson ?? null}
           className="h-full w-full"
           ariaLabel="Mapa del envío activo"
         />

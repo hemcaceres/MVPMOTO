@@ -34,6 +34,10 @@ export function ConfigForm({ initialConfig }: { initialConfig: ConfigAdminData }
   const [ubicacionFrescuraSeg, setUbicacionFrescuraSeg] = useState(
     String(initialConfig.ubicacionFrescuraSeg)
   );
+  const [usarGoogleMaps, setUsarGoogleMaps] = useState(Boolean(initialConfig.usarGoogleMaps));
+  const [respaldoAlLimiteGratis, setRespaldoAlLimiteGratis] = useState(
+    initialConfig.respaldoAlLimiteGratis ?? true
+  );
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -55,6 +59,8 @@ export function ConfigForm({ initialConfig }: { initialConfig: ConfigAdminData }
         suspensionDuracionHoras: Number(suspensionDuracionHoras),
         maxIntentosPin: Number(maxIntentosPin),
         ubicacionFrescuraSeg: Number(ubicacionFrescuraSeg),
+        usarGoogleMaps,
+        respaldoAlLimiteGratis,
       });
 
       if (!res.ok) {
@@ -244,6 +250,49 @@ export function ConfigForm({ initialConfig }: { initialConfig: ConfigAdminData }
             className="min-h-[48px] rounded-[12px] border border-border-hairline bg-surface-base px-3 text-sm text-ink-primary"
           />
         </div>
+      </div>
+
+      <div className="flex flex-col gap-3 rounded-[12px] border border-border-hairline bg-surface-base p-4">
+        <div>
+          <h3 className="text-base font-bold text-ink-primary">Google Maps y respaldo</h3>
+          <p className="mt-0.5 text-xs text-ink-secondary">
+            Controlá si la app usa Google Maps (mapas, buscador y rutas) o OpenStreetMap / OpenRouteService.
+          </p>
+        </div>
+
+        <label className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-[12px] border border-border-hairline bg-surface-raised p-3">
+          <input
+            id="cfg-usar-google-maps"
+            type="checkbox"
+            checked={usarGoogleMaps}
+            onChange={(e) => setUsarGoogleMaps(e.target.checked)}
+            className="mt-0.5 h-5 w-5 shrink-0 accent-action-primary"
+          />
+          <span className="flex flex-col">
+            <span className="text-sm font-semibold text-ink-primary">Usar Google Maps</span>
+            <span className="text-xs text-ink-secondary">
+              Activa Google Maps JS, Places Autocomplete y Routes en toda la aplicación.
+            </span>
+          </span>
+        </label>
+
+        <label className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-[12px] border border-border-hairline bg-surface-raised p-3">
+          <input
+            id="cfg-respaldo-limite-gratis"
+            type="checkbox"
+            checked={respaldoAlLimiteGratis}
+            onChange={(e) => setRespaldoAlLimiteGratis(e.target.checked)}
+            className="mt-0.5 h-5 w-5 shrink-0 accent-action-primary"
+          />
+          <span className="flex flex-col">
+            <span className="text-sm font-semibold text-ink-primary">
+              Pasar a OpenStreetMap al llegar al límite gratis
+            </span>
+            <span className="text-xs text-ink-secondary">
+              Al alcanzar 9.500 usos mensuales en un servicio, cambia automáticamente al respaldo hasta el mes siguiente y avisa por mail y push.
+            </span>
+          </span>
+        </label>
       </div>
 
       <button

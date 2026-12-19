@@ -1,5 +1,6 @@
 import type { Json } from '@/lib/database.types';
 import { createClient } from '@/lib/supabase/server';
+import { necesitaRefrescoCoords } from './ors-actions-core';
 import type {
   DestinoReciente,
   EnvioClienteResumen,
@@ -27,6 +28,9 @@ export async function obtenerOrigenComercio(): Promise<OrigenComercioInfo | null
     direccion: row.direccion,
     lat: typeof row.lat === 'number' ? row.lat : null,
     lng: typeof row.lng === 'number' ? row.lng : null,
+    placeId: typeof row.place_id === 'string' ? row.place_id : null,
+    coordsActualizadasAt:
+      typeof row.coords_actualizadas_at === 'string' ? row.coords_actualizadas_at : null,
   };
 }
 
@@ -45,13 +49,30 @@ export async function obtenerDestinosRecientes(limite = 5): Promise<DestinoRecie
       (item): item is { [key: string]: Json | undefined } =>
         Boolean(item && typeof item === 'object' && !Array.isArray(item))
     )
-    .map((item) => ({
-      direccion: String(item.direccion ?? ''),
-      lat: Number(item.lat),
-      lng: Number(item.lng),
-      creadoEn: typeof item.creado_en === 'string' ? item.creado_en : undefined,
-    }))
-    .filter((item) => item.direccion.length > 0 && Number.isFinite(item.lat) && Number.isFinite(item.lng));
+    .flatMap((item) => {
+      const direccion = String(item.direccion ?? '');
+      const hasCoords = typeof item.lat === 'number' && typeof item.lng === 'number';
+      const placeId = typeof item.place_id === 'string' ? item.place_id : null;
+      if (!direccion || (!hasCoords && !placeId)) {
+        return [];
+      }
+      const creadoEn = typeof item.creado_en === 'string' ? item.creado_en : undefined;
+      const latNum = hasCoords ? Number(item.lat) : 0;
+      const lngNum = hasCoords ? Number(item.lng) : 0;
+      const requiereRefresco =
+        Boolean(placeId) &&
+        (!hasCoords || necesitaRefrescoCoords(creadoEn, latNum, lngNum));
+      return [
+        {
+          direccion,
+          lat: latNum,
+          lng: lngNum,
+          placeId,
+          requiereRefresco,
+          creadoEn,
+        },
+      ];
+    });
 }
 
 export async function obtenerEnvioClientePorId(

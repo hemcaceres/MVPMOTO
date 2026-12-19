@@ -7,10 +7,16 @@ import 'leaflet/dist/leaflet.css';
 import { CheckCircle2, Crosshair, RotateCcw, Trash2 } from 'lucide-react';
 import { ErrorBanner } from '@/components/error-banner';
 import {
+  fetchGoogleMapsJsEstado,
+  hasGoogleMapsAuthFailed,
+  hasGoogleMapsBrowserKey,
+} from '@/components/google-maps-client';
+import {
   actualizarZonaCiudadAdminAction,
   verificarPuntoZonaAdminAction,
 } from '@/modules/admin/actions';
 import type { PolygonGeoJson } from '@/modules/admin/types';
+import { ZonaMapGoogle } from './zona-map-google';
 
 type Vertex = { lat: number; lng: number };
 
@@ -114,6 +120,28 @@ export function ZonaEditor({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const puedeIntentarGoogle = hasGoogleMapsBrowserKey() && !hasGoogleMapsAuthFailed();
+  const [proveedor, setProveedor] = useState<'cargando' | 'google' | 'leaflet'>(() =>
+    puedeIntentarGoogle ? 'cargando' : 'leaflet'
+  );
+  const [fitTrigger, setFitTrigger] = useState(0);
+
+  useEffect(() => {
+    if (!puedeIntentarGoogle) return;
+    let cancelado = false;
+    fetchGoogleMapsJsEstado().then((estado) => {
+      if (cancelado) return;
+      if (estado.usarGoogleMaps && estado.mapsJsActivo && !hasGoogleMapsAuthFailed()) {
+        setProveedor('google');
+      } else {
+        setProveedor('leaflet');
+      }
+    });
+    return () => {
+      cancelado = true;
+    };
+  }, [puedeIntentarGoogle]);
+
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
@@ -144,8 +172,9 @@ export function ZonaEditor({
     setTestResultado(res.data.enZona);
   }
 
-  // Inicializar mapa Leaflet nativo una vez
+  // Inicializar mapa Leaflet nativo cuando proveedor === 'leaflet'
   useEffect(() => {
+    if (proveedor !== 'leaflet') return;
     const el = containerRef.current;
     if (!el || mapRef.current) return;
 
@@ -168,7 +197,7 @@ export function ZonaEditor({
     layerGroupRef.current = group;
     mapRef.current = map;
 
-    const initialVerts = geojsonToVertices(initialGeojson);
+    const initialVerts = vertices.length >= 3 ? vertices : geojsonToVertices(initialGeojson);
     if (initialVerts.length >= 3) {
       const bounds = L.latLngBounds(initialVerts.map((v) => [v.lat, v.lng]));
       map.fitBounds(bounds, { padding: [32, 32] });
@@ -187,10 +216,11 @@ export function ZonaEditor({
       mapRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [proveedor]);
 
   // Sincronizar polígono, vértices arrastrables y midpoints
   useEffect(() => {
+    if (proveedor !== 'leaflet') return;
     const group = layerGroupRef.current;
     if (!group) return;
     group.clearLayers();
@@ -252,10 +282,11 @@ export function ZonaEditor({
         });
       }
     });
-  }, [vertices, selectedIdx]);
+  }, [proveedor, vertices, selectedIdx]);
 
   // Sincronizar marcador de prueba de punto
   useEffect(() => {
+    if (proveedor !== 'leaflet') return;
     const map = mapRef.current;
     if (!map) return;
 
@@ -272,7 +303,7 @@ export function ZonaEditor({
         title: testResultado ? 'Punto dentro de zona' : 'Punto fuera de zona',
       }).addTo(map);
     }
-  }, [testLat, testLng, testResultado]);
+  }, [proveedor, testLat, testLng, testResultado]);
 
   function handleEliminarVertice() {
     if (selectedIdx === null || vertices.length <= 3) return;
@@ -293,6 +324,7 @@ export function ZonaEditor({
         { padding: [32, 32] }
       );
     }
+    setFitTrigger((n) => n + 1);
   }
 
   function handleAplicarGeojson() {
@@ -326,6 +358,7 @@ export function ZonaEditor({
           { padding: [32, 32] }
         );
       }
+      setFitTrigger((n) => n + 1);
     } catch {
       setErrorMsg('El texto ingresado no es un JSON válido.');
     }
@@ -385,12 +418,38 @@ export function ZonaEditor({
       )}
 
       <div className="h-[420px] w-full overflow-hidden rounded-[12px] border border-border-hairline">
-        <div
-          ref={containerRef}
-          className="h-full w-full"
-          role="region"
-          aria-label="Editor interactivo de polígono de zona de servicio"
-        />
+        {proveedor === 'cargando' ? (
+          <div
+            role="status"
+            aria-label="Cargando editor de mapa"
+            className="flex h-full w-full items-center justify-center bg-surface-raised text-sm text-ink-secondary"
+          >
+            Cargando mapa…
+          </div>
+        ) : proveedor === 'google' ? (
+          <ZonaMapGoogle
+            centro={centro}
+            vertices={vertices}
+            fitTrigger={fitTrigger}
+            modoProbarPunto={modoProbarPunto}
+            testLat={testLat}
+            testLng={testLng}
+            testResultado={testResultado}
+            onVerticesChange={(next) => {
+              setVertices(next);
+              setSelectedIdx(null);
+            }}
+            onProbarPunto={(lat, lng) => void probarPunto(lat, lng)}
+            onFallbackToLeaflet={() => setProveedor('leaflet')}
+          />
+        ) : (
+          <div
+            ref={containerRef}
+            className="h-full w-full"
+            role="region"
+            aria-label="Editor interactivo de polígono de zona de servicio"
+          />
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2.5">

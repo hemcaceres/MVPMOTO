@@ -325,6 +325,23 @@ export type PolygonGeoJson = {
   coordinates: number[][][];
 };
 
+export type ServicioGoogleMapsAdmin = 'maps_js' | 'autocomplete' | 'place_details' | 'routes';
+
+export type UsoServicioGoogleMapsItem = {
+  servicio: ServicioGoogleMapsAdmin;
+  usos: number;
+  umbral: number;
+  avisoEnviadoAt: string | null;
+  enRespaldo: boolean;
+};
+
+export type UsoGoogleMapsAdminData = {
+  mes: string;
+  usarGoogleMaps: boolean;
+  respaldoAlLimiteGratis: boolean;
+  servicios: UsoServicioGoogleMapsItem[];
+};
+
 export type ConfigAdminData = {
   radioInicialM: number;
   radioPasoM: number;
@@ -336,6 +353,8 @@ export type ConfigAdminData = {
   suspensionDuracionHoras: number;
   maxIntentosPin: number;
   ubicacionFrescuraSeg: number;
+  usarGoogleMaps: boolean;
+  respaldoAlLimiteGratis: boolean;
   actualizadoEn: string;
 };
 

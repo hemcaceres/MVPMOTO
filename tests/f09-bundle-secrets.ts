@@ -20,6 +20,8 @@ const SENTINELAS: Record<string, string> = {
   MP_WEBHOOK_SECRET: 'f09SentinelaMpWebhook2H6V',
   VAPID_PRIVATE_KEY: 'f09SentinelaVapidPriv5N1R',
   ORS_API_KEY: 'f09SentinelaOrsKey8T4M',
+  GOOGLE_MAPS_SERVER_KEY: 'f15SentinelaGmapsServer9P4X',
+  BREVO_API_KEY: 'f15SentinelaBrevoApi6K2M',
 };
 
 // Control positivo: un valor público (NEXT_PUBLIC_*) sí debe aparecer en el bundle,
