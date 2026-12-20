@@ -50,6 +50,13 @@ Historia de actividades, cambios, ejecuciones y revisiones de `F-15`. El estado 
 
 - **REV-F15-R02 (AC-003) — 2026-12-20 ≈15:05 UTC:** `@hemcaceres` apagó «Usar Google Maps» en el Admin; el editor de zonas de Posadas cargó con OpenStreetMap (atribución «© OpenStreetMap») y el mismo polígono (área guardada 38,80 km², igual que con Google): [ac003-respaldo-osm-editor-zonas.png](artifacts/ac003-respaldo-osm-editor-zonas.png). En Supabase remoto `config.usar_google_maps = false` (consulta de sólo lectura). El buscador de respaldo queda cubierto por `tests/f15-google-maps.test.ts`. Pendiente sólo volver a encenderlo.
 
+- **REV-F15-R02 — cierre:** `@hemcaceres` volvió a encender «Usar Google Maps» (≈15:08 UTC); `config.usar_google_maps = true` comprobado en remoto. **Cerrado.**
+- **REV-F15-R03 (AC-006) — 2026-12-20 ≈15:15 UTC**, consola de Google Cloud vista por el revisor en el Chrome de `@hemcaceres` (Claude in Chrome, sólo lectura; ninguna clave mostrada):
+  - Proyecto `motoenvios` (`motoenvios-518218`). APIs de Maps habilitadas: sólo Places API (New), Maps JavaScript API y Routes API: [ac006-apis-habilitadas.jpg](artifacts/ac006-apis-habilitadas.jpg). Las otras 23 de la lista (BigQuery, Cloud Storage, Logging, etc.) son las que Google habilita por defecto en todo proyecto nuevo, sin uso y sin clave que las alcance (ver `O07`).
+  - Claves: `servidor_motoenvios` restringida a 2 APIs y `navegador_motoenvios` restringida por URL de referencia HTTP y a 1 API, con la clave oculta: [ac006-claves-restringidas.jpg](artifacts/ac006-claves-restringidas.jpg). La del navegador sólo admite `https://app.motoenvios.com.ar/*` y sólo Maps JavaScript API: [ac006-clave-navegador-dominio.jpg](artifacts/ac006-clave-navegador-dominio.jpg).
+  - Presupuesto `AL_motoenvios`: mensual, US$1, alertas al 50, 90 y 100 %, gasto US$0, límite de inversión «No aplicable» (sin tope): [ac006-presupuesto-alerta.jpg](artifacts/ac006-presupuesto-alerta.jpg).
+  - Contraste del contador (`AC-004`): Google registra en 24 h Places 11, Maps JavaScript 8 y Routes 1; la app cuenta `autocomplete` 9 + `place_details` 2 = 11, `maps_js` 7 y `routes` 1. Coinciden salvo una carga de mapa (ver `O08`). **Cerrado.**
+
 ### Observaciones (no bloquean)
 
 - **REV-F15-O01 — Capturas fuera de lugar y con otro nombre.** Están en `artifacts/f15/` (raíz) y no en `specs/F-15/artifacts/` como pide `AGENTS.md`; la spec preveía `ac001-*-390.png`. La captura de AC-003 es anterior a la prueba (contadores en 0, avisos «Desactivados»); el conteo se confirmó en Supabase.
@@ -57,6 +64,8 @@ Historia de actividades, cambios, ejecuciones y revisiones de `F-15`. El estado 
 - **REV-F15-O03 — Mes de Google y mes de la app.** La app cuenta en hora de Buenos Aires; Google factura por mes en hora del Pacífico (unas 5 horas de diferencia). El margen de 500 lo cubre.
 - **REV-F15-O04 — Coordenadas del origen fijo de Comercio.** No las borra la tarea diaria; se refrescan con su `place_id` al usarlas si tienen más de 30 días, como dice la spec. Un Comercio inactivo conserva coordenadas viejas: revisar contra las condiciones de Google antes de producción.
 - **REV-F15-O05 — Clave de Brevo.** Ya anotado en el PR #72: vence sin uso a los 90 días; `R05` además prueba que hoy funciona.
+- **REV-F15-O07 — APIs por defecto de Google Cloud.** El proyecto tiene habilitadas además 23 APIs que Google activa por defecto (BigQuery, Cloud Storage, etc.). No tienen uso ni costo y ninguna clave las alcanza; se pueden desactivar más adelante si se quiere cumplir «sólo las necesarias» al pie de la letra.
+- **REV-F15-O08 — El contador de mapas cuenta un poco menos que Google.** Google registró 8 cargas de Maps JavaScript y la app 7 (una carga sin informar, por ejemplo al cerrar la página antes del aviso). El margen de 500 lo cubre de sobra; vigilar la diferencia si crece el uso.
 - **REV-F15-O06 — Tareas.** `T-001`, `T-002`, `T-004` y `T-005` siguen «En verificación» y `T-003` «pendiente remoto» aunque `T-008` ya las probó en remoto; actualizarlas al cerrar `R01`..`R05`.
 
 ## Lecciones registradas
