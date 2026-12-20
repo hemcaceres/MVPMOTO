@@ -203,11 +203,11 @@ Registro de decisiones importantes de alcance, arquitectura, proveedores, seguri
 
 ## DEC-26 — Cobro centralizado y pago manual a los motociclistas (`F-16`)
 - **Fecha:** 2026-12-20
-- **Estado:** Propuesta. La dirección (todo por Mercado Pago, sin efectivo, una sola cuenta de motoEnvios que cobra y desde la que se paga) la decidió `@hemcaceres` en conversación el 2026-12-20; se aprueba con la spec de `F-16`.
+- **Estado:** Aprobada por `@hemcaceres` el 2026-12-20 junto con la spec de `F-16` (PR #74).
 - **Quién decide:** `@hemcaceres`.
 - **Contexto:** hay que pagarles a los motociclistas lo que ganan por cada envío y conciliarlo con lo cobrado.
 - **Alternativas:**
   - Cobro centralizado en la cuenta de motoEnvios y transferencia a cada motociclista (manual en el piloto): simple, motoEnvios maneja los tiempos; la plata de terceros pasa por su cuenta (consultar con un contador).
   - Pago dividido de Mercado Pago (marketplace): cada moto vincula su cuenta y cobra su parte en el momento; exige cuenta de Mercado Pago a cada moto y rehacer el cobro.
   - Transferencia automática por API (Payouts de Mercado Pago): existe con guía para Argentina, pero habla de cuentas bancarias corrientes (no confirma CVU) y puede requerir habilitación comercial de la cuenta; se evalúa con la cuenta de producción.
-- **Resolución propuesta:** cobro centralizado con botón «Cerrar y pagar» por motociclista y transferencia manual en el piloto. Automatizar (incluidos cortes programados) queda para otra feature.
+- **Resolución:** cobro centralizado con botón «Cerrar y pagar» por motociclista y transferencia manual en el piloto. Automatizar (incluidos cortes programados) queda para otra feature.

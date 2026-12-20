@@ -4,7 +4,7 @@ Descomposición de la [spec](spec.md). El estado global y la siguiente acción s
 
 | ID | Resultado de la tarea | Aceptación | Comprobación y evidencia | Estado |
 |---|---|---|---|---|
-| T-001 | Respuestas de `@hemcaceres` a P-01..P-07 registradas en la spec y `DEC-26` aprobada. | Todas | PR de spec aprobado. | Respuestas registradas 2026-12-20; falta aprobación del PR #74 |
+| T-001 | Respuestas de `@hemcaceres` a P-01..P-07 registradas en la spec y `DEC-26` aprobada. | Todas | PR de spec aprobado. | Hecha 2026-12-20: spec aprobada por `@hemcaceres` (PR #74) |
 | T-002 | Migración `0033`: datos de cobro, historial de cambios, pagos (cortes) sin doble pago, RPCs de saldo, detalle, cerrar/confirmar/anular pago, conciliación y vista del Motociclista, con permisos. | AC-001..AC-006 | Pruebas técnicas en CI con datos representativos. | Pendiente |
 | T-003 | Pantalla de datos de cobro en `/motociclista/cuenta`. | AC-001 | E2E `390×844` y captura. | Pendiente |
 | T-004 | «Pagos a motociclistas»: saldo sin pagar, detalle por día, conciliación, botón «Cerrar y pagar», número de operación, anulación y CSV en `/admin/liquidaciones`. | AC-002..AC-005 | E2E `1280×800` y `390×844`, capturas. | Pendiente |
