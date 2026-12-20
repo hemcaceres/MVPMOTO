@@ -4,7 +4,7 @@ Descomposición de la [spec](spec.md). El estado global y la siguiente acción s
 
 | ID | Resultado de la tarea | Aceptación | Comprobación y evidencia | Estado |
 |---|---|---|---|---|
-| T-001 | Respuestas de `@hemcaceres` a P-01..P-06 registradas y spec aprobada. | Todas | PR de spec aprobado. | Pendiente |
+| T-001 | Respuestas de `@hemcaceres` a P-01..P-06 registradas y spec aprobada. | Todas | PR de spec aprobado. | Hecha 2026-12-20: spec aprobada por `@hemcaceres` (PR #76) |
 | T-002 | Migración `0034`: tope, estado, saldo deudor con envíos en curso, `crear_envio` con tope y bloqueo, pagos de cuenta corriente, vencimientos y avisos programados, permisos. | AC-001..AC-006 | Pruebas técnicas en CI. | Pendiente |
 | T-003 | Pedido del Comercio con aviso y pago por envío cuando corresponde. | AC-001, AC-002 | E2E `390×844` y capturas. | Pendiente |
 | T-004 | «Gasto» e inicio del Comercio: saldo, tope y «Pagar mi cuenta» con Mercado Pago. | AC-003, AC-004 | E2E y captura. | Pendiente |
