@@ -16,10 +16,10 @@
 - **Incluye:**
   1. **Saldo deudor del Comercio:** todo lo que debe y no pagó, sumando meses cerrados sin pagar y el mes en curso, contando también los envíos en curso (confirmados y todavía no terminados) por su precio, para que el tope no se pueda pasar pidiendo muchos envíos a la vez.
   2. **Tope por Comercio:** un monto máximo de saldo deudor. Valor general en Configuración y valor propio opcional para cada Comercio, editable por el Admin.
-  3. **Habilitación por Comercio:** interruptor «cuenta corriente habilitada / deshabilitada» que el Admin cambia a mano, con motivo y registro en `admin_auditoria`.
+  3. **Habilitación por Comercio:** los Comercios nuevos arrancan con la cuenta corriente deshabilitada (pagan cada envío) hasta que el Admin la habilite. Interruptor «cuenta corriente habilitada / deshabilitada» que el Admin cambia a mano, con motivo y registro en `admin_auditoria`.
   4. **Al pedir un envío:** si la cuenta corriente está habilitada y el envío entra en el tope, sigue como hoy (busca moto sin pagar). Si la cuenta está deshabilitada o el envío haría pasar el tope, el Comercio lo paga en el momento con Mercado Pago, con el mismo flujo del Particular (`F-13`): el envío espera el pago antes de buscar moto. La pantalla le explica por qué («Llegaste al tope de tu cuenta corriente» o «Tu cuenta corriente está pausada») y cuánto debe. Estos envíos pagados no suman a la cuenta corriente.
   5. **Pagar la cuenta con Mercado Pago:** en «Gasto», botón «Pagar mi cuenta» que cobra con Checkout Pro via Orders (`DEC-23`) el saldo de los meses cerrados (o el monto que elija, mayor a cero y hasta su saldo deudor). Al confirmarse el pago (webhook o conciliación de `F-13`), se registra en el libro y libera cupo en el momento; los meses que quedan cubiertos pasan a Pagado. El Admin sigue pudiendo marcar Pagado a mano (por ejemplo, si el Comercio pagó por otro medio).
-  6. **Avisos al Comercio:** en la app, siempre visible en el inicio y en «Gasto», lo acumulado, el tope y lo que le queda. Push y mail cuando su saldo deudor pasa el 80 % del tope y cuando llega al tope; mail de resumen semanal con lo acumulado y los envíos de la semana; mail cuando cierra el mes con el monto a pagar y el vencimiento; aviso cuando el Admin pausa o reactiva su cuenta corriente.
+  6. **Avisos al Comercio:** en la app, siempre visible en el inicio y en «Gasto», lo acumulado, el tope y lo que le queda. Push y mail cuando su saldo deudor pasa el 80 % del tope y cuando llega al tope; mail de resumen semanal con lo acumulado y los envíos de la semana; mail cuando cierra el mes con el monto a pagar y el vencimiento; aviso cuando el Admin pausa o reactiva su cuenta corriente. El Admin recibe push y mail cuando un Comercio llega al tope y cuando se le vence la cuenta.
   7. **Vencimiento:** cada mes cerrado vence un día fijo del mes siguiente (configurable). Si al vencer no está pagado, la cuenta corriente se pausa sola (pasa al punto 4) hasta que pague o el Admin la reactive; se avisa al Comercio y al Admin.
   8. **Panel de Admin:** en `/admin/liquidaciones` (cuentas corrientes), por Comercio: saldo deudor, tope, % usado, estado (habilitada / pausada a mano / pausada por vencimiento), último pago y acciones (cambiar tope, pausar, reactivar). Filtro «cerca del tope o vencidos».
   9. **Pruebas y documentación:** pruebas técnicas de saldo deudor (incluidos envíos en curso y pedidos simultáneos), tope, pausa, vencimiento, pago con Mercado Pago y permisos; E2E de las pantallas con capturas; prueba real en sandbox de Mercado Pago del pago de la cuenta.
@@ -86,14 +86,14 @@
 - **Dependencias:** `F-05`, `F-06`, `F-07`, `F-08`, `F-13`; se coordina con `F-16` (misma cuenta de Mercado Pago).
 - **Despliegue:** migración en Supabase remoto y despliegue manual en Amplify (`DEC-17`), confirmados por `@hemcaceres`.
 
-## Preguntas para `@hemcaceres`
+## Preguntas para `@hemcaceres` (resueltas)
 
-- **P-01 Tope general:** ¿de cuánto para el piloto? Ejemplo: $50.000 por Comercio. Podés cambiarlo después en el panel y poner otro valor a un Comercio puntual.
-- **P-02 Al llegar al tope:** ¿el Comercio sigue pidiendo pero paga cada envío con Mercado Pago (recomendado), o no puede pedir hasta pagar?
-- **P-03 Comercios nuevos:** ¿arrancan con cuenta corriente habilitada, o pagando cada envío hasta que vos la habilites a mano? Recomendado: que arranquen pagando cada envío y vos habilites a los que conocés, mientras el presupuesto sea chico.
-- **P-04 Vencimiento:** ¿qué día del mes siguiente vence el mes cerrado? Recomendado: el día 10. ¿Y que la cuenta se pause sola si no pagó al vencer? Recomendado: sí.
-- **P-05 Pago parcial o anticipado:** ¿el Comercio puede pagar cuando quiera y por el monto que quiera para liberar cupo? Recomendado: sí.
-- **P-06 Avisos:** ¿te sirven 80 % y 100 % del tope, resumen semanal los lunes y mail de cierre de mes? ¿Querés recibir vos también un aviso cuando un Comercio llega al tope o vence?
+- **P-01 Tope general — resuelta (2026-12-20):** $50.000 por Comercio en el piloto (editable en el panel, con valor propio por Comercio).
+- **P-02 Al llegar al tope — resuelta (2026-12-20):** el Comercio sigue pidiendo y paga cada envío con Mercado Pago.
+- **P-03 Comercios nuevos — resuelta (2026-12-20):** arrancan pagando cada envío con Mercado Pago; la cuenta corriente la habilita el Admin a mano.
+- **P-04 Vencimiento — resuelta (2026-12-20):** el mes cerrado vence el día 10 del mes siguiente; si no pagó, la cuenta corriente se pausa sola.
+- **P-05 Pago parcial o anticipado — resuelta (2026-12-20):** sí, el Comercio puede pagar cuando quiera y el monto que quiera para liberar cupo.
+- **P-06 Avisos — resuelta (2026-12-20):** al 80 % y al 100 % del tope, resumen semanal los lunes y mail de cierre de mes. El Admin también recibe aviso (push y mail) cuando un Comercio llega al tope y cuando se le vence la cuenta. Para el tope se cuentan también los envíos en curso.
 
 ## Antes de producción (no bloquea esta feature)
 
