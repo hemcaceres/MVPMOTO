@@ -24,7 +24,7 @@
   4. **Botón «Cerrar y pagar»:** el Admin revisa y aprieta el botón. La app **congela** ese pago (corte): guarda qué asientos entran, el monto y la hora, y desde ese momento esos viajes ya no figuran como sin pagar (no se pueden pagar dos veces). Muestra el CBU/CVU o alias y el titular con botón copiar, y el monto exacto. El Admin transfiere desde la cuenta de Mercado Pago de motoEnvios y carga el número de operación; el pago pasa a **Pagado**. Si no transfiere en el momento, el corte queda **Por transferir** hasta que cargue el número, o lo puede **anular** (con motivo) y los viajes vuelven a sin pagar. Los cortes se pueden hacer cuando se quiera, varias veces por día; no dependen de semanas ni de días cerrados.
   5. **Conciliación con Mercado Pago:** cada envío del detalle muestra el estado de su cobro según los datos que ya guarda la app (`pagos` y `reembolsos` de `F-05`/`F-13`): **Cobrado** (pago aprobado), **Reembolso parcial** o **Reembolso total** (con monto), **Cuenta corriente del Comercio** (mes pendiente, facturado o pagado) o **Sin cobro confirmado** (aviso). También avisa si un envío ya pagado al motociclista fue reembolsado después. No consulta a Mercado Pago en el momento: usa lo que ya llegó por webhook o conciliación de `F-13`. Los avisos no bloquean el botón; el Admin decide.
   6. **Saldo negativo:** si lo sin pagar da cero o negativo (por ejemplo, un ajuste en contra o un cargo de cancelación mayor que lo ganado), no se puede pagar y se muestra «saldo a favor de motoEnvios»; esos asientos siguen sin pagar y se descuentan solos del próximo pago.
-  7. **Vista del Motociclista:** en **Ganancias**, el total **sin pagar** (con los viajes que lo forman) y la lista de pagos recibidos con fecha, monto, número de operación y detalle de viajes (sin datos del cliente). Si se aprueba la pregunta P-06, también ve la comisión de cada envío.
+  7. **Vista del Motociclista:** en **Ganancias**, el total **sin pagar** (con los viajes que lo forman) y la lista de pagos recibidos con fecha, monto, número de operación y detalle de viajes (sin datos del cliente). Por cada viaje ve sólo su parte (ganancia, Plus, cargos y ajustes), como hoy: **no** ve el monto cobrado al cliente ni la comisión de motoEnvios (P-06), para que no elija viajes según la comisión.
   8. **CSV:** descarga de los pagos de un rango de fechas (nombre, titular, CBU/CVU o alias, CUIT, monto, fecha, número de operación; sin DNI) para control o para el contador.
   9. **Aviso de pago:** al cargar el número de operación, push (y mail si no tiene push activo) al Motociclista: «Te pagamos $X por tus viajes hasta el … a las …». Usa el outbox de `F-06`.
   10. **Pruebas y documentación:** pruebas técnicas de las reglas de datos (validaciones de CBU/CVU/alias/CUIT, detalle y totales, cortes sin doble pago, anulación, saldo negativo, conciliación, permisos), E2E de las pantallas nuevas con capturas, y guía corta en `docs/` de «cómo pagar a los motociclistas».
@@ -77,7 +77,7 @@
 
 - **AC-006** — Vista del Motociclista y aviso de pago:
   - Condición: Motociclista con saldo sin pagar y un pago recibido.
-    - Resultado: en Ganancias ve el total sin pagar con sus viajes y el pago recibido con fecha, monto y número de operación, sin teléfonos, PIN ni datos del cliente; no puede ver lo de otro motociclista.
+    - Resultado: en Ganancias ve el total sin pagar con sus viajes y el pago recibido con fecha, monto y número de operación, sin teléfonos, PIN, datos del cliente, monto cobrado al cliente ni comisión; no puede ver lo de otro motociclista.
   - Condición: el Admin carga el número de operación de un pago.
     - Resultado: el Motociclista recibe el push «Te pagamos …» (o mail si no tiene push activo).
 - Comprobación prevista de AC-006: prueba técnica de permisos + E2E `390×844` con captura `ac006-ganancias-moto-390.png`; push comprobado en producción.
@@ -101,15 +101,15 @@
 - **Dependencias:** `F-05`, `F-06`, `F-07`, `F-08`, `F-13`.
 - **Despliegue:** migración aplicada en Supabase remoto y despliegue manual en Amplify (`DEC-17`), confirmados por `@hemcaceres`.
 
-## Preguntas abiertas para `@hemcaceres`
+## Preguntas para `@hemcaceres`
 
-- **P-01 Cuándo pagar:** en el piloto, ¿alcanza con pagar cuando vos quieras con el botón (una o varias veces por día)? Recomendado: sí; los cortes programados (por ejemplo, mediodía y medianoche) quedan para cuando se automatice.
-- **P-02 Hasta dónde paga el botón:** ¿por defecto «todo lo sin pagar hasta ahora» o «hasta el fin de ayer» (día vencido)? Recomendado: todo lo sin pagar hasta ahora, con la opción de día vencido a mano.
+- **P-01 Cuándo pagar — resuelta (2026-12-20):** sí, en la prueba se paga con el botón cuando `@hemcaceres` quiera, sin horario fijo. Los cortes programados quedan para cuando se automatice.
+- **P-02 Hasta dónde paga el botón — resuelta (2026-12-20):** por defecto todo lo sin pagar hasta ahora, con la opción de pagar sólo hasta el fin de ayer. `@hemcaceres` pide que los movimientos del motociclista estén bien asegurados y calculados para que un botón alcance.
 - **P-03 Comisión:** ¿se mantiene un porcentaje único sobre el precio base, configurable en el panel (como hoy)? ¿qué porcentaje para el piloto?
 - **P-04 Envíos de Comercio:** el Comercio paga su cuenta corriente a fin de mes. ¿Se le paga al motociclista en el momento igual (motoEnvios adelanta la plata) o se espera a que el Comercio pague? Recomendado: pagarle igual, para que la moto no espere; el riesgo de cobro al Comercio lo asume motoEnvios.
 - **P-05 Costo de Mercado Pago:** Mercado Pago descuenta una comisión por cada cobro. ¿La absorbe motoEnvios de su comisión o se descuenta también al motociclista? Recomendado: la absorbe motoEnvios, así el monto de la moto es claro. El porcentaje exacto y los días hasta que la plata queda disponible se confirman en la cuenta de producción de motoEnvios antes de cobrar de verdad.
-- **P-06 Transparencia:** ¿el Motociclista ve la comisión de motoEnvios en el detalle de cada envío? Recomendado: sí (hoy está oculta).
-- **P-07 Comercios por Mercado Pago:** como no habrá efectivo, ¿querés que más adelante los Comercios paguen su cuenta corriente mensual con un link de Mercado Pago? Propuesta: otra feature, no ésta.
+- **P-06 Transparencia — resuelta (2026-12-20):** no. El Motociclista no ve la comisión de motoEnvios ni el monto cobrado al cliente, sólo su parte, para que no elija qué viajes tomar según la comisión.
+- **P-07 Comercios por Mercado Pago — resuelta (2026-12-20):** sí, va en otra feature.
 
 ## Antes de producción (no bloquea esta feature)
 
