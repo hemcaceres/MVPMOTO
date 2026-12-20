@@ -46,6 +46,10 @@ Historia de actividades, cambios, ejecuciones y revisiones de `F-15`. El estado 
 - **REV-F15-R04 (AC-001):** captura de la lista de sugerencias con los ejemplos de la spec («Ruiz de Montoya 963» y «Avenida Lavalle 5200»), más 6 direcciones con número de otras ciudades de la tabla (alcanza con ver la sugerencia correcta; quedarán fuera de zona). `@hemcaceres` puede aceptar en su lugar la prueba con 916/1660 y la tabla previa del 2026-12-15.
 - **REV-F15-R05 (AC-004):** con permiso de `@hemcaceres`, bajar por un momento el `umbral` de un servicio en `google_maps_uso_mensual` del mes, provocar un uso, comprobar mail, push, panel «en respaldo» y que ese servicio use OpenStreetMap, y restaurar `umbral = 9500` y `aviso_enviado_at = null`. `@hemcaceres` puede aceptar en su lugar las pruebas automáticas, sabiendo que el mail real no queda probado.
 
+### Cierre de pendientes
+
+- **REV-F15-R02 (AC-003) — 2026-12-20 ≈15:05 UTC:** `@hemcaceres` apagó «Usar Google Maps» en el Admin; el editor de zonas de Posadas cargó con OpenStreetMap (atribución «© OpenStreetMap») y el mismo polígono (área guardada 38,80 km², igual que con Google): [ac003-respaldo-osm-editor-zonas.png](artifacts/ac003-respaldo-osm-editor-zonas.png). En Supabase remoto `config.usar_google_maps = false` (consulta de sólo lectura). El buscador de respaldo queda cubierto por `tests/f15-google-maps.test.ts`. Pendiente sólo volver a encenderlo.
+
 ### Observaciones (no bloquean)
 
 - **REV-F15-O01 — Capturas fuera de lugar y con otro nombre.** Están en `artifacts/f15/` (raíz) y no en `specs/F-15/artifacts/` como pide `AGENTS.md`; la spec preveía `ac001-*-390.png`. La captura de AC-003 es anterior a la prueba (contadores en 0, avisos «Desactivados»); el conteo se confirmó en Supabase.
