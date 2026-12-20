@@ -57,6 +57,13 @@ Historia de actividades, cambios, ejecuciones y revisiones de `F-15`. El estado 
   - Presupuesto `AL_motoenvios`: mensual, US$1, alertas al 50, 90 y 100 %, gasto US$0, límite de inversión «No aplicable» (sin tope): [ac006-presupuesto-alerta.jpg](artifacts/ac006-presupuesto-alerta.jpg).
   - Contraste del contador (`AC-004`): Google registra en 24 h Places 11, Maps JavaScript 8 y Routes 1; la app cuenta `autocomplete` 9 + `place_details` 2 = 11, `maps_js` 7 y `routes` 1. Coinciden salvo una carga de mapa (ver `O08`). **Cerrado.**
 
+- **REV-F15-R05 (AC-004) — 2026-12-20 15:17–15:21 UTC**, con permiso de `@hemcaceres` (tarjeta de decisión en este hilo). Se usó `maps_js` en lugar de `routes` porque generar una ruta exige una sesión de Cliente; el mecanismo es el mismo para los cuatro servicios.
+  - Por SQL en remoto: `umbral` de `2026-12`/`maps_js` de 9.500 a 9 (`usos` = 8).
+  - Carga del editor de zonas de Posadas en el Chrome de `@hemcaceres` (sesión Admin): `usos` 9, `aviso_enviado_at` 15:18:09 UTC; una tarea `push_admin` en `tareas_salientes`, procesada por el despachador (`hecha` 15:18:17, sin error).
+  - Mail recibido en la casilla del Administrador 15:18:09 UTC, de `motoEnvios <no-responder@motoenvios.com.ar>`, asunto «[motoEnvios] Límite gratis de Google Maps alcanzado (Mapas (Maps JavaScript))», con uso 9/9 (visto por el conector de Gmail; Gmail lo clasificó en Promociones, ver `O09`).
+  - Al recargar, el editor cargó con OpenStreetMap: [ac004-limite-mapa-respaldo.jpg](artifacts/ac004-limite-mapa-respaldo.jpg). El panel de Admin mostró «En respaldo OSM», 9 de 9 y «Aviso enviado el 20/12/2026, 12:18»; los otros servicios siguieron «Normal»: [ac004-limite-panel-admin.jpg](artifacts/ac004-limite-panel-admin.jpg).
+  - Restaurado: `umbral = 9500`, `aviso_enviado_at = null`; la siguiente carga volvió a Google («Datos del mapa ©2026 Google»). La llegada de la notificación push al teléfono no se vio (sólo que la tarea quedó `hecha`). La vuelta a Google el 1.º del mes la cubren las pruebas automáticas (contador por mes). **Cerrado.**
+
 ### Observaciones (no bloquean)
 
 - **REV-F15-O01 — Capturas fuera de lugar y con otro nombre.** Están en `artifacts/f15/` (raíz) y no en `specs/F-15/artifacts/` como pide `AGENTS.md`; la spec preveía `ac001-*-390.png`. La captura de AC-003 es anterior a la prueba (contadores en 0, avisos «Desactivados»); el conteo se confirmó en Supabase.
@@ -66,6 +73,7 @@ Historia de actividades, cambios, ejecuciones y revisiones de `F-15`. El estado 
 - **REV-F15-O05 — Clave de Brevo.** Ya anotado en el PR #72: vence sin uso a los 90 días; `R05` además prueba que hoy funciona.
 - **REV-F15-O07 — APIs por defecto de Google Cloud.** El proyecto tiene habilitadas además 23 APIs que Google activa por defecto (BigQuery, Cloud Storage, etc.). No tienen uso ni costo y ninguna clave las alcanza; se pueden desactivar más adelante si se quiere cumplir «sólo las necesarias» al pie de la letra.
 - **REV-F15-O08 — El contador de mapas cuenta un poco menos que Google.** Google registró 8 cargas de Maps JavaScript y la app 7 (una carga sin informar, por ejemplo al cerrar la página antes del aviso). El margen de 500 lo cubre de sobra; vigilar la diferencia si crece el uso.
+- **REV-F15-O09 — El mail de aviso cae en Promociones.** Llegó bien autenticado pero Gmail lo clasificó como Promociones; conviene marcarlo como «Principal» o crear un filtro para no perder el aviso.
 - **REV-F15-O06 — Tareas.** `T-001`, `T-002`, `T-004` y `T-005` siguen «En verificación» y `T-003` «pendiente remoto» aunque `T-008` ya las probó en remoto; actualizarlas al cerrar `R01`..`R05`.
 
 ## Lecciones registradas
