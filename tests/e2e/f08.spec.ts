@@ -698,17 +698,18 @@ test.describe('F-08 E2E: Panel de Administrador completo (AC-001..AC-008)', () =
       expect(motoPostReact?.suspendido_hasta).toBeNull();
 
       // ---------------------------------------------------------------------
-      // 6. AC-005: Liquidaciones Motociclistas y Cuentas Corrientes Comercios
+      // 6. AC-005: Histórico semanal Motociclistas (solo lectura desde F-16) y Cuentas Corrientes Comercios
       // ---------------------------------------------------------------------
       await pageAdmin.goto(
         `/admin/liquidaciones?tab=motociclistas&desde=${fixtures.closedWeekDesde}&hasta=${fixtures.closedWeekHasta}`
       );
       await expect(pageAdmin.getByText('Moto F08 E2E').first()).toBeVisible();
-      await pageAdmin
-        .getByLabel('Referencia transferencia Moto F08 E2E')
-        .fill('TRF-F08-E2E');
-      await pageAdmin.getByRole('button', { name: 'Marcar como transferido' }).first().click();
-      await expect(pageAdmin.getByText(/Transferencia registrada para Moto F08 E2E/)).toBeVisible();
+      await expect(
+        pageAdmin.getByText(/Histórico semanal de solo lectura/i)
+      ).toBeVisible();
+      await expect(
+        pageAdmin.getByRole('button', { name: 'Marcar como transferido' })
+      ).toHaveCount(0);
 
       await pageAdmin.screenshot({
         path: path.join(ARTIFACTS_DIR, 'AC-005-admin-liquidaciones-desktop.png'),
