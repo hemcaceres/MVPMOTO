@@ -361,9 +361,12 @@ async function procesarPush(
   let hasPermanentError = false;
   let lastError = '';
 
+  const enviadasOk: string[] = [];
+
   for (const sub of suscripciones) {
     try {
       await enviarWebPush(sub, payload, WEBPUSH_TIMEOUT_MS);
+      enviadasOk.push(sub.id);
     } catch (error) {
       if (error instanceof WebPushError && error.gone) {
         await admin.rpc('invalidar_suscripcion_push', { p_suscripcion_id: sub.id });
@@ -377,6 +380,19 @@ async function procesarPush(
       hasPermanentError = true;
       lastError = error instanceof Error ? error.message : 'Error al enviar Web Push.';
     }
+  }
+
+  if (enviadasOk.length > 0) {
+    // Registro de último envío aceptado por el servicio push (best-effort: si
+    // falla no cambia el resultado de la tarea).
+    await admin
+      .from('suscripciones_push')
+      .update({ ultimo_envio_en: new Date().toISOString() })
+      .in('id', enviadasOk)
+      .then(
+        () => undefined,
+        () => undefined
+      );
   }
 
   if (hasTransientError) {

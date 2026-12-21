@@ -246,6 +246,23 @@ async function runIntegrationTests() {
   assert.equal((sinDatosRes as { ok: boolean; error: { code: string } }).ok, false);
   assert.equal((sinDatosRes as { error: { code: string } }).error.code, 'SIN_DATOS_COBRO');
 
+  // Hallazgo de T-007 en producción: el action omitía p_cvu_cbu o p_alias cuando
+  // venían vacíos y PostgREST no encontraba la función (sin default en SQL).
+  // Se envían siempre, en null si faltan: solo alias y solo CBU/CVU deben guardar.
+  const { data: soloAliasRes, error: soloAliasErr } = await moto1.client.rpc(
+    'actualizar_datos_cobro',
+    { p_cvu_cbu: null, p_alias: 'moto.solo.alias', p_titular_nombre: 'Moto Uno Titular' },
+  );
+  assert.ifError(soloAliasErr);
+  assert.equal((soloAliasRes as { ok: boolean }).ok, true, 'Solo alias debe guardar');
+
+  const { data: soloCvuRes, error: soloCvuErr } = await moto1.client.rpc(
+    'actualizar_datos_cobro',
+    { p_cvu_cbu: cvu1, p_alias: null, p_titular_nombre: 'Moto Uno Titular' },
+  );
+  assert.ifError(soloCvuErr);
+  assert.equal((soloCvuRes as { ok: boolean }).ok, true, 'Solo CBU/CVU debe guardar');
+
   // AC-001: actualización válida + historial + aislamiento RLS
   const { data: updRes } = await moto1.client.rpc('actualizar_datos_cobro', {
     p_cvu_cbu: cvu1,

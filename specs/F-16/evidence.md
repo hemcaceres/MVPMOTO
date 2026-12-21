@@ -140,6 +140,41 @@ Registro de comprobaciones para la [spec](spec.md) y sus [tareas](tasks.md). El 
 
 ## 11. Pendientes
 
-- **`T-006` (parcial):** CI `pr-checks` en GitHub Actions tras push de la remediación en PR #77.
-- **`T-007`:** Migración `0033` en Supabase remoto, despliegue manual en Amplify, carga de **nombre del titular** por motociclistas ya registrados (`REV-F16-R05`) y prueba en producción con push real (con `@hemcaceres`).
-- **`T-008` (parcial):** Re-revisión de `@hemcaceres` sobre la remediación en PR #77 y confirmación post-`T-007` antes de marcar `Verificada`.
+- **`T-006` (parcial):** CI `pr-checks` en verde en el PR de correcciones de `T-007` (§12), que además suma la suite `f16-pagos-motociclistas.test.ts` al workflow.
+- **`T-007`:** cerrada en producción (§12); falta desplegar las correcciones `ERR-F16-T07-01`/`02`/`03` y repetir la carga «solo alias» en producción.
+- **`T-008` (parcial):** revisión independiente del PR de correcciones y confirmación de `@hemcaceres` antes de marcar `Verificada`.
+
+## 12. Prueba en producción `T-007` (2026-12-21)
+
+- **Quién:** agente de `@hemcaceres` (Claude Code, sesión de revisión), con OK expreso de `@hemcaceres` para: generar códigos de acceso de las cuentas de prueba sin mandar mail (API admin de Supabase), cargar datos de cobro ficticios y registrar un pago sin transferencia real.
+- **Entorno:** `https://app.motoenvios.com.ar` (Amplify, implementación 17, `main` `74882a7`) y Supabase `xjeuzcxmiehfipkewmnu` con `0033` aplicada (md5 de las 16 funciones igual al archivo). Navegador Chromium sin pantalla en el contenedor del agente; el push lo verificó `@hemcaceres` en su celular.
+- **Cuentas:** Motociclista y Administrador de prueba de `@hemcaceres` (las únicas de esos roles en producción). Datos ficticios: titular «Moto Prueba», CVU `0000000000000000000017` (dígitos verificadores válidos, todo ceros), alias `moto.prueba`, operación `PRUEBA-T007-20261221`. No se movió dinero.
+
+| Paso | Resultado | Evidencia |
+|---|---|---|
+| Motociclista guarda **solo alias** (CBU vacío) | **Falla**: «Could not find the function public.actualizar_datos_cobro…» → `ERR-F16-T07-01` | [t007-prod-01](artifacts/t007-prod-01-solo-alias-error-390.png) |
+| Motociclista guarda CVU + alias + titular | «Datos de cobro actualizados», estado **Completos** (AC-001) | [t007-prod-02](artifacts/t007-prod-02-datos-cobro-guardados-390.png) |
+| Admin abre el detalle | Aviso «Datos de cobro cambiados el 21/12/2026, 16:31», 2 movimientos, A pagar **$ 3.925** (cobrado $ 4.300, comisión $ 375), conciliación con «Reembolso parcial» (AC-002, AC-004) | [t007-prod-03](artifacts/t007-prod-03-detalle-datos-cambiados-1280.png) |
+| «Cerrar y pagar» | Pago congelado por $ 3.925 **Por transferir**, saldo sin pagar en 0 (AC-003) | [t007-prod-04](artifacts/t007-prod-04-por-transferir-1280.png) |
+| «Confirmar pago» con número de operación | **Pagado**; aviso de cambio de datos apagado (`ERR-F16-R02` confirmado en producción) | [t007-prod-05](artifacts/t007-prod-05-pagado-1280.png) |
+| Vista del Motociclista | Pagado $ 3.925, operación visible, 2 viajes «Transferido» (AC-006) | [t007-prod-06](artifacts/t007-prod-06-ganancias-moto-390.png) |
+| Aviso «Te pagamos…» | Tarea `pago_motociclista_confirmado` **hecha** sin error con «Te pagamos $3.925 por tus viajes hasta el 21/12/2026 a las 16:32.». No llegó al celular por `ERR-F16-T07-02`; tras desactivar y activar avisos en el celular, un reenvío (clave `…:reenvio-t007-2`, 20:20 UTC) **llegó y `@hemcaceres` lo vio**. | Consultas de solo lectura a `tareas_salientes` y `suscripciones_push` |
+
+### Hallazgos de `T-007`
+
+- **`ERR-F16-T07-01` (Bloqueante para motociclistas sin CBU o sin alias):** `actualizarDatosCobroAction` enviaba `p_cvu_cbu`/`p_alias` como `undefined` cuando faltaban; el JSON los omitía y PostgREST no encontraba `actualizar_datos_cobro` (sus parámetros no tienen default). Fallaban «solo alias» y «solo CBU/CVU»; sólo funcionaba con los dos. Las pruebas de DB siempre mandaban ambos y la suite `f16-pagos-motociclistas.test.ts` no corría en CI. **Corrección:** el action manda `null` explícito, tipos de `actualizar_datos_cobro` alineados, casos «solo alias» y «solo CBU/CVU» en la suite y la suite agregada a `pr-checks`.
+- **`ERR-F16-T07-02` (Menor, afecta a `F-06`):** la tarjeta «Avisos» de Cuenta mostraba «activados» si la cuenta tenía alguna suscripción (aunque fuera de otro equipo) o si el navegador tenía una suscripción a nombre de otra cuenta que usó el mismo navegador; no la volvía a registrar y la cuenta actual no recibía nada. **Corrección:** el estado es por dispositivo; si el navegador tiene suscripción y permiso, se vuelve a registrar (el RPC ya reasigna el endpoint a la cuenta actual).
+- **`REV-F16-T07-03` (Sugerencia):** `suscripciones_push.ultimo_envio_en` nunca se actualizaba. **Corrección:** el despachador lo registra tras cada envío aceptado (sin cambiar el resultado de la tarea si falla).
+- **Observación:** el CBU guardado antes de `F-16` en la cuenta de prueba era inventado y la validación nueva lo rechazó; los motociclistas reales con CBU inválido tendrán que corregirlo al cargar el titular.
+
+### Comprobación local de las correcciones
+
+Supabase local (`0001..0033`), variables de entorno de CI (stubs del workflow), build de producción: `npm run typecheck` y `eslint` sobre los archivos tocados sin errores; `npx tsx tests/f16-pagos-motociclistas.test.ts` (unitarios + integración, con los casos nuevos) en verde; Playwright `f06.spec.ts` y `f16.spec.ts` en verde (2/2).
+
+### Datos que quedan en producción
+
+Pago de prueba `Pagado` de $ 3.925, datos de cobro ficticios en la cuenta Motociclista de prueba y dos tareas de reenvío del aviso. Las sesiones abiertas por el agente no se pudieron cerrar por API (403); se borraron sus tokens y vencen solas.
+
+### Revisión independiente `P-06` del PR de correcciones (2026-12-21)
+
+Agente revisor que no implementó los cambios, sobre `2f002f9`: «Cambios requeridos» sólo por `REV-F16-P78-01` (Bloqueante: las capturas 01 y 02 mostraban email, teléfono y DNI de la cuenta de prueba). Corregido recortando la tarjeta de datos personales y reemplazando el commit. `REV-F16-P78-03` (Sugerencia: la sincronización inicial podía pisar el resultado de Activar/Desactivar) y `REV-F16-P78-04` (formato) corregidos. `REV-F16-P78-02` (Menor, anterior a este PR, `F-06`: la reasignación de la suscripción sólo ocurre en Cuenta y al ponerse disponible) queda como seguimiento.

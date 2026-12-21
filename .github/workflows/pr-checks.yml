@@ -142,6 +142,9 @@ jobs:
       - name: Suite Google Maps, contador 9500 y borrado 30 días F-15
         run: npx tsx tests/f15-db.test.ts
 
+      - name: Suite Pagos a motociclistas F-16
+        run: npx tsx tests/f16-pagos-motociclistas.test.ts
+
       - name: Suite RLS / Storage
         run: |
           supabase db reset
