@@ -28,6 +28,7 @@ const CAMBIO_LABELS: Record<string, string> = {
   alias_anterior: 'Alias anterior',
   alias_nuevo: 'Alias nuevo',
   titular_nombre: 'Titular',
+  titular_anterior: 'Titular anterior',
   titular_nombre_anterior: 'Titular anterior',
   titular_nuevo_presente: 'Titular cargado',
   cuil_cuit: 'CUIL/CUIT',
