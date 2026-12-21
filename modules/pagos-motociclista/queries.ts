@@ -273,6 +273,8 @@ export async function obtenerDetalleSaldoMotociclistaAdmin(
     avisoCambioDatosEn:
       typeof pg.aviso_cambio_datos_en === 'string' ? pg.aviso_cambio_datos_en : null,
     cantidadViajes: Number(pg.cantidad_viajes ?? 0),
+    cantidadMovimientos:
+      typeof pg.cantidad_movimientos === 'number' ? pg.cantidad_movimientos : undefined,
     reembolsosPostPagoCount: Number(pg.reembolsos_post_pago_count ?? 0),
   }));
 

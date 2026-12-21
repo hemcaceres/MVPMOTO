@@ -1257,6 +1257,11 @@ begin
         join public.movimientos m2 on m2.id = pmm2.movimiento_id
         where pmm2.pago_id = pg.id and m2.envio_id is not null
       ),
+      'cantidad_movimientos', (
+        select count(distinct pmm2.movimiento_id)::int
+        from public.pagos_motociclista_movimientos pmm2
+        where pmm2.pago_id = pg.id
+      ),
       'reembolsos_post_pago_count', (
         select count(distinct r2.id)::int
         from public.pagos_motociclista_movimientos pmm2

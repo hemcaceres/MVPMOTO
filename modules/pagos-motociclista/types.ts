@@ -123,6 +123,7 @@ export type PagoMotociclistaAdminResumen = {
   motivoAnulacion: string | null;
   avisoCambioDatosEn: string | null;
   cantidadViajes: number;
+  cantidadMovimientos?: number;
   reembolsosPostPagoCount: number;
 };
 
