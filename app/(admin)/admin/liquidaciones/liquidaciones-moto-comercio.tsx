@@ -5,10 +5,7 @@ import { useState, useTransition } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { ErrorBanner } from '@/components/error-banner';
 import { formatArsFromCents, formatDateTimeAr } from '@/lib/format';
-import {
-  actualizarLiquidacionComercioAction,
-  marcarLiquidacionMotociclistaTransferidaAction,
-} from '@/modules/admin/actions';
+import { actualizarLiquidacionComercioAction } from '@/modules/admin/actions';
 import type {
   CuentaCorrienteComercioItem,
   LiquidacionMotociclistaItem,
@@ -24,49 +21,15 @@ export function LiquidacionesMotociclistasPanel({
   periodoHasta: string;
   items: LiquidacionMotociclistaItem[];
 }) {
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
-  const [refs, setRefs] = useState<Record<string, string>>({});
-  const [notas, setNotas] = useState<Record<string, string>>({});
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
-
-  function handleTransferir(item: LiquidacionMotociclistaItem) {
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    startTransition(async () => {
-      const res = await marcarLiquidacionMotociclistaTransferidaAction({
-        perfilId: item.perfilId,
-        periodoDesde,
-        periodoHasta,
-        referencia: refs[item.perfilId] ?? null,
-        nota: notas[item.perfilId] ?? null,
-      });
-
-      if (!res.ok) {
-        setErrorMsg(res.error.message);
-        return;
-      }
-
-      setSuccessMsg(
-        `Transferencia registrada para ${item.nombre} (${formatArsFromCents(res.data.montoCentavos)}).`
-      );
-      router.refresh();
-    });
-  }
-
   return (
     <div className="flex flex-col gap-4">
-      <ErrorBanner message={errorMsg} />
-      {successMsg && (
-        <div
-          role="status"
-          className="flex items-start gap-2.5 rounded-[12px] border border-status-success/30 bg-status-success/10 px-3.5 py-3 text-sm font-medium text-status-success"
-        >
-          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-          <span>{successMsg}</span>
-        </div>
-      )}
+      <div
+        role="note"
+        className="rounded-[12px] border border-border-hairline bg-surface-raised px-3.5 py-3 text-sm text-ink-secondary"
+      >
+        Histórico semanal de solo lectura. Los pagos nuevos se realizan desde{' '}
+        <strong className="text-ink-primary">Pagos a motociclistas</strong>.
+      </div>
 
       {items.length === 0 ? (
         <div className="rounded-[12px] border border-border-hairline bg-surface-raised p-6 text-center text-sm text-ink-secondary">
@@ -108,39 +71,6 @@ export function LiquidacionesMotociclistasPanel({
                   </p>
                 )}
               </div>
-
-              {!item.transferido && (
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <input
-                    type="text"
-                    placeholder="Referencia (opcional)"
-                    aria-label={`Referencia transferencia ${item.nombre}`}
-                    value={refs[item.perfilId] ?? ''}
-                    onChange={(e) =>
-                      setRefs((prev) => ({ ...prev, [item.perfilId]: e.target.value }))
-                    }
-                    className="min-h-[48px] rounded-[12px] border border-border-hairline bg-surface-base px-3 text-sm text-ink-primary placeholder:text-ink-disabled"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Nota (opcional)"
-                    aria-label={`Nota transferencia ${item.nombre}`}
-                    value={notas[item.perfilId] ?? ''}
-                    onChange={(e) =>
-                      setNotas((prev) => ({ ...prev, [item.perfilId]: e.target.value }))
-                    }
-                    className="min-h-[48px] rounded-[12px] border border-border-hairline bg-surface-base px-3 text-sm text-ink-primary placeholder:text-ink-disabled"
-                  />
-                  <button
-                    type="button"
-                    disabled={isPending || item.netoCentavos <= 0}
-                    onClick={() => handleTransferir(item)}
-                    className="min-h-[48px] shrink-0 rounded-[12px] bg-action-primary px-4 text-sm font-semibold text-on-action-primary transition-opacity hover:opacity-90 disabled:opacity-50"
-                  >
-                    Marcar como transferido
-                  </button>
-                </div>
-              )}
             </div>
           ))}
         </div>
