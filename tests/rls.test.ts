@@ -1631,7 +1631,7 @@ async function run() {
   // VER-F07-11: Trigger BEFORE TRUNCATE en movimientos (incluso como postgres) -> ERRCODE 42501
   let triggerBlockedTruncate = false;
   try {
-    psql(`DO $$ BEGIN TRUNCATE public.movimientos; EXCEPTION WHEN insufficient_privilege THEN RAISE EXCEPTION 'ERRCODE_42501: %', SQLERRM; END $$;`);
+    psql(`DO $$ BEGIN TRUNCATE public.movimientos CASCADE; EXCEPTION WHEN insufficient_privilege THEN RAISE EXCEPTION 'ERRCODE_42501: %', SQLERRM; END $$;`);
   } catch (err: unknown) {
     triggerBlockedTruncate = true;
     const msg = err instanceof Error ? err.message : String(err);
