@@ -165,6 +165,23 @@ export function DatosCobroForm({
         </p>
       )}
 
+      {(initialData.cvuCbu || initialData.alias) && (
+        <div className="flex flex-col gap-1 rounded-[10px] border border-border-hairline bg-surface-base px-3 py-2 text-xs text-ink-secondary">
+          {initialData.cvuCbu && (
+            <p className="break-all">
+              {initialData.tipo === 'cvu' ? 'CVU' : 'CBU'} guardado:{' '}
+              <span className="font-mono font-medium text-ink-primary">{initialData.cvuCbu}</span>
+            </p>
+          )}
+          {initialData.alias && (
+            <p className="break-all">
+              Alias guardado:{' '}
+              <span className="font-mono font-medium text-ink-primary">{initialData.alias}</span>
+            </p>
+          )}
+        </div>
+      )}
+
       <ErrorBanner message={errorMsg} />
       {successMsg && (
         <div
