@@ -112,8 +112,34 @@ Registro de comprobaciones para la [spec](spec.md) y sus [tareas](tasks.md). El 
   - `REV-F16-07` (**CERRADO**): `cantidad_movimientos` en `0033` + `types.ts`/`queries.ts`, UI muestra `Ajustes` si `cantidadViajes === 0`.
 - **Comprobado personalmente por `verifier`:** `git diff 3920f6c..aaacdb3`, `npm run typecheck` (exit 0), lectura de `evidence.md` §6–§8 e inspección visual directa de `ac002-saldo-y-detalle-1280.png`, `ac004-conciliacion-1280.png` y `ac006-ganancias-moto-390.png`.
 
-## 9. Pendientes
+## 9. Remediación de revisión de `@hemcaceres` en PR #77 (`1a2000f`, 2026-12-21)
 
-- **`T-006` (parcial):** CI `pr-checks` en GitHub Actions pendiente de push/PR autorizado.
-- **`T-007`:** Migración `0033` en Supabase remoto, despliegue manual en Amplify y prueba en producción con push real (con `@hemcaceres`).
-- **`T-008` (parcial):** Dictamen local `P-06` **`APROBADA (alcance local)`** sobre `aaacdb3`; pendiente confirmación final en PR y post-`T-007` antes de marcar `Verificada`.
+- **Commits integrados en `feat/f-16-pagos-motociclistas` @ `1a2000f`:**
+  - `2417a32` (`dev-be-f16`):
+    - **`ERR-F16-R01` (BLOQUEANTE):** filtro `not exists` contra `public.liquidaciones` (`tipo = 'motociclista'`, `transferido_en is not null`, `periodo @> (m.creado_en at time zone 'America/Argentina/Buenos_Aires')::date`) en `admin_saldos_motociclistas`, `admin_detalle_saldo_motociclista`, `admin_cerrar_pago_motociclista` y `obtener_pagos_motociclista`. `admin_marcar_liquidacion_motociclista_transferida` intacta para no romper `f08-admin.test.ts`.
+    - **`ERR-F16-R02` (MENOR):** `ultimo_cambio_datos_en` / `aviso_cambio_datos_en` solo se devuelven/guardan si `max(h.creado_en)` es posterior al último `pagado_en` de un pago `pagado`.
+    - **`ERR-F16-R03` (MENOR):** `admin_detalle_saldo_motociclista` devuelve `corte_generado_en` (`corteGeneradoEn`), y `admin_cerrar_pago_motociclista(p_perfil_id, p_hasta, p_monto_esperado_centavos)` rechaza con `MONTO_CAMBIO` si el saldo cambió.
+    - **`REV-F16-R05`:** nota `T-007` en `docs/pagos-motociclistas.md` exigiendo que los motociclistas ya registrados carguen su **nombre del titular** antes del primer pago real.
+    - 3 pruebas de integración agregadas en `tests/f16-pagos-motociclistas.test.ts` (`ERR-F16-R01..R03`).
+  - `854dc96` (`dev-fe-f16`):
+    - **`ERR-F16-R01` UI:** tab por defecto de `/admin/liquidaciones` cambiado a **`'pagos'`** («Pagos a motociclistas»); pestaña `'motociclistas'` renombrada a «Histórico semanal (solo lectura)» y `LiquidacionesMotociclistasPanel` pasado a solo lectura (sin botón «Marcar como transferido»). `tests/e2e/f08.spec.ts` AC-005 actualizado (`count() === 0` para «Marcar como transferido»).
+    - **`ERR-F16-R03` UI:** `pagos-motociclistas-panel.tsx` envía `detalle.corteGeneradoEn` (cuando `filtroHasta === 'ahora'`) y `montoEsperadoCentavos: detalle.totales.saldoSinPagarCentavos`, refrescando ante `MONTO_CAMBIO`.
+- **Nota `REV-F16-R04` (preexistente):** sin cambios en `f08.spec.ts:641` / `forzar-estado-form.tsx` (fuera del alcance de esta remediación).
+
+| Comprobación | Comando real | Esperado | Observado | Resultado | Cierra |
+|---|---|---|---|---|---|
+| ESLint + Build + Reset DB | `$env:APP_ENV="local"; npx eslint "app/(admin)/admin/liquidaciones/page.tsx" "app/(admin)/admin/liquidaciones/liquidaciones-moto-comercio.tsx" "app/(admin)/admin/liquidaciones/pagos-motociclistas-panel.tsx" "tests/e2e/f08.spec.ts" && npm run build && npx supabase db reset` | Lint, build y `0001..0033` + `seed.sql` sin errores | `Compiled successfully in 14.6s`, `Finished TypeScript in 30.7s`, `Finished supabase db reset` (exit 0) | PASS | — |
+| Suites DB y RLS | `npx tsx tests/f16-pagos-motociclistas.test.ts && npx tsx tests/f07-liquidacion.test.ts && npx tsx tests/f08-admin.test.ts && npm run test:rls` | Incluye tests `ERR-F16-R01..R03` y no-regresión completa | `[OK]` en `f16` (incl. `ERR-F16-R01..R03`), `f07`, `f08` y `test:rls` (`ERRCODE_42501` en `TRUNCATE ... CASCADE`, exit 0) | PASS | `ERR-F16-R01`, `ERR-F16-R02`, `ERR-F16-R03` |
+| E2E `f01`, `f07`, `f08`, `f16` | `$env:APP_ENV="local"; npx playwright test tests/e2e/f01.spec.ts tests/e2e/f07.spec.ts tests/e2e/f08.spec.ts tests/e2e/f16.spec.ts --config=tests/e2e/playwright.config.ts` | 6 tests E2E en verde (incluye `?tab=motociclistas` solo lectura en `f08.spec.ts` y capturas F-16) | `6 passed (1.0m)`, `EXIT_E2E=0`. `specs/F-01/artifacts`, `specs/F-07/artifacts` y `specs/F-08/artifacts` restaurados con `git checkout`. Cero procesos Next.js colgados. | PASS | `ERR-F16-R01` UI, `ERR-F16-R03` UI |
+
+## 10. Re-revisión independiente `P-06` sobre `1a2000f` (`verifier`, 2026-12-21)
+
+- **Dictamen:** **`APROBADA (alcance local / remediación PR #77)`** — `ERR-F16-R01`, `ERR-F16-R02`, `ERR-F16-R03` y `REV-F16-R05` cerrados sin bloqueantes ni regresiones.
+- **Comprobado personalmente por `verifier`:** `git diff b1c33a3..1a2000f` completo, lectura de `evidence.md` §9 y `tests/f16-pagos-motociclistas.test.ts` (incl. los 3 tests `ERR-F16-R01..R03`), `npm run typecheck` (exit 0) y `npx tsx tests/f16-pagos-motociclistas.test.ts` contra Supabase local (exit 0).
+- **Solo leído:** corrida 4 de `eslint`, `build`, `f07`/`f08`, `test:rls` y Playwright `f01`/`f07`/`f08`/`f16` de §9.
+
+## 11. Pendientes
+
+- **`T-006` (parcial):** CI `pr-checks` en GitHub Actions tras push de la remediación en PR #77.
+- **`T-007`:** Migración `0033` en Supabase remoto, despliegue manual en Amplify, carga de **nombre del titular** por motociclistas ya registrados (`REV-F16-R05`) y prueba en producción con push real (con `@hemcaceres`).
+- **`T-008` (parcial):** Re-revisión de `@hemcaceres` sobre la remediación en PR #77 y confirmación post-`T-007` antes de marcar `Verificada`.
