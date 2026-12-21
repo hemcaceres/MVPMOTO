@@ -556,6 +556,7 @@ export async function obtenerConfigAdmin(): Promise<Result<ConfigAdminData>> {
     ubicacionFrescuraSeg: Number(d.ubicacion_frescura_seg ?? 0),
     usarGoogleMaps: Boolean(d.usar_google_maps),
     respaldoAlLimiteGratis: d.respaldo_al_limite_gratis !== false,
+    costoMpPorcentaje: Number(d.costo_mp_porcentaje ?? 0),
     actualizadoEn: String(d.actualizado_en ?? ''),
   });
 }

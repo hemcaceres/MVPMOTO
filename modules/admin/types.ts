@@ -355,6 +355,7 @@ export type ConfigAdminData = {
   ubicacionFrescuraSeg: number;
   usarGoogleMaps: boolean;
   respaldoAlLimiteGratis: boolean;
+  costoMpPorcentaje: number;
   actualizadoEn: string;
 };
 

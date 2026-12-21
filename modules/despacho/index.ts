@@ -5,6 +5,7 @@ import {
   type PushNotificationPayload,
 } from '@/integrations/webpush';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { enviarEmailTransaccional } from '@/modules/notificaciones/email';
 import type {
   DespacharOutboxOptions,
   DespachoResumen,
@@ -309,6 +310,38 @@ async function procesarPush(
   }
 
   if (!suscripciones || suscripciones.length === 0) {
+    if (tarea.tipo === 'pago_motociclista_confirmado') {
+      const { data: emails, error: emailErr } = await admin.rpc('obtener_email_perfil', {
+        p_perfil_id: tarea.destinatario_id,
+      });
+      const dest = !emailErr && Array.isArray(emails) && emails.length > 0 ? emails[0] : null;
+      if (dest && typeof dest.email === 'string' && dest.email.trim().length > 0) {
+        const payload = sanitizePushPayload(tarea.payload);
+        const mailRes = await enviarEmailTransaccional({
+          to: [{ email: dest.email.trim(), name: String(dest.nombre ?? 'Motociclista') }],
+          subject: payload.titulo,
+          textContent: `${payload.cuerpo}\n\nPodés ver el detalle en tu sección Ganancias.`,
+          htmlContent: `<div style="font-family:sans-serif;line-height:1.5;color:#111827;"><h2 style="margin:0 0 8px;">${payload.titulo}</h2><p>${payload.cuerpo}</p><p>Podés ver el detalle en tu sección <strong>Ganancias</strong>.</p></div>`,
+        });
+        if (!mailRes.ok && mailRes.transient) {
+          const { data: failRes } = await admin.rpc('fallar_tarea_saliente', {
+            p_tarea_id: tarea.id,
+            p_error: mailRes.motivo ?? 'Error transitorio al enviar mail de pago.',
+            p_reintentable: true,
+          });
+          const estado =
+            failRes && typeof failRes === 'object' && 'estado' in failRes
+              ? String((failRes as { estado?: unknown }).estado)
+              : 'pendiente';
+          if (estado === 'fallida') {
+            resumen.fallidas += 1;
+          } else {
+            resumen.reintentadas += 1;
+          }
+          return;
+        }
+      }
+    }
     await admin.rpc('completar_tarea_saliente', { p_tarea_id: tarea.id });
     resumen.completadas += 1;
     return;
