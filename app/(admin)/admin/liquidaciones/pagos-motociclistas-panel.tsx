@@ -370,7 +370,7 @@ export function PagosMotociclistasPanel({
     if (filtroHasta === 'fecha' && /^\d{4}-\d{2}-\d{2}$/.test(fechaHasta)) {
       return new Date(`${fechaHasta}T23:59:59.999-03:00`).toISOString();
     }
-    return null;
+    return detalle?.corteGeneradoEn ?? null;
   }
 
   function handleCerrarPago() {
@@ -382,10 +382,14 @@ export function PagosMotociclistasPanel({
       const res = await cerrarPagoMotociclistaAction({
         perfilId: detalle.perfilId,
         hastaIso: getHastaIsoForCerrar(),
+        montoEsperadoCentavos: detalle.totales.saldoSinPagarCentavos,
       });
 
       if (!res.ok) {
         setErrorMsg(res.error.message);
+        if (res.error.code === 'MONTO_CAMBIO') {
+          router.refresh();
+        }
         return;
       }
 

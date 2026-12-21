@@ -30,7 +30,7 @@ type TabKey = 'pagos' | 'motociclistas' | 'comercios' | 'ajustes' | 'reembolsos'
 
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: 'pagos', label: 'Pagos a motociclistas' },
-  { key: 'motociclistas', label: 'Ganancias Motociclistas' },
+  { key: 'motociclistas', label: 'Histórico semanal (solo lectura)' },
   { key: 'comercios', label: 'Cuentas Corrientes Comercios' },
   { key: 'ajustes', label: 'Ajustes manuales' },
   { key: 'reembolsos', label: 'Reembolsos' },
@@ -64,7 +64,7 @@ export default async function AdminLiquidacionesPage({
   }>;
 }) {
   const sp = await searchParams;
-  const tab: TabKey = TABS.some((t) => t.key === sp.tab) ? (sp.tab as TabKey) : 'motociclistas';
+  const tab: TabKey = TABS.some((t) => t.key === sp.tab) ? (sp.tab as TabKey) : 'pagos';
   const periodoDesde = sp.desde?.trim() || null;
   const periodoHasta = sp.hasta?.trim() || null;
   const soloPendientes = sp.soloPendientes === '1';
