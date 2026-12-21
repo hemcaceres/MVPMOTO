@@ -282,6 +282,7 @@ export async function obtenerDetalleSaldoMotociclistaAdmin(
     perfilId: String(d.perfil_id ?? id),
     nombre: String(d.nombre ?? ''),
     hasta: String(d.hasta ?? ''),
+    corteGeneradoEn: String(d.corte_generado_en ?? d.hasta ?? ''),
     datosCobro: parseDatosCobro(d.datos_cobro),
     ultimoCambioDatosEn:
       typeof d.ultimo_cambio_datos_en === 'string' ? d.ultimo_cambio_datos_en : null,

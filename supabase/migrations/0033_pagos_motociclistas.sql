@@ -708,6 +708,14 @@ begin
         where pm.movimiento_id = m.id
           and pm.activo = true
       )
+      and not exists (
+        select 1
+        from public.liquidaciones l
+        where l.perfil_id = m.perfil_id
+          and l.tipo = 'motociclista'
+          and l.transferido_en is not null
+          and l.periodo @> (m.creado_en at time zone 'America/Argentina/Buenos_Aires')::date
+      )
   ),
   envios_unicos as (
     select
@@ -870,7 +878,23 @@ begin
         'cuil_cuit', mp.cuil_cuit
       ),
       'ultimo_cambio_datos_en', (
-        select max(h.creado_en)
+        select case
+          when max(h.creado_en) is not null
+            and (
+              select max(pm.pagado_en)
+              from public.pagos_motociclista pm
+              where pm.perfil_id = p.id
+                and pm.estado = 'pagado'
+            ) is distinct from max(h.creado_en)
+            and max(h.creado_en) > coalesce((
+              select max(pm.pagado_en)
+              from public.pagos_motociclista pm
+              where pm.perfil_id = p.id
+                and pm.estado = 'pagado'
+            ), '-infinity'::timestamptz)
+          then max(h.creado_en)
+          else null
+        end
         from public.motociclistas_datos_cobro_historial h
         where h.perfil_id = p.id
       ),
@@ -961,9 +985,20 @@ begin
 
   select * into v_priv from public.motociclistas_privado where perfil_id = p_perfil_id;
 
-  select max(creado_en) into v_ultimo_cambio
-  from public.motociclistas_datos_cobro_historial
-  where perfil_id = p_perfil_id;
+  select case
+    when max(h.creado_en) is not null
+      and max(h.creado_en) > coalesce((
+        select max(pm.pagado_en)
+        from public.pagos_motociclista pm
+        where pm.perfil_id = p_perfil_id
+          and pm.estado = 'pagado'
+      ), '-infinity'::timestamptz)
+    then max(h.creado_en)
+    else null
+  end
+  into v_ultimo_cambio
+  from public.motociclistas_datos_cobro_historial h
+  where h.perfil_id = p_perfil_id;
 
   with movs_sin_pagar as (
     select
@@ -984,6 +1019,14 @@ begin
         from public.pagos_motociclista_movimientos pm
         where pm.movimiento_id = m.id
           and pm.activo = true
+      )
+      and not exists (
+        select 1
+        from public.liquidaciones l
+        where l.perfil_id = m.perfil_id
+          and l.tipo = 'motociclista'
+          and l.transferido_en is not null
+          and l.periodo @> (m.creado_en at time zone 'America/Argentina/Buenos_Aires')::date
       )
   ),
   por_envio as (
@@ -1287,6 +1330,7 @@ begin
       'perfil_id', v_perfil.id,
       'nombre', v_perfil.nombre,
       'hasta', v_corte,
+      'corte_generado_en', v_corte,
       'datos_cobro', jsonb_build_object(
         'completos', (v_priv.cvu_cbu is not null or v_priv.alias is not null) and char_length(trim(coalesce(v_priv.titular_nombre, ''))) > 0,
         'tipo', case
@@ -1313,10 +1357,13 @@ $$;
 revoke all on function public.admin_detalle_saldo_motociclista(uuid, timestamptz) from public, anon;
 grant execute on function public.admin_detalle_saldo_motociclista(uuid, timestamptz) to authenticated;
 
--- 13. RPC Admin: admin_cerrar_pago_motociclista(p_perfil_id, p_hasta)
+-- 13. RPC Admin: admin_cerrar_pago_motociclista(p_perfil_id, p_hasta, p_monto_esperado_centavos)
+drop function if exists public.admin_cerrar_pago_motociclista(uuid, timestamptz);
+
 create or replace function public.admin_cerrar_pago_motociclista(
   p_perfil_id uuid,
-  p_hasta timestamptz default null
+  p_hasta timestamptz default null,
+  p_monto_esperado_centavos bigint default null
 )
 returns jsonb
 language plpgsql
@@ -1403,6 +1450,14 @@ begin
       from public.pagos_motociclista_movimientos pm
       where pm.movimiento_id = m.id
         and pm.activo = true
+    )
+    and not exists (
+      select 1
+      from public.liquidaciones l
+      where l.perfil_id = m.perfil_id
+        and l.tipo = 'motociclista'
+        and l.transferido_en is not null
+        and l.periodo @> (m.creado_en at time zone 'America/Argentina/Buenos_Aires')::date
     );
 
   if v_mov_ids is null or array_length(v_mov_ids, 1) is null then
@@ -1426,9 +1481,27 @@ begin
     );
   end if;
 
-  select max(creado_en) into v_ultimo_cambio
-  from public.motociclistas_datos_cobro_historial
-  where perfil_id = p_perfil_id;
+  if p_monto_esperado_centavos is not null and v_saldo <> p_monto_esperado_centavos then
+    return jsonb_build_object(
+      'ok', false,
+      'error', jsonb_build_object('code', 'MONTO_CAMBIO', 'message', 'El saldo cambió desde que abriste el detalle. Actualizá la vista antes de cerrar el pago.')
+    );
+  end if;
+
+  select case
+    when max(h.creado_en) is not null
+      and max(h.creado_en) > coalesce((
+        select max(pm.pagado_en)
+        from public.pagos_motociclista pm
+        where pm.perfil_id = p_perfil_id
+          and pm.estado = 'pagado'
+      ), '-infinity'::timestamptz)
+    then max(h.creado_en)
+    else null
+  end
+  into v_ultimo_cambio
+  from public.motociclistas_datos_cobro_historial h
+  where h.perfil_id = p_perfil_id;
 
   insert into public.pagos_motociclista (
     perfil_id,
@@ -1497,8 +1570,8 @@ begin
 end;
 $$;
 
-revoke all on function public.admin_cerrar_pago_motociclista(uuid, timestamptz) from public, anon;
-grant execute on function public.admin_cerrar_pago_motociclista(uuid, timestamptz) to authenticated;
+revoke all on function public.admin_cerrar_pago_motociclista(uuid, timestamptz, bigint) from public, anon;
+grant execute on function public.admin_cerrar_pago_motociclista(uuid, timestamptz, bigint) to authenticated;
 
 -- 14. RPC Admin: admin_confirmar_pago_motociclista(p_pago_id, p_referencia)
 create or replace function public.admin_confirmar_pago_motociclista(
@@ -1858,6 +1931,14 @@ begin
       from public.pagos_motociclista_movimientos pm
       where pm.movimiento_id = m.id
         and pm.activo = true
+    )
+    and not exists (
+      select 1
+      from public.liquidaciones l
+      where l.perfil_id = m.perfil_id
+        and l.tipo = 'motociclista'
+        and l.transferido_en is not null
+        and l.periodo @> (m.creado_en at time zone 'America/Argentina/Buenos_Aires')::date
     );
 
   select
@@ -1892,6 +1973,14 @@ begin
         from public.pagos_motociclista_movimientos pm
         where pm.movimiento_id = m.id
           and pm.activo = true
+      )
+      and not exists (
+        select 1
+        from public.liquidaciones l
+        where l.perfil_id = m.perfil_id
+          and l.tipo = 'motociclista'
+          and l.transferido_en is not null
+          and l.periodo @> (m.creado_en at time zone 'America/Argentina/Buenos_Aires')::date
       )
     order by m.creado_en desc
     limit 100

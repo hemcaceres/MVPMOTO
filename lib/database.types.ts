@@ -518,7 +518,7 @@ isOneToOne: true
 { Args: { "p_motivo": string,"p_pago_id": string }; Returns: Json
                            },
 "admin_cerrar_pago_motociclista":
-{ Args: { "p_hasta"?: string,"p_perfil_id": string }; Returns: Json
+{ Args: { "p_hasta"?: string,"p_monto_esperado_centavos"?: number,"p_perfil_id": string }; Returns: Json
                            },
 "admin_confirmar_pago_motociclista":
 { Args: { "p_pago_id": string,"p_referencia": string }; Returns: Json

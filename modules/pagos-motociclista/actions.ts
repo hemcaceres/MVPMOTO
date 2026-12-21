@@ -92,6 +92,7 @@ export async function actualizarDatosCobroAction(input: {
 export async function cerrarPagoMotociclistaAction(input: {
   perfilId: string;
   hastaIso?: string | null;
+  montoEsperadoCentavos?: number | null;
 }): Promise<Result<CerrarPagoResult>> {
   const perfilId = input.perfilId.trim();
   if (!perfilId) {
@@ -102,6 +103,10 @@ export async function cerrarPagoMotociclistaAction(input: {
   const { data, error } = await supabase.rpc('admin_cerrar_pago_motociclista', {
     p_perfil_id: perfilId,
     p_hasta: input.hastaIso?.trim() || undefined,
+    p_monto_esperado_centavos:
+      typeof input.montoEsperadoCentavos === 'number'
+        ? Math.round(input.montoEsperadoCentavos)
+        : undefined,
   });
 
   if (error) {

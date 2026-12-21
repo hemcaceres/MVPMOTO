@@ -131,6 +131,7 @@ export type DetalleSaldoMotociclistaAdminData = {
   perfilId: string;
   nombre: string;
   hasta: string;
+  corteGeneradoEn: string;
   datosCobro: DatosCobroResumen;
   ultimoCambioDatosEn: string | null;
   asientos: AsientoSaldoAdminItem[];

@@ -12,6 +12,8 @@ Antes de cerrar un pago, el motociclista debe completar sus datos de cobro en **
 
 El Administrador **no** puede editar los datos de cobro del motociclista. Si el motociclista los cambia, el sistema guarda la fecha y el valor anterior enmascarado y muestra el aviso **«datos de cobro cambiados el …»** antes del próximo pago.
 
+> **Nota de despliegue (`T-007`):** los motociclistas ya registrados antes de `F-16` deben ingresar y guardar su **nombre del titular** en `/motociclista/cuenta` antes del primer pago real; si no lo cargaron, «Cerrar y pagar» devuelve **sin datos de cobro**.
+
 ## 2. Revisar el saldo sin pagar
 
 Ingresá a **Admin → Liquidaciones (`/admin/liquidaciones`) → Pagos a motociclistas**:

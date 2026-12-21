@@ -394,6 +394,131 @@ async function runIntegrationTests() {
   assert.equal((expRes as { ok: boolean }).ok, true);
   assert.ok(!JSON.stringify(expRes).toLowerCase().includes('dni'));
 
+  // ERR-F16-R02: tras confirmar el pago, ultimo_cambio_datos_en vuelve a null hasta un cambio nuevo
+  const { data: detDespuesPago } = await adminUser.client.rpc('admin_detalle_saldo_motociclista', {
+    p_perfil_id: moto1.id,
+  });
+  assert.equal((detDespuesPago as { ok: boolean }).ok, true);
+  assert.equal(
+    (detDespuesPago as { data: { ultimo_cambio_datos_en: string | null } }).data.ultimo_cambio_datos_en,
+    null,
+    'ERR-F16-R02: el aviso de cambio de datos debe apagarse luego de pagar'
+  );
+
+  // Un cambio nuevo vuelve a encender ultimo_cambio_datos_en
+  const { data: updRes2 } = await moto1.client.rpc('actualizar_datos_cobro', {
+    p_cvu_cbu: cvu1,
+    p_alias: 'moto.uno.nuevo',
+    p_titular_nombre: 'Moto Uno Titular',
+    p_cuil_cuit: cuil1,
+  });
+  assert.equal((updRes2 as { ok: boolean }).ok, true);
+  const { data: detNuevoCambio } = await adminUser.client.rpc('admin_detalle_saldo_motociclista', {
+    p_perfil_id: moto1.id,
+  });
+  assert.ok(
+    (detNuevoCambio as { data: { ultimo_cambio_datos_en: string | null } }).data.ultimo_cambio_datos_en,
+    'ERR-F16-R02: un cambio posterior al pago debe volver a mostrar el aviso'
+  );
+
+  // ERR-F16-R03: corte_generado_en y validación p_monto_esperado_centavos (MONTO_CAMBIO)
+  const { data: ajR03a } = await adminUser.client.rpc('admin_crear_ajuste_movimiento', {
+    p_perfil_id: moto1.id,
+    p_sentido: 'haber',
+    p_monto_centavos: 100000,
+    p_nota: 'Ajuste R03 antes del detalle',
+  });
+  assert.equal((ajR03a as { ok: boolean }).ok, true);
+
+  const { data: detR03 } = await adminUser.client.rpc('admin_detalle_saldo_motociclista', {
+    p_perfil_id: moto1.id,
+  });
+  const corteGen = (detR03 as { data: { corte_generado_en: string; totales: { saldo_sin_pagar_centavos: number } } }).data.corte_generado_en;
+  assert.ok(corteGen, 'admin_detalle_saldo_motociclista debe devolver corte_generado_en');
+
+  // Movimiento posterior al corte_generado_en no entra si se respeta p_hasta
+  const { data: ajR03b } = await adminUser.client.rpc('admin_crear_ajuste_movimiento', {
+    p_perfil_id: moto1.id,
+    p_sentido: 'haber',
+    p_monto_centavos: 50000,
+    p_nota: 'Ajuste R03 posterior al detalle',
+  });
+  assert.equal((ajR03b as { ok: boolean }).ok, true);
+
+  const { data: cierreMontoMal } = await adminUser.client.rpc('admin_cerrar_pago_motociclista', {
+    p_perfil_id: moto1.id,
+    p_hasta: null,
+    p_monto_esperado_centavos: 100000,
+  });
+  assert.equal((cierreMontoMal as { ok: boolean }).ok, false);
+  assert.equal((cierreMontoMal as { error: { code: string } }).error.code, 'MONTO_CAMBIO');
+
+  const { data: cierreExacto } = await adminUser.client.rpc('admin_cerrar_pago_motociclista', {
+    p_perfil_id: moto1.id,
+    p_hasta: corteGen,
+    p_monto_esperado_centavos: 100000,
+  });
+  assert.equal((cierreExacto as { ok: boolean }).ok, true);
+  assert.equal(
+    (cierreExacto as { data: { monto_centavos: number } }).data.monto_centavos,
+    100000,
+    'ERR-F16-R03: no debe incluir movimientos posteriores a corte_generado_en'
+  );
+
+  // ERR-F16-R01: asientos cubiertos por liquidación semanal ya transferida quedan excluidos de F-16
+  await moto2.client.rpc('actualizar_datos_cobro', {
+    p_cvu_cbu: cvu2,
+    p_alias: 'moto.dos.f16',
+    p_titular_nombre: 'Moto Dos Titular',
+    p_cuil_cuit: cuil1,
+  });
+  const fechaSemanaPasadaIso = '2026-12-09T15:00:00.000Z';
+  const { error: insMovErr } = await adminSvc.from('movimientos').insert({
+    perfil_id: moto2.id,
+    tipo: 'ajuste',
+    sentido: 'haber',
+    monto_centavos: 75000,
+    nota: 'Ajuste semana ya transferida R01',
+    creado_en: fechaSemanaPasadaIso,
+  });
+  assert.ifError(insMovErr);
+
+  const { error: insLiqErr } = await adminSvc.from('liquidaciones').insert({
+    perfil_id: moto2.id,
+    tipo: 'motociclista',
+    periodo: '[2026-12-07,2026-12-14)',
+    monto_centavos: 75000,
+    transferido_en: '2026-12-15T12:00:00.000Z',
+    referencia: 'TRANSF-HIST-R01',
+  });
+  assert.ifError(insLiqErr);
+
+  const { data: saldosR01 } = await adminUser.client.rpc('admin_saldos_motociclistas');
+  const itemsR01 = ((saldosR01 as { data?: { items?: Array<{ perfil_id: string }> } }).data?.items ?? []);
+  assert.equal(
+    itemsR01.some((i) => i.perfil_id === moto2.id),
+    false,
+    'ERR-F16-R01: moto2 con todo en liquidación semanal transferida no debe aparecer en admin_saldos_motociclistas'
+  );
+  const { data: detR01 } = await adminUser.client.rpc('admin_detalle_saldo_motociclista', {
+    p_perfil_id: moto2.id,
+  });
+  assert.equal(
+    (detR01 as { data: { totales: { saldo_sin_pagar_centavos: number } } }).data.totales.saldo_sin_pagar_centavos,
+    0,
+    'ERR-F16-R01: detalle debe excluir asiento de liquidación semanal transferida'
+  );
+  const { data: cerrarR01 } = await adminUser.client.rpc('admin_cerrar_pago_motociclista', {
+    p_perfil_id: moto2.id,
+  });
+  assert.equal((cerrarR01 as { ok: boolean }).ok, false);
+  const { data: vistaMoto2R01 } = await moto2.client.rpc('obtener_pagos_motociclista');
+  assert.equal(
+    (vistaMoto2R01 as { data: { saldo_sin_pagar_centavos: number } }).data.saldo_sin_pagar_centavos,
+    0,
+    'ERR-F16-R01: obtener_pagos_motociclista debe excluir asiento de liquidación semanal transferida'
+  );
+
   console.log('[OK] Tests de integración F-16 aprobados contra Supabase local.');
 }
 
