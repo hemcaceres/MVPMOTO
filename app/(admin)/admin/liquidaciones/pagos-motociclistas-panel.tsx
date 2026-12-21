@@ -111,43 +111,43 @@ function ConciliacionBadge({
   switch (estado) {
     case 'cobrado':
       return (
-        <span className="rounded-full bg-status-success/15 px-2 py-0.5 text-[11px] font-semibold text-status-success">
+        <span className="inline-flex items-center rounded-full bg-status-success/15 px-2 py-0.5 text-[11px] font-semibold text-status-success">
           Cobrado
         </span>
       );
     case 'reembolso_parcial':
       return (
-        <span className="rounded-full bg-status-warning/25 px-2 py-0.5 text-[11px] font-semibold text-on-status-warning">
+        <span className="inline-flex items-center rounded-full bg-status-warning/25 px-2 py-0.5 text-[11px] font-semibold text-on-status-warning">
           Reembolso parcial {formatArsFromCents(reembolsoCentavos)}
         </span>
       );
     case 'reembolso_total':
       return (
-        <span className="rounded-full bg-status-error/15 px-2 py-0.5 text-[11px] font-semibold text-status-error">
+        <span className="inline-flex items-center rounded-full bg-status-error/15 px-2 py-0.5 text-[11px] font-semibold text-status-error">
           Reembolso total {formatArsFromCents(reembolsoCentavos)}
         </span>
       );
     case 'cc_pendiente':
       return (
-        <span className="rounded-full border border-border-hairline bg-surface-base px-2 py-0.5 text-[11px] font-semibold text-ink-secondary">
+        <span className="inline-flex items-center rounded-full border border-border-hairline bg-surface-base px-2 py-0.5 text-[11px] font-semibold text-ink-secondary">
           Cuenta corriente: pendiente
         </span>
       );
     case 'cc_facturado':
       return (
-        <span className="rounded-full border border-border-hairline bg-surface-base px-2 py-0.5 text-[11px] font-semibold text-ink-primary">
+        <span className="inline-flex items-center rounded-full border border-border-hairline bg-surface-base px-2 py-0.5 text-[11px] font-semibold text-ink-primary">
           Cuenta corriente: facturado
         </span>
       );
     case 'cc_pagado':
       return (
-        <span className="rounded-full bg-status-success/15 px-2 py-0.5 text-[11px] font-semibold text-status-success">
+        <span className="inline-flex items-center rounded-full bg-status-success/15 px-2 py-0.5 text-[11px] font-semibold text-status-success">
           Cuenta corriente: pagado
         </span>
       );
     case 'sin_cobro_confirmado':
       return (
-        <span className="rounded-full bg-status-error/15 px-2 py-0.5 text-[11px] font-semibold text-status-error">
+        <span className="inline-flex items-center rounded-full bg-status-error/15 px-2 py-0.5 text-[11px] font-semibold text-status-error">
           Sin cobro confirmado
         </span>
       );
@@ -196,7 +196,8 @@ function PagoPorTransferirCard({
             Por transferir
           </span>
           <p className="mt-1 text-xs text-ink-secondary">
-            Cerrado el {formatDateTimeAr(pago.creadoEn)} hs · {pago.cantidadViajes} mov.
+            Cerrado el {formatDateTimeAr(pago.creadoEn)} hs ·{' '}
+            {pago.cantidadViajes > 0 ? `${pago.cantidadViajes} mov.` : 'Ajustes'}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -936,7 +937,7 @@ export function PagosMotociclistasPanel({
                       <p className="mt-1 text-ink-secondary">
                         {pg.pagadoEn ? `${formatDateTimeAr(pg.pagadoEn)} hs` : '-'}
                         {pg.referenciaOperacion ? ` · Op. ${pg.referenciaOperacion}` : ''}
-                        {` · ${pg.cantidadViajes} mov.`}
+                        {` · ${pg.cantidadViajes > 0 ? `${pg.cantidadViajes} mov.` : 'Ajustes'}`}
                       </p>
                       {pg.reembolsosPostPagoCount > 0 && (
                         <p className="mt-1 font-semibold text-status-error">
