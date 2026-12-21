@@ -194,6 +194,33 @@ export async function activarAvisosPush(options?: {
   }
 }
 
+/**
+ * REV-F06-P79-02: vuelve a registrar una suscripción que el navegador YA tiene, a
+ * nombre de la cuenta actual. A diferencia de `activarAvisosPush`, nunca registra
+ * el service worker, nunca pide permiso y nunca llama a `pushManager.subscribe()`:
+ * si en el medio la persona tocó «Desactivar» o «Salir», no se crea otra.
+ */
+export async function reRegistrarSuscripcionExistente(
+  subscription: PushSubscription
+): Promise<boolean> {
+  try {
+    const json = subscription.toJSON();
+    const endpoint = subscription.endpoint;
+    const p256dh = json.keys?.p256dh ?? '';
+    const auth = json.keys?.auth ?? '';
+    if (!endpoint || !p256dh || !auth) return false;
+    const res = await registrarSuscripcionPushAction({
+      endpoint,
+      p256dh,
+      auth,
+      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : null,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function desactivarAvisosPush(): Promise<{
   ok: boolean;
   mensaje?: string;

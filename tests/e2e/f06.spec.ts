@@ -167,6 +167,7 @@ async function installPushAndAudioMocks(
 
     const state = {
       requestPermissionCalls: 0,
+      subscribeCalls: 0,
       vibrateCalls: [] as Array<number | number[]>,
       audioOscillatorCalls: 0,
     };
@@ -221,6 +222,7 @@ async function installPushAndAudioMocks(
         return saved ? (buildSub(saved) as unknown as PushSubscription) : null;
       };
       PushManager.prototype.subscribe = async function () {
+        state.subscribeCalls += 1;
         const endpoint = `https://push.stub.motomandado.test/ok/${opts.endpointId}`;
         window.sessionStorage.setItem(STORAGE_KEY_SUB, endpoint);
         return buildSub(endpoint) as unknown as PushSubscription;
@@ -885,22 +887,23 @@ test.describe('F-06 — Outbox, Web Push VAPID, /sw.js, sonido/vibración y reem
   // cerrar sesión no llegó) y entra la cuenta B. Al cargar cualquier pantalla
   // autenticada, la suscripción del navegador pasa a B sin abrir Cuenta.
   test('Reasignación de la suscripción push al cambiar de cuenta en el mismo navegador', async ({ browser }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(150_000);
     const admin = getAdminClient();
     const ts = Date.now();
     const endpoint = `https://push.stub.motomandado.test/ok/reasignar-${ts}`;
+    const emailA = `e2e-f06-reasig-a-${ts}@motomandado.test`;
+    const emailB = `e2e-f06-reasig-b-${ts}@motomandado.test`;
 
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    const page = await context.newPage();
-    await mockOsmTiles(page);
-    await installPushAndAudioMocks(page, { permissionToGrant: 'granted', endpointId: `reasignar-${ts}` });
-
-    // Cuenta A activa avisos en Cuenta.
-    await registrarParticularE2E(page, `e2e-f06-reasig-a-${ts}@motomandado.test`);
-    await page.goto('/cliente/cuenta');
-    await page.getByRole('button', { name: 'Activar avisos' }).click();
-    await expect(page.getByText('Avisos activados en este dispositivo.')).toBeVisible();
-
+    const idPorEmail = async (email: string): Promise<string> => {
+      for (let pagina = 1; pagina <= 50; pagina += 1) {
+        const { data, error } = await admin.auth.admin.listUsers({ page: pagina, perPage: 200 });
+        if (error) throw error;
+        const u = data.users.find((x) => x.email === email);
+        if (u) return u.id;
+        if (data.users.length < 200) break;
+      }
+      throw new Error(`No se encontró el usuario ${email}`);
+    };
     const perfilDeEndpoint = async () => {
       const { data } = await admin
         .from('suscripciones_push')
@@ -908,25 +911,68 @@ test.describe('F-06 — Outbox, Web Push VAPID, /sw.js, sonido/vibración y reem
         .eq('endpoint', endpoint);
       return data ?? [];
     };
+    // REV-F06-P79-03: la sincronización nunca pide permiso ni crea suscripciones.
+    const contadores = async () =>
+      page.evaluate(() => {
+        const m = (window as unknown as {
+          __f06Mocks: { requestPermissionCalls: number; subscribeCalls: number };
+        }).__f06Mocks;
+        return { permiso: m.requestPermissionCalls, subscribe: m.subscribeCalls };
+      });
+
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await mockOsmTiles(page);
+    await installPushAndAudioMocks(page, { permissionToGrant: 'granted', endpointId: `reasignar-${ts}` });
+
+    // Cuenta A activa avisos en Cuenta.
+    await registrarParticularE2E(page, emailA);
+    await page.goto('/cliente/cuenta');
+    await page.getByRole('button', { name: 'Activar avisos' }).click();
+    await expect(page.getByText('Avisos activados en este dispositivo.')).toBeVisible();
     await expect.poll(async () => (await perfilDeEndpoint()).length, { timeout: 15_000 }).toBe(1);
-    const perfilA = (await perfilDeEndpoint())[0].perfil_id;
+    const perfilA = await idPorEmail(emailA);
+    expect((await perfilDeEndpoint())[0].perfil_id).toBe(perfilA);
+
+    // A vuelve a cargar su inicio: la sincronización la marca como hecha en esta
+    // pestaña (es el estado que dejaba sin cubrir REV-F06-P79-01).
+    await page.goto('/cliente');
+    await expect
+      .poll(
+        async () =>
+          page.evaluate((id) => {
+            const claves = Object.keys(window.sessionStorage);
+            return claves.some(
+              (k) => k.startsWith('push-sincronizado') && (k.includes(id) || window.sessionStorage.getItem(k) === id)
+            );
+          }, perfilA),
+        { timeout: 15_000 }
+      )
+      .toBe(true);
 
     // Sesión de A perdida sin baja de la suscripción (cookies borradas, el
     // navegador conserva la suscripción y el permiso).
     await context.clearCookies();
 
     // Cuenta B entra y sólo ve su inicio: no abre Cuenta.
-    const emailB = `e2e-f06-reasig-b-${ts}@motomandado.test`;
     await registrarParticularE2E(page, emailB);
-    const { data: usuarios } = await admin.auth.admin.listUsers({ perPage: 1000 });
-    const perfilB = usuarios.users.find((u) => u.email === emailB);
-    expect(perfilB?.id, 'perfil B creado').toBeTruthy();
-    expect(perfilB!.id).not.toBe(perfilA);
-
+    const perfilB = await idPorEmail(emailB);
+    expect(perfilB).not.toBe(perfilA);
     await expect
       .poll(async () => (await perfilDeEndpoint())[0]?.perfil_id, { timeout: 15_000 })
-      .toBe(perfilB!.id);
+      .toBe(perfilB);
     expect((await perfilDeEndpoint())[0].activa).toBe(true);
+    expect(await contadores()).toEqual({ permiso: 0, subscribe: 0 });
+
+    // REV-F06-P79-01: vuelve A en la misma pestaña, otra vez sin «Salir».
+    await context.clearCookies();
+    await loginWithMailpitOtp(page, emailA);
+    await expect(page).toHaveURL(/\/cliente$/);
+    await expect
+      .poll(async () => (await perfilDeEndpoint())[0]?.perfil_id, { timeout: 15_000 })
+      .toBe(perfilA);
+    expect(await contadores()).toEqual({ permiso: 0, subscribe: 0 });
+    expect(await perfilDeEndpoint()).toHaveLength(1);
 
     await context.close();
   });

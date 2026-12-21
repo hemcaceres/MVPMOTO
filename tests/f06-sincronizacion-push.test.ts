@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import {
-  claveSincronizacionPush,
+  CLAVE_ULTIMA_CUENTA_SINCRONIZADA,
   debeSincronizarPush,
   leerSincronizado,
   limpiarSincronizaciones,
   marcarSincronizado,
 } from '../lib/notificaciones/sincronizacion-push';
 
-// REV-F16-P78-02: re-registro de la suscripción push una vez por sesión y por cuenta.
+// REV-F16-P78-02 / REV-F06-P79-01: re-registro de la suscripción push cuando cambia
+// la cuenta de la pestaña.
 
 class MemStorage {
   private m = new Map<string, string>();
@@ -34,24 +35,33 @@ assert.equal(debeSincronizarPush({ ...base, soporta: false }), false, 'sin sopor
 assert.equal(debeSincronizarPush({ ...base, permiso: 'default' }), false, 'sin permiso no (nunca pide permiso)');
 assert.equal(debeSincronizarPush({ ...base, permiso: 'denied' }), false, 'bloqueado no');
 assert.equal(debeSincronizarPush({ ...base, haySuscripcionLocal: false }), false, 'sin suscripción local no crea una');
-assert.equal(debeSincronizarPush({ ...base, yaSincronizadoEnSesion: true }), false, 'una vez por sesión');
+assert.equal(debeSincronizarPush({ ...base, yaSincronizadoEnSesion: true }), false, 'misma cuenta ya sincronizada no repite');
 
 const store = new MemStorage();
 store.setItem('otra-clave', 'x');
+store.setItem('push-sincronizado:viejo', '1'); // formato anterior
 assert.equal(leerSincronizado('A', store), false);
 marcarSincronizado('A', store);
-assert.equal(leerSincronizado('A', store), true);
-assert.equal(leerSincronizado('B', store), false, 'otra cuenta en el mismo navegador vuelve a sincronizar');
+assert.equal(leerSincronizado('A', store), true, 'A ya sincronizada en esta pestaña');
+
+// A -> B: B sincroniza.
+assert.equal(leerSincronizado('B', store), false, 'otra cuenta en la misma pestaña vuelve a sincronizar');
 marcarSincronizado('B', store);
+assert.equal(leerSincronizado('B', store), true);
+
+// B -> A sin «Salir» (REV-F06-P79-01): A debe volver a sincronizar.
+assert.equal(leerSincronizado('A', store), false, 'A -> B -> A: al volver A se sincroniza de nuevo');
+marcarSincronizado('A', store);
+assert.equal(store.getItem(CLAVE_ULTIMA_CUENTA_SINCRONIZADA), 'A');
+
 limpiarSincronizaciones(store);
-assert.equal(leerSincronizado('A', store), false, 'al cerrar sesión se limpia A');
-assert.equal(leerSincronizado('B', store), false, 'al cerrar sesión se limpia B');
+assert.equal(leerSincronizado('A', store), false, 'al cerrar sesión se limpia');
+assert.equal(store.getItem('push-sincronizado:viejo'), null, 'limpia el formato anterior');
 assert.equal(store.getItem('otra-clave'), 'x', 'no toca otras claves');
-assert.ok(claveSincronizacionPush('A').startsWith('push-sincronizado:'));
 
 // Sin almacenamiento disponible (modo privado): no rompe.
 assert.equal(leerSincronizado('A', null), false);
 marcarSincronizado('A', null);
 limpiarSincronizaciones(null);
 
-console.log('[OK] F-06 sincronización de suscripción push por sesión (REV-F16-P78-02).');
+console.log('[OK] F-06 sincronización de suscripción push por cambio de cuenta (REV-F16-P78-02, REV-F06-P79-01).');

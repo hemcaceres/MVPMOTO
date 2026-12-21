@@ -7,6 +7,7 @@ import {
   desactivarAvisosPush,
   obtenerPermisoNotificaciones,
   obtenerSuscripcionActual,
+  reRegistrarSuscripcionExistente,
   soportaWebPush,
   type PermisoNotificaciones,
 } from '@/lib/notificaciones/push-client';
@@ -54,8 +55,7 @@ export function AvisosCuentaCard({
       // registrar: el RPC reasigna el endpoint a la cuenta actual.
       let activoAqui = false;
       if (sub && perm === 'granted') {
-        const res = await activarAvisosPush({ solicitarPermiso: false });
-        activoAqui = res.ok;
+        activoAqui = await reRegistrarSuscripcionExistente(sub);
       }
       if (!cancelado) {
         setSoportado(true);
