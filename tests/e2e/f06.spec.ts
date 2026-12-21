@@ -880,4 +880,54 @@ test.describe('F-06 — Outbox, Web Push VAPID, /sw.js, sonido/vibración y reem
     await contextPart.close();
     await contextMoto.close();
   });
+
+  // REV-F16-P78-02: la cuenta A deja su suscripción en el navegador (la baja al
+  // cerrar sesión no llegó) y entra la cuenta B. Al cargar cualquier pantalla
+  // autenticada, la suscripción del navegador pasa a B sin abrir Cuenta.
+  test('Reasignación de la suscripción push al cambiar de cuenta en el mismo navegador', async ({ browser }) => {
+    test.setTimeout(120_000);
+    const admin = getAdminClient();
+    const ts = Date.now();
+    const endpoint = `https://push.stub.motomandado.test/ok/reasignar-${ts}`;
+
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await mockOsmTiles(page);
+    await installPushAndAudioMocks(page, { permissionToGrant: 'granted', endpointId: `reasignar-${ts}` });
+
+    // Cuenta A activa avisos en Cuenta.
+    await registrarParticularE2E(page, `e2e-f06-reasig-a-${ts}@motomandado.test`);
+    await page.goto('/cliente/cuenta');
+    await page.getByRole('button', { name: 'Activar avisos' }).click();
+    await expect(page.getByText('Avisos activados en este dispositivo.')).toBeVisible();
+
+    const perfilDeEndpoint = async () => {
+      const { data } = await admin
+        .from('suscripciones_push')
+        .select('perfil_id, activa')
+        .eq('endpoint', endpoint);
+      return data ?? [];
+    };
+    await expect.poll(async () => (await perfilDeEndpoint()).length, { timeout: 15_000 }).toBe(1);
+    const perfilA = (await perfilDeEndpoint())[0].perfil_id;
+
+    // Sesión de A perdida sin baja de la suscripción (cookies borradas, el
+    // navegador conserva la suscripción y el permiso).
+    await context.clearCookies();
+
+    // Cuenta B entra y sólo ve su inicio: no abre Cuenta.
+    const emailB = `e2e-f06-reasig-b-${ts}@motomandado.test`;
+    await registrarParticularE2E(page, emailB);
+    const { data: usuarios } = await admin.auth.admin.listUsers({ perPage: 1000 });
+    const perfilB = usuarios.users.find((u) => u.email === emailB);
+    expect(perfilB?.id, 'perfil B creado').toBeTruthy();
+    expect(perfilB!.id).not.toBe(perfilA);
+
+    await expect
+      .poll(async () => (await perfilDeEndpoint())[0]?.perfil_id, { timeout: 15_000 })
+      .toBe(perfilB!.id);
+    expect((await perfilDeEndpoint())[0].activa).toBe(true);
+
+    await context.close();
+  });
 });

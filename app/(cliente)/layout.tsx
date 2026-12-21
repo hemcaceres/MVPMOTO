@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { MobileShell, type NavItem } from '@/components/app-shell';
+import { SincronizarPushSesion } from '@/components/notificaciones/sincronizar-push-sesion';
 import { obtenerEstadoCuenta, rutaInicioPorRol } from '@/modules/cuentas/queries';
 
 export const dynamic = 'force-dynamic';
@@ -32,5 +33,10 @@ export default async function ClienteLayout({
     { href: '/cliente/cuenta', label: 'Cuenta', icon: 'user' },
   ];
 
-  return <MobileShell navItems={navItems}>{children}</MobileShell>;
+  return (
+    <MobileShell navItems={navItems}>
+      <SincronizarPushSesion perfilId={estado.perfil.id} />
+      {children}
+    </MobileShell>
+  );
 }

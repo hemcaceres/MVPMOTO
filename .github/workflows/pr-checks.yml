@@ -47,6 +47,8 @@ jobs:
         run: npx tsx tests/f13-mp-orders.test.ts
       - name: F-15 adaptadores, respaldo y alertas de Google Maps (T-001, T-004, T-005)
         run: npx tsx tests/f15-google-maps.test.ts
+      - name: F-06 sincronización de suscripción push por sesión (REV-F16-P78-02)
+        run: npx tsx tests/f06-sincronizacion-push.test.ts
       - name: F-11 landing (build estático y pruebas)
         run: node landing/build.mjs && node landing/test.mjs
 
