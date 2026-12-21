@@ -28,6 +28,15 @@ const FORBIDDEN_PAYLOAD_KEYS = new Set([
   'cvu_cbu',
 ]);
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -321,7 +330,7 @@ async function procesarPush(
           to: [{ email: dest.email.trim(), name: String(dest.nombre ?? 'Motociclista') }],
           subject: payload.titulo,
           textContent: `${payload.cuerpo}\n\nPodés ver el detalle en tu sección Ganancias.`,
-          htmlContent: `<div style="font-family:sans-serif;line-height:1.5;color:#111827;"><h2 style="margin:0 0 8px;">${payload.titulo}</h2><p>${payload.cuerpo}</p><p>Podés ver el detalle en tu sección <strong>Ganancias</strong>.</p></div>`,
+          htmlContent: `<div style="font-family:sans-serif;line-height:1.5;color:#111827;"><h2 style="margin:0 0 8px;">${escapeHtml(payload.titulo)}</h2><p>${escapeHtml(payload.cuerpo)}</p><p>Podés ver el detalle en tu sección <strong>Ganancias</strong>.</p></div>`,
         });
         if (!mailRes.ok && mailRes.transient) {
           const { data: failRes } = await admin.rpc('fallar_tarea_saliente', {
