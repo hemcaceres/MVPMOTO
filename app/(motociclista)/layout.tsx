@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { MobileShell, type NavItem } from '@/components/app-shell';
+import { SincronizarPushSesion } from '@/components/notificaciones/sincronizar-push-sesion';
 import { obtenerEstadoCuenta, rutaInicioPorRol } from '@/modules/cuentas/queries';
 
 export const dynamic = 'force-dynamic';
@@ -31,6 +32,7 @@ export default async function MotociclistaLayout({
 
   return (
     <MobileShell navItems={navItems} riderMode>
+      <SincronizarPushSesion perfilId={estado.perfil.id} />
       {children}
     </MobileShell>
   );

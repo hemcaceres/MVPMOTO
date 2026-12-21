@@ -178,3 +178,7 @@ Pago de prueba `Pagado` de $ 3.925, datos de cobro ficticios en la cuenta Motoci
 ### Revisión independiente `P-06` del PR de correcciones (2026-12-21)
 
 Agente revisor que no implementó los cambios, sobre `2f002f9`: «Cambios requeridos» sólo por `REV-F16-P78-01` (Bloqueante: las capturas 01 y 02 mostraban email, teléfono y DNI de la cuenta de prueba). Corregido recortando la tarjeta de datos personales y reemplazando el commit. `REV-F16-P78-03` (Sugerencia: la sincronización inicial podía pisar el resultado de Activar/Desactivar) y `REV-F16-P78-04` (formato) corregidos. `REV-F16-P78-02` (Menor, anterior a este PR, `F-06`: la reasignación de la suscripción sólo ocurre en Cuenta y al ponerse disponible) queda como seguimiento.
+
+### Seguimiento `REV-F16-P78-02` (2026-12-21)
+
+Corregido en el PR siguiente: `SincronizarPushSesion` en los layouts de Admin, Cliente y Motociclista vuelve a registrar, una vez por sesión y por cuenta, la suscripción que el navegador ya tiene (sólo con permiso concedido; nunca pide permiso ni crea suscripciones). Cerrar sesión limpia esa marca. Pruebas: `tests/f06-sincronizacion-push.test.ts` (unitaria, en `pr-checks`) y la E2E «Reasignación de la suscripción push al cambiar de cuenta en el mismo navegador» en `f06.spec.ts`, que falla sin la corrección (la suscripción queda a nombre de la cuenta anterior) y pasa con ella. Local: `typecheck`, `eslint`, las 14 E2E y `f06` + `f01` tras agregar la nueva en verde.

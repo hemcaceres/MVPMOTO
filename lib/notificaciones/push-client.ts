@@ -4,6 +4,7 @@ import {
   eliminarSuscripcionPushAction,
   registrarSuscripcionPushAction,
 } from '@/modules/notificaciones/actions';
+import { limpiarSincronizaciones } from './sincronizacion-push';
 
 export type PermisoNotificaciones = NotificationPermission | 'unsupported';
 
@@ -217,6 +218,7 @@ export async function desactivarAvisosPush(): Promise<{
 }
 
 export async function bajaPushAntesDeCerrarSesion(): Promise<void> {
+  limpiarSincronizaciones();
   const tarea = (async () => {
     const subscription = await obtenerSuscripcionActual();
     if (!subscription) return;

@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { AdminShell, type NavItem } from '@/components/app-shell';
+import { SincronizarPushSesion } from '@/components/notificaciones/sincronizar-push-sesion';
 import { obtenerEstadoCuenta, rutaInicioPorRol } from '@/modules/cuentas/queries';
 
 export const dynamic = 'force-dynamic';
@@ -35,6 +36,7 @@ export default async function AdminLayout({
 
   return (
     <AdminShell navItems={navItems} adminName={estado.perfil.nombre}>
+      <SincronizarPushSesion perfilId={estado.perfil.id} />
       {children}
     </AdminShell>
   );
