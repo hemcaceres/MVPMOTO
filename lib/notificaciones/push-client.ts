@@ -4,7 +4,7 @@ import {
   eliminarSuscripcionPushAction,
   registrarSuscripcionPushAction,
 } from '@/modules/notificaciones/actions';
-import { limpiarSincronizaciones } from './sincronizacion-push';
+import { controlBajasPush, limpiarSincronizaciones } from './sincronizacion-push';
 
 export type PermisoNotificaciones = NotificationPermission | 'unsupported';
 
@@ -199,22 +199,42 @@ export async function activarAvisosPush(options?: {
  * nombre de la cuenta actual. A diferencia de `activarAvisosPush`, nunca registra
  * el service worker, nunca pide permiso y nunca llama a `pushManager.subscribe()`:
  * si en el medio la persona tocó «Desactivar» o «Salir», no se crea otra.
+ *
+ * REV-F06-P80-02: tampoco re-activa en la base una suscripción que se está dando
+ * de baja. No arranca con una baja en curso, confirma que el navegador sigue
+ * teniendo el mismo endpoint y, si una baja empezó mientras viajaba el registro,
+ * la compensa (salvo que el navegador vuelva a tener ese endpoint).
  */
 export async function reRegistrarSuscripcionExistente(
   subscription: PushSubscription
 ): Promise<boolean> {
+  const captura = controlBajasPush.capturar();
   try {
     const json = subscription.toJSON();
     const endpoint = subscription.endpoint;
     const p256dh = json.keys?.p256dh ?? '';
     const auth = json.keys?.auth ?? '';
     if (!endpoint || !p256dh || !auth) return false;
+
+    const actual = await obtenerSuscripcionActual();
+    if (!controlBajasPush.puedeRegistrar(captura) || actual?.endpoint !== endpoint) {
+      return false;
+    }
+
     const res = await registrarSuscripcionPushAction({
       endpoint,
       p256dh,
       auth,
       userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : null,
     });
+
+    if (controlBajasPush.huboBajaDesde(captura)) {
+      const ahora = await obtenerSuscripcionActual();
+      if (ahora?.endpoint !== endpoint) {
+        await eliminarSuscripcionPushAction(endpoint).catch(() => undefined);
+      }
+      return false;
+    }
     return res.ok;
   } catch {
     return false;
@@ -225,6 +245,7 @@ export async function desactivarAvisosPush(): Promise<{
   ok: boolean;
   mensaje?: string;
 }> {
+  const terminarBaja = controlBajasPush.iniciarBaja();
   try {
     const subscription = await obtenerSuscripcionActual();
     const endpoint = subscription?.endpoint ?? null;
@@ -241,19 +262,26 @@ export async function desactivarAvisosPush(): Promise<{
     return { ok: true };
   } catch {
     return { ok: false, mensaje: 'No pudimos desactivar los avisos.' };
+  } finally {
+    terminarBaja();
   }
 }
 
 export async function bajaPushAntesDeCerrarSesion(): Promise<void> {
   limpiarSincronizaciones();
+  const terminarBaja = controlBajasPush.iniciarBaja();
   const tarea = (async () => {
-    const subscription = await obtenerSuscripcionActual();
-    if (!subscription) return;
-    const endpoint = subscription.endpoint;
-    await Promise.allSettled([
-      eliminarSuscripcionPushAction(endpoint),
-      subscription.unsubscribe(),
-    ]);
+    try {
+      const subscription = await obtenerSuscripcionActual();
+      if (!subscription) return;
+      const endpoint = subscription.endpoint;
+      await Promise.allSettled([
+        eliminarSuscripcionPushAction(endpoint),
+        subscription.unsubscribe(),
+      ]);
+    } finally {
+      terminarBaja();
+    }
   })();
 
   await Promise.race([

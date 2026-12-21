@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   CLAVE_ULTIMA_CUENTA_SINCRONIZADA,
+  crearControlBajasPush,
   debeSincronizarPush,
   leerSincronizado,
   limpiarSincronizaciones,
@@ -64,4 +65,31 @@ assert.equal(leerSincronizado('A', null), false);
 marcarSincronizado('A', null);
 limpiarSincronizaciones(null);
 
-console.log('[OK] F-06 sincronización de suscripción push por cambio de cuenta (REV-F16-P78-02, REV-F06-P79-01).');
+// REV-F06-P80-02: el re-registro no compite con «Desactivar»/«Salir».
+{
+  const c = crearControlBajasPush();
+  const cap = c.capturar();
+  assert.equal(c.puedeRegistrar(cap), true, 'sin bajas se puede re-registrar');
+  assert.equal(c.huboBajaDesde(cap), false);
+
+  // Baja en curso al momento de registrar: no se registra.
+  const fin = c.iniciarBaja();
+  assert.equal(c.puedeRegistrar(c.capturar()), false, 'con una baja en curso no se registra');
+  assert.equal(c.puedeRegistrar(cap), false, 'una baja posterior a la captura invalida el registro');
+  assert.equal(c.huboBajaDesde(cap), true, 'la baja durante el registro obliga a compensar');
+  fin();
+  fin(); // idempotente: no deja el contador negativo
+  const cap2 = c.capturar();
+  assert.equal(c.puedeRegistrar(cap2), true, 'terminada la baja, un re-registro nuevo puede seguir');
+  assert.equal(c.puedeRegistrar(cap), false, 'el re-registro viejo sigue invalidado');
+
+  // Dos bajas solapadas: hasta que terminen ambas no se registra.
+  const f1 = c.iniciarBaja();
+  const f2 = c.iniciarBaja();
+  f1();
+  assert.equal(c.puedeRegistrar(c.capturar()), false, 'queda otra baja en curso');
+  f2();
+  assert.equal(c.puedeRegistrar(c.capturar()), true);
+}
+
+console.log('[OK] F-06 sincronización de suscripción push por cambio de cuenta (REV-F16-P78-02, REV-F06-P79-01, REV-F06-P80-02).');

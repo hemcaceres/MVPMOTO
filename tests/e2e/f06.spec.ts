@@ -160,6 +160,13 @@ async function installPushAndAudioMocks(
   await page.addInitScript((opts) => {
     const STORAGE_KEY_PERM = '__f06_mock_notif_perm';
     const STORAGE_KEY_SUB = '__f06_mock_push_sub';
+    // REV-F06-P80-01: totales de la pestaña (sobreviven a las navegaciones).
+    const STORAGE_KEY_TOTAL_PERM = '__f06_mock_total_permiso';
+    const STORAGE_KEY_TOTAL_SUB = '__f06_mock_total_subscribe';
+    const sumarTotal = (clave: string) => {
+      const n = Number(window.sessionStorage.getItem(clave) ?? '0');
+      window.sessionStorage.setItem(clave, String(n + 1));
+    };
 
     if (!window.sessionStorage.getItem(STORAGE_KEY_PERM)) {
       window.sessionStorage.setItem(STORAGE_KEY_PERM, 'default');
@@ -187,6 +194,7 @@ async function installPushAndAudioMocks(
 
     MockNotification.requestPermission = async () => {
       state.requestPermissionCalls += 1;
+      sumarTotal(STORAGE_KEY_TOTAL_PERM);
       window.sessionStorage.setItem(STORAGE_KEY_PERM, opts.permissionToGrant);
       return opts.permissionToGrant;
     };
@@ -223,6 +231,7 @@ async function installPushAndAudioMocks(
       };
       PushManager.prototype.subscribe = async function () {
         state.subscribeCalls += 1;
+        sumarTotal(STORAGE_KEY_TOTAL_SUB);
         const endpoint = `https://push.stub.motomandado.test/ok/${opts.endpointId}`;
         window.sessionStorage.setItem(STORAGE_KEY_SUB, endpoint);
         return buildSub(endpoint) as unknown as PushSubscription;
@@ -911,13 +920,19 @@ test.describe('F-06 — Outbox, Web Push VAPID, /sw.js, sonido/vibración y reem
         .eq('endpoint', endpoint);
       return data ?? [];
     };
-    // REV-F06-P79-03: la sincronización nunca pide permiso ni crea suscripciones.
+    // REV-F06-P79-03 / REV-F06-P80-01: la sincronización nunca pide permiso ni crea
+    // suscripciones. Se cuentan los totales de la pestaña (en sessionStorage), no
+    // sólo los del documento actual, así una llamada en una página intermedia del
+    // login también falla.
     const contadores = async () =>
+      page.evaluate(() => ({
+        permiso: Number(window.sessionStorage.getItem('__f06_mock_total_permiso') ?? '0'),
+        subscribe: Number(window.sessionStorage.getItem('__f06_mock_total_subscribe') ?? '0'),
+      }));
+    const reiniciarContadores = async () =>
       page.evaluate(() => {
-        const m = (window as unknown as {
-          __f06Mocks: { requestPermissionCalls: number; subscribeCalls: number };
-        }).__f06Mocks;
-        return { permiso: m.requestPermissionCalls, subscribe: m.subscribeCalls };
+        window.sessionStorage.setItem('__f06_mock_total_permiso', '0');
+        window.sessionStorage.setItem('__f06_mock_total_subscribe', '0');
       });
 
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -933,6 +948,9 @@ test.describe('F-06 — Outbox, Web Push VAPID, /sw.js, sonido/vibración y reem
     await expect.poll(async () => (await perfilDeEndpoint()).length, { timeout: 15_000 }).toBe(1);
     const perfilA = await idPorEmail(emailA);
     expect((await perfilDeEndpoint())[0].perfil_id).toBe(perfilA);
+    // «Activar avisos» sí pidió permiso y suscribió; desde acá todo debe quedar en 0.
+    expect(await contadores()).toEqual({ permiso: 1, subscribe: 1 });
+    await reiniciarContadores();
 
     // A vuelve a cargar su inicio: la sincronización la marca como hecha en esta
     // pestaña (es el estado que dejaba sin cubrir REV-F06-P79-01).
@@ -973,6 +991,22 @@ test.describe('F-06 — Outbox, Web Push VAPID, /sw.js, sonido/vibración y reem
       .toBe(perfilA);
     expect(await contadores()).toEqual({ permiso: 0, subscribe: 0 });
     expect(await perfilDeEndpoint()).toHaveLength(1);
+
+    // REV-F06-P80-01 (resguardo): A desactiva en este dispositivo. Con permiso
+    // concedido y SIN suscripción local, recorrer pantallas no crea otra ni
+    // re-activa la fila.
+    await page.goto('/cliente/cuenta');
+    await page.getByRole('button', { name: 'Desactivar avisos' }).click();
+    await expect(page.getByText('Avisos desactivados.')).toBeVisible();
+    await expect
+      .poll(async () => (await perfilDeEndpoint()).filter((f) => f.activa).length, { timeout: 15_000 })
+      .toBe(0);
+    await page.goto('/cliente');
+    await page.goto('/cliente/cuenta');
+    await expect(page.getByRole('button', { name: 'Activar avisos' })).toBeVisible();
+    expect(await page.evaluate(() => window.sessionStorage.getItem('__f06_mock_push_sub'))).toBeNull();
+    expect(await contadores()).toEqual({ permiso: 0, subscribe: 0 });
+    expect((await perfilDeEndpoint()).filter((f) => f.activa)).toHaveLength(0);
 
     await context.close();
   });

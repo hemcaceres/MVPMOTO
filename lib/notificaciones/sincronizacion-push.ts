@@ -67,3 +67,43 @@ export function limpiarSincronizaciones(store: AlmacenSesion | null = almacen())
     // ignorar
   }
 }
+
+// REV-F06-P80-02: el re-registro lee la suscripción y después llama al server
+// action. Si en el medio la persona toca «Desactivar» o «Salir», el registro podía
+// llegar después de la baja y dejar activa una fila de un endpoint ya dado de
+// baja. El control cuenta las bajas: el re-registro no arranca con una baja en
+// curso ni si hubo una desde que empezó, y si la baja ocurre mientras el registro
+// viaja, el re-registro la compensa al volver.
+export type ControlBajasPush = {
+  /** Marca el inicio de una baja; devuelve la función que la da por terminada. */
+  iniciarBaja(): () => void;
+  /** Foto del contador para comparar después. */
+  capturar(): number;
+  /** true si no hay bajas en curso ni hubo alguna desde `captura`. */
+  puedeRegistrar(captura: number): boolean;
+  /** true si empezó alguna baja desde `captura`. */
+  huboBajaDesde(captura: number): boolean;
+};
+
+export function crearControlBajasPush(): ControlBajasPush {
+  let generacion = 0;
+  let enCurso = 0;
+  return {
+    iniciarBaja() {
+      generacion += 1;
+      enCurso += 1;
+      let terminada = false;
+      return () => {
+        if (terminada) return;
+        terminada = true;
+        enCurso -= 1;
+      };
+    },
+    capturar: () => generacion,
+    puedeRegistrar: (captura) => enCurso === 0 && generacion === captura,
+    huboBajaDesde: (captura) => generacion !== captura,
+  };
+}
+
+/** Único por pestaña: lo comparten la sincronización, la tarjeta de Cuenta y «Salir». */
+export const controlBajasPush = crearControlBajasPush();
