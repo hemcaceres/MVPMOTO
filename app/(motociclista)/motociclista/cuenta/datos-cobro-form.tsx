@@ -20,15 +20,34 @@ type FieldErrors = {
 };
 
 const CAMBIO_LABELS: Record<string, string> = {
+  fecha: 'Fecha',
   cvu_cbu: 'CBU/CVU',
   cvu_cbu_anterior: 'CBU/CVU anterior',
+  cvu_cbu_nuevo: 'CBU/CVU nuevo',
   alias: 'Alias',
   alias_anterior: 'Alias anterior',
+  alias_nuevo: 'Alias nuevo',
   titular_nombre: 'Titular',
   titular_nombre_anterior: 'Titular anterior',
+  titular_nuevo_presente: 'Titular cargado',
   cuil_cuit: 'CUIL/CUIT',
   cuil_cuit_anterior: 'CUIL/CUIT anterior',
+  cuil_cuit_nuevo: 'CUIL/CUIT nuevo',
 };
+
+function formatearLabelCambio(key: string): string {
+  if (CAMBIO_LABELS[key]) return CAMBIO_LABELS[key];
+  const spaced = key.replace(/_/g, ' ').trim();
+  return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : key;
+}
+
+function formatearValorCambio(key: string, val: unknown): string {
+  if (typeof val === 'boolean') return val ? 'Sí' : 'No';
+  if (typeof val === 'string' && key === 'fecha' && !Number.isNaN(Date.parse(val))) {
+    return `${formatDateTimeAr(val)} hs`;
+  }
+  return String(val);
+}
 
 function mapearErrorACampo(code: string, message: string): FieldErrors {
   switch (code) {
@@ -290,7 +309,7 @@ export function DatosCobroForm({
                     <ul className="mt-1 flex flex-col gap-0.5">
                       {entries.map(([key, val]) => (
                         <li key={key} className="font-mono text-[11px] text-ink-secondary">
-                          {CAMBIO_LABELS[key] ?? key}: {String(val)}
+                          {formatearLabelCambio(key)}: {formatearValorCambio(key, val)}
                         </li>
                       ))}
                     </ul>

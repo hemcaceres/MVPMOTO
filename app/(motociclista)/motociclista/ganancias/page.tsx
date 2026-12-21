@@ -47,6 +47,12 @@ export default async function MotociclistaGananciasPage() {
 
   const data = res.data;
   const pagosData = pagosRes.ok ? pagosRes.data : null;
+  const pendienteMostrarCentavos = pagosData
+    ? pagosData.saldoSinPagarCentavos + pagosData.porTransferirCentavos
+    : data.pendienteCentavos;
+  const transferidoMostrarCentavos = pagosData
+    ? pagosData.pagadoCentavos
+    : data.transferidoCentavos;
   const sinActividad =
     data.viajes.length === 0 &&
     data.porDia.length === 0 &&
@@ -104,14 +110,14 @@ export default async function MotociclistaGananciasPage() {
                 Pendiente de transferencia
               </p>
               <p className="mt-1 text-[22px] font-bold leading-tight text-ink-primary">
-                {formatArsFromCents(data.pendienteCentavos)}
+                {formatArsFromCents(pendienteMostrarCentavos)}
               </p>
             </div>
 
             <div className="rounded-[12px] border border-border-hairline bg-surface-raised p-4">
               <p className="text-xs font-medium text-ink-secondary">Transferido</p>
               <p className="mt-1 text-[22px] font-bold leading-tight text-brand-selva">
-                {formatArsFromCents(data.transferidoCentavos)}
+                {formatArsFromCents(transferidoMostrarCentavos)}
               </p>
             </div>
           </div>
