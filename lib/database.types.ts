@@ -476,7 +476,7 @@ isOneToOne: true
 { Args: { "p_envio_id": string }; Returns: Json
                            },
 "actualizar_datos_cobro":
-{ Args: { "p_alias"?: string,"p_cuil_cuit"?: string,"p_cvu_cbu"?: string,"p_titular_nombre": string }; Returns: Json
+{ Args: { "p_alias": string | null,"p_cuil_cuit"?: string,"p_cvu_cbu": string | null,"p_titular_nombre": string }; Returns: Json
                            },
 "actualizar_disponibilidad_y_ubicacion":
 { Args: { "p_disponible": boolean,"p_lat"?: number,"p_lng"?: number,"p_rumbo"?: number }; Returns: Json

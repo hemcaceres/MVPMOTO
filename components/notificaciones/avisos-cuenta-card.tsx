@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Bell, BellOff } from 'lucide-react';
 import {
   activarAvisosPush,
@@ -28,6 +28,9 @@ export function AvisosCuentaCard({
   const [suscriptoLocal, setSuscriptoLocal] = useState(initialActivo);
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  // Si la persona tocó Activar/Desactivar mientras corría la sincronización
+  // inicial, su resultado manda: la sincronización no lo pisa.
+  const accionUsuario = useRef(false);
 
   useEffect(() => {
     let cancelado = false;
@@ -44,10 +47,20 @@ export function AvisosCuentaCard({
 
       const perm = obtenerPermisoNotificaciones();
       const sub = await obtenerSuscripcionActual();
+      // El estado es de ESTE dispositivo y de la cuenta actual. `initialActivo`
+      // dice si la cuenta tiene alguna suscripción (puede ser de otro equipo), y
+      // la suscripción del navegador puede haber quedado a nombre de otra cuenta
+      // que usó el mismo navegador. Si hay suscripción local, se vuelve a
+      // registrar: el RPC reasigna el endpoint a la cuenta actual.
+      let activoAqui = false;
+      if (sub && perm === 'granted') {
+        const res = await activarAvisosPush({ solicitarPermiso: false });
+        activoAqui = res.ok;
+      }
       if (!cancelado) {
         setSoportado(true);
         setPermiso(perm);
-        setSuscriptoLocal(Boolean(sub) || (initialActivo && perm === 'granted'));
+        if (!accionUsuario.current) setSuscriptoLocal(activoAqui);
       }
     }
 
@@ -63,6 +76,7 @@ export function AvisosCuentaCard({
 
   async function handleActivar() {
     if (pending) return;
+    accionUsuario.current = true;
     setPending(true);
     setFeedback(null);
     void desbloquearAudio();
@@ -84,6 +98,7 @@ export function AvisosCuentaCard({
 
   async function handleDesactivar() {
     if (pending) return;
+    accionUsuario.current = true;
     setPending(true);
     setFeedback(null);
 

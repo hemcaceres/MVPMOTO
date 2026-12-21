@@ -60,8 +60,11 @@ export async function actualizarDatosCobroAction(input: {
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('actualizar_datos_cobro', {
-    p_cvu_cbu: validado.cvuCbu ?? undefined,
-    p_alias: validado.alias ?? undefined,
+    // PostgREST resuelve la función por los nombres de los argumentos enviados:
+    // p_cvu_cbu y p_alias no tienen default en SQL, así que van siempre (null si
+    // faltan). Con `undefined` se omitían y fallaba «solo alias» o «solo CBU/CVU».
+    p_cvu_cbu: validado.cvuCbu ?? null,
+    p_alias: validado.alias ?? null,
     p_titular_nombre: validado.titularNombre,
     p_cuil_cuit: validado.cuilCuit ?? undefined,
   });
