@@ -697,6 +697,11 @@ begin
     from public.movimientos m
     where m.perfil_id is not null
       and m.tipo in ('ganancia_motociclista', 'cargo_cancelacion', 'ajuste')
+      and exists (
+        select 1
+        from public.motociclistas mc
+        where mc.perfil_id = m.perfil_id
+      )
       and not exists (
         select 1
         from public.pagos_motociclista_movimientos pm
@@ -878,7 +883,7 @@ begin
   into v_items
   from perfiles_relevantes pr
   join public.perfiles p on p.id = pr.perfil_id
-  left join public.motociclistas mt on mt.perfil_id = p.id
+  join public.motociclistas mt on mt.perfil_id = p.id
   left join public.motociclistas_privado mp on mp.perfil_id = p.id
   left join agg_movs am on am.perfil_id = p.id
   left join agg_envios ae on ae.perfil_id = p.id
@@ -938,7 +943,11 @@ begin
   select p.id, p.nombre, p.rol
   into v_perfil
   from public.perfiles p
-  where p.id = p_perfil_id and p.rol = 'motociclista';
+  where p.id = p_perfil_id
+    and p.rol = 'motociclista'
+    and exists (
+      select 1 from public.motociclistas mc where mc.perfil_id = p.id
+    );
 
   if not found then
     return jsonb_build_object(
@@ -1338,6 +1347,19 @@ begin
     return jsonb_build_object(
       'ok', false,
       'error', jsonb_build_object('code', 'MOTOCICLISTA_NO_ENCONTRADO', 'message', 'Indicá el motociclista.')
+    );
+  end if;
+
+  if not exists (
+    select 1
+    from public.motociclistas mc
+    join public.perfiles p on p.id = mc.perfil_id
+    where mc.perfil_id = p_perfil_id
+      and p.rol = 'motociclista'
+  ) then
+    return jsonb_build_object(
+      'ok', false,
+      'error', jsonb_build_object('code', 'MOTOCICLISTA_NO_ENCONTRADO', 'message', 'No encontramos ese motociclista.')
     );
   end if;
 

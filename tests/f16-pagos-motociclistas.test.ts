@@ -276,6 +276,24 @@ async function runIntegrationTests() {
     .eq('perfil_id', moto1.id);
   assert.equal((privCom ?? []).length, 0);
 
+  // Un Comercio con un ajuste en movimientos NO debe aparecer en admin_saldos_motociclistas()
+  const { data: ajCom } = await adminUser.client.rpc('admin_crear_ajuste_movimiento', {
+    p_perfil_id: comercio.id,
+    p_sentido: 'haber',
+    p_monto_centavos: 150000,
+    p_nota: 'Ajuste comercio prueba F16',
+  });
+  assert.equal((ajCom as { ok: boolean }).ok, true);
+
+  const { data: saldosRes } = await adminUser.client.rpc('admin_saldos_motociclistas');
+  assert.equal((saldosRes as { ok: boolean }).ok, true);
+  const saldosItems = ((saldosRes as { data?: { items?: Array<{ perfil_id: string }> } }).data?.items ?? []);
+  assert.equal(
+    saldosItems.some((item) => item.perfil_id === comercio.id),
+    false,
+    'Un comercio con ajuste en movimientos no debe aparecer en admin_saldos_motociclistas()'
+  );
+
   // AC-005: saldo negativo no se puede pagar; luego se compensa
   const { data: ajNeg } = await adminUser.client.rpc('admin_crear_ajuste_movimiento', {
     p_perfil_id: moto1.id,
