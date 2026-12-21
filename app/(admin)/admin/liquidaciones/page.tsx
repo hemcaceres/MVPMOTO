@@ -9,6 +9,11 @@ import {
 } from '@/modules/admin/queries';
 import type { EstadoLiquidacionComercioAdmin } from '@/modules/admin/types';
 import {
+  obtenerDetalleSaldoMotociclistaAdmin,
+  obtenerSaldosMotociclistasAdmin,
+} from '@/modules/pagos-motociclista/queries';
+import { obtenerFinDeAyerBaIso } from '@/modules/pagos-motociclista/validation';
+import {
   AjustesMovimientosPanel,
   ReembolsosPanel,
   type CuentaAjusteOption,
@@ -17,17 +22,30 @@ import {
   CuentasCorrientesComerciosPanel,
   LiquidacionesMotociclistasPanel,
 } from './liquidaciones-moto-comercio';
+import { PagosMotociclistasPanel } from './pagos-motociclistas-panel';
 
 export const dynamic = 'force-dynamic';
 
-type TabKey = 'motociclistas' | 'comercios' | 'ajustes' | 'reembolsos';
+type TabKey = 'pagos' | 'motociclistas' | 'comercios' | 'ajustes' | 'reembolsos';
 
 const TABS: Array<{ key: TabKey; label: string }> = [
+  { key: 'pagos', label: 'Pagos a motociclistas' },
   { key: 'motociclistas', label: 'Ganancias Motociclistas' },
   { key: 'comercios', label: 'Cuentas Corrientes Comercios' },
   { key: 'ajustes', label: 'Ajustes manuales' },
   { key: 'reembolsos', label: 'Reembolsos' },
 ];
+
+function getDefaultCsvRange(): { desde: string; hasta: string } {
+  const hoyBa = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+  const desde = `${hoyBa.slice(0, 8)}01`;
+  return { desde, hasta: hoyBa };
+}
 
 export default async function AdminLiquidacionesPage({
   searchParams,
@@ -40,6 +58,9 @@ export default async function AdminLiquidacionesPage({
     mesInicio?: string;
     estadoComercio?: string;
     estadoReembolso?: string;
+    moto?: string;
+    corte?: string;
+    fechaHasta?: string;
   }>;
 }) {
   const sp = await searchParams;
@@ -55,8 +76,28 @@ export default async function AdminLiquidacionesPage({
       ? (sp.estadoComercio as EstadoLiquidacionComercioAdmin)
       : null;
   const estadoReembolso = sp.estadoReembolso?.trim() || null;
+  const selectedMotoId = sp.moto?.trim() || null;
+  const filtroHasta: 'ahora' | 'ayer' | 'fecha' =
+    sp.corte === 'ayer' ? 'ayer' : sp.corte === 'fecha' ? 'fecha' : 'ahora';
+  const fechaHastaParam = sp.fechaHasta?.trim() || '';
+  const finDeAyerBaIso = obtenerFinDeAyerBaIso();
+  const hastaIso =
+    filtroHasta === 'ayer'
+      ? finDeAyerBaIso
+      : filtroHasta === 'fecha' && /^\d{4}-\d{2}-\d{2}$/.test(fechaHastaParam)
+        ? new Date(`${fechaHastaParam}T23:59:59.999-03:00`).toISOString()
+        : null;
+  const defaultCsv = getDefaultCsvRange();
 
-  const [motosRes, comerciosRes, cuentasAjusteRes, movimientosRes, reembolsosRes] = await Promise.all([
+  const [
+    saldosRes,
+    motosRes,
+    comerciosRes,
+    cuentasAjusteRes,
+    movimientosRes,
+    reembolsosRes,
+  ] = await Promise.all([
+    tab === 'pagos' ? obtenerSaldosMotociclistasAdmin() : Promise.resolve(null),
     listarLiquidacionesMotociclistasAdmin({
       periodoDesde,
       periodoHasta,
@@ -70,6 +111,17 @@ export default async function AdminLiquidacionesPage({
     listarMovimientosAdmin({ limite: 30, offset: 0 }),
     listarReembolsosAdmin({ estado: estadoReembolso, limite: 50, offset: 0 }),
   ]);
+
+  const effectiveMotoId =
+    selectedMotoId ??
+    (saldosRes?.ok && saldosRes.data.items.length > 0
+      ? saldosRes.data.items[0].perfilId
+      : null);
+
+  const detalleSaldoRes =
+    tab === 'pagos' && effectiveMotoId
+      ? await obtenerDetalleSaldoMotociclistaAdmin(effectiveMotoId, hastaIso)
+      : null;
 
   const cuentasAjuste: CuentaAjusteOption[] = cuentasAjusteRes.ok
     ? cuentasAjusteRes.data.map((c) => ({
@@ -110,6 +162,25 @@ export default async function AdminLiquidacionesPage({
           );
         })}
       </nav>
+
+      {tab === 'pagos' &&
+        (!saldosRes || !saldosRes.ok ? (
+          <ErrorBanner message={saldosRes?.error.message ?? 'No pudimos cargar los saldos.'} />
+        ) : detalleSaldoRes && !detalleSaldoRes.ok ? (
+          <ErrorBanner message={detalleSaldoRes.error.message} />
+        ) : (
+          <PagosMotociclistasPanel
+            costoMpPorcentaje={saldosRes.data.costoMpPorcentaje}
+            items={saldosRes.data.items}
+            selectedMotoId={effectiveMotoId}
+            detalle={detalleSaldoRes?.ok ? detalleSaldoRes.data : null}
+            filtroHasta={filtroHasta}
+            fechaHasta={fechaHastaParam}
+            finDeAyerBaIso={finDeAyerBaIso}
+            defaultCsvDesde={defaultCsv.desde}
+            defaultCsvHasta={defaultCsv.hasta}
+          />
+        ))}
 
       {tab === 'motociclistas' && (
         <div className="flex flex-col gap-4">

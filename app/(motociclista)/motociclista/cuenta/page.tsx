@@ -1,9 +1,12 @@
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { ErrorBanner } from '@/components/error-banner';
 import { AvisosCuentaCard } from '@/components/notificaciones/avisos-cuenta-card';
 import { SignOutPushButton } from '@/components/notificaciones/sign-out-push-button';
 import { formatearHoraSuspensionBsAs } from '@/modules/asignacion/errors';
 import { obtenerDatosMotociclista, obtenerEstadoCuenta } from '@/modules/cuentas/queries';
 import { obtenerEstadoPushUsuarioAction } from '@/modules/notificaciones/actions';
+import { obtenerDatosCobroMotociclista } from '@/modules/pagos-motociclista/queries';
+import { DatosCobroForm } from './datos-cobro-form';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +22,10 @@ export default async function MotociclistaCuentaPage() {
   ]);
   if (!estado.autenticado || !estado.perfil) return null;
 
-  const { motociclista, privado } = await obtenerDatosMotociclista(estado.userId);
+  const [{ motociclista, privado }, datosCobroRes] = await Promise.all([
+    obtenerDatosMotociclista(estado.userId),
+    obtenerDatosCobroMotociclista(),
+  ]);
   const pushActivo = estadoPush.ok ? estadoPush.data.activa : false;
   const datosCompletos = motociclista?.datos_privados_completos ?? false;
   const suspendidoAdmin = motociclista?.suspendido_admin ?? false;
@@ -104,13 +110,15 @@ export default async function MotociclistaCuentaPage() {
                 Documento cargado en resguardo privado
               </p>
             </div>
-            <div>
-              <p className="text-xs text-ink-secondary">CVU / CBU propio</p>
-              <p className="font-mono text-sm break-all text-ink-primary">{privado.cvu_cbu}</p>
-            </div>
           </>
         )}
       </div>
+
+      {!datosCobroRes.ok ? (
+        <ErrorBanner message={datosCobroRes.error.message} />
+      ) : (
+        <DatosCobroForm initialData={datosCobroRes.data} />
+      )}
 
       <AvisosCuentaCard initialActivo={pushActivo} riderMode />
 

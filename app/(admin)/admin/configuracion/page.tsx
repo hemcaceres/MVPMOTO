@@ -4,6 +4,7 @@ import { AvisosCuentaCard } from '@/components/notificaciones/avisos-cuenta-card
 import { obtenerConfigAdmin, obtenerUsoGoogleMapsAdmin } from '@/modules/admin/queries';
 import { obtenerEstadoPushUsuarioAction } from '@/modules/notificaciones/actions';
 import { ConfigForm } from './config-form';
+import { CostoMpForm } from './costo-mp-form';
 import { UsoGoogleMapsPanel } from './uso-google-maps-panel';
 
 export const dynamic = 'force-dynamic';
@@ -30,7 +31,14 @@ export default async function AdminConfiguracionPage() {
         </p>
       </header>
 
-      {!res.ok ? <ErrorBanner message={res.error.message} /> : <ConfigForm initialConfig={res.data} />}
+      {!res.ok ? (
+        <ErrorBanner message={res.error.message} />
+      ) : (
+        <>
+          <ConfigForm initialConfig={res.data} />
+          <CostoMpForm initialPorcentaje={res.data.costoMpPorcentaje} />
+        </>
+      )}
 
       {!usoRes.ok ? (
         <ErrorBanner message={usoRes.error.message} />
