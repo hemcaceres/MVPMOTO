@@ -443,7 +443,8 @@ revoke all on function public._calcular_cuenta_corriente_comercio(uuid, timestam
 create or replace function public._evaluar_alertas_tope_comercio(
   p_perfil_id uuid,
   p_ahora timestamptz default now(),
-  p_forzar_tope boolean default false
+  p_forzar_tope boolean default false,
+  p_permitir_reset boolean default false
 )
 returns jsonb
 language plpgsql
@@ -483,19 +484,21 @@ begin
   v_umbral := coalesce((v_calc->>'umbral_aviso_pct')::numeric, 80);
   v_nombre_comercio := v_com.nombre_comercio;
 
-  -- Resetear flags cuando el saldo baja de cada umbral
-  if v_saldo < v_tope and not coalesce(p_forzar_tope, false) and v_com.cc_alerta_100_enviada then
-    update public.comercios
-    set cc_alerta_100_enviada = false
-    where perfil_id = p_perfil_id;
-    v_com.cc_alerta_100_enviada := false;
-  end if;
+  -- Resetear flags solo cuando baja deuda o sube tope (histéresis al umbral del 80%, REV-F17-P83-04)
+  if coalesce(p_permitir_reset, false) and not coalesce(p_forzar_tope, false) then
+    if v_pct < v_umbral and v_com.cc_alerta_100_enviada then
+      update public.comercios
+      set cc_alerta_100_enviada = false
+      where perfil_id = p_perfil_id;
+      v_com.cc_alerta_100_enviada := false;
+    end if;
 
-  if v_pct < v_umbral and v_com.cc_alerta_80_enviada then
-    update public.comercios
-    set cc_alerta_80_enviada = false
-    where perfil_id = p_perfil_id;
-    v_com.cc_alerta_80_enviada := false;
+    if v_pct < v_umbral and v_com.cc_alerta_80_enviada then
+      update public.comercios
+      set cc_alerta_80_enviada = false
+      where perfil_id = p_perfil_id;
+      v_com.cc_alerta_80_enviada := false;
+    end if;
   end if;
 
   -- Cruce 100% (tope alcanzado o intento rechazado por tope)
@@ -579,7 +582,8 @@ begin
 end;
 $$;
 
-revoke all on function public._evaluar_alertas_tope_comercio(uuid, timestamptz, boolean) from public, anon, authenticated;
+revoke all on function public._evaluar_alertas_tope_comercio(uuid, timestamptz, boolean, boolean) from public, anon, authenticated;
+grant execute on function public._evaluar_alertas_tope_comercio(uuid, timestamptz, boolean, boolean) to service_role;
 
 create or replace function public._sincronizar_liquidaciones_y_estado_cc(
   p_perfil_id uuid,
@@ -705,7 +709,7 @@ begin
     );
   end if;
 
-  perform public._evaluar_alertas_tope_comercio(p_perfil_id, p_ahora, false);
+  perform public._evaluar_alertas_tope_comercio(p_perfil_id, p_ahora, false, true);
 
   return jsonb_build_object(
     'reactivada', v_reactivada,
@@ -960,7 +964,7 @@ begin
 
   if v_rol = 'comercio' then
     perform public._evaluar_alertas_tope_comercio(v_uid, v_ahora, false);
-    v_saldo_deudor := v_saldo_deudor + v_cot.precio_centavos;
+    v_saldo_deudor := greatest(0, v_saldo_neto + v_cot.precio_centavos);
   end if;
 
   return jsonb_build_object(
@@ -1241,7 +1245,7 @@ begin
         v_reembolso_encolado := true;
       end if;
     elsif v_envio.tipo_cliente = 'comercio' then
-      perform public._evaluar_alertas_tope_comercio(v_envio.cliente_id, v_ahora, false);
+      perform public._evaluar_alertas_tope_comercio(v_envio.cliente_id, v_ahora, false, true);
     end if;
 
     return jsonb_build_object(
@@ -1349,7 +1353,7 @@ begin
         end if;
       end if;
     elsif v_envio.tipo_cliente = 'comercio' then
-      perform public._evaluar_alertas_tope_comercio(v_envio.cliente_id, v_ahora, false);
+      perform public._evaluar_alertas_tope_comercio(v_envio.cliente_id, v_ahora, false, true);
     end if;
 
     return jsonb_build_object(
@@ -1480,7 +1484,7 @@ begin
           end if;
         end if;
       elsif v_row.tipo_cliente = 'comercio' then
-        perform public._evaluar_alertas_tope_comercio(v_row.cliente_id, v_ahora, false);
+        perform public._evaluar_alertas_tope_comercio(v_row.cliente_id, v_ahora, false, true);
       end if;
 
       v_exp_buscando := v_exp_buscando + 1;
@@ -2229,7 +2233,7 @@ begin
   where perfil_id = p_perfil_id
   returning * into v_com;
 
-  perform public._evaluar_alertas_tope_comercio(p_perfil_id, now(), false);
+  perform public._evaluar_alertas_tope_comercio(p_perfil_id, now(), false, true);
   v_calc := public._calcular_cuenta_corriente_comercio(p_perfil_id, now());
 
   perform public._registrar_admin_auditoria(
@@ -2461,6 +2465,8 @@ declare
   v_ahora timestamptz := now();
   v_sync jsonb := '{}'::jsonb;
   v_calc jsonb;
+  v_admin_id uuid;
+  v_nombre_comercio text;
 begin
   if p_pago_cc_id is null or char_length(v_mp_payment_id) = 0 or char_length(v_estado) = 0 or p_monto_centavos is null or p_monto_centavos <= 0 then
     return jsonb_build_object(
@@ -2531,6 +2537,37 @@ begin
         payload_resumen = coalesce(p_payload_resumen, payload_resumen)
     where id = v_pago.id
     returning * into v_pago;
+
+    select nombre_comercio into v_nombre_comercio
+    from public.comercios
+    where perfil_id = v_pago.perfil_id;
+
+    for v_admin_id in
+      select id from public.perfiles where rol = 'admin'
+    loop
+      perform public._encolar_tarea_saliente(
+        'aviso_cuenta_corriente',
+        null,
+        v_admin_id,
+        null,
+        null,
+        jsonb_build_object(
+          'evento', 'cc_pago_divergente_admin',
+          'canal', 'push_y_email',
+          'titulo', format('Pago divergente de %s', coalesce(v_nombre_comercio, 'Comercio')),
+          'cuerpo', format(
+            'Mercado Pago aprobó un pago por %s %s pero el intento era por %s ARS. Revisar y conciliar manualmente.',
+            public._formatear_ars_centavos(p_monto_centavos),
+            v_moneda,
+            public._formatear_ars_centavos(v_pago.monto_centavos)
+          ),
+          'url', '/admin/liquidaciones?tab=comercios',
+          'email_asunto', format('Pago CC divergente: %s — motoEnvios', coalesce(v_nombre_comercio, 'Comercio'))
+        ),
+        'cc_pago_divergente_admin:' || v_pago.id::text || ':' || v_admin_id::text,
+        5
+      );
+    end loop;
 
     return jsonb_build_object(
       'ok', true,
@@ -3575,6 +3612,741 @@ $$;
 
 revoke all on function public.admin_detalle_saldo_motociclista(uuid, timestamptz) from public, anon;
 grant execute on function public.admin_detalle_saldo_motociclista(uuid, timestamptz) to authenticated;
+
+-- 15c. Coherencia de comprobante, historial y reembolso admin para envíos MP de Comercio (REV-F17-P83-02, P83-03)
+create or replace function public.obtener_comprobante_envio(
+  p_envio_id uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_rol public.rol_usuario;
+  v_envio public.envios%rowtype;
+  v_habilitado boolean := false;
+  v_cliente_nombre text;
+  v_comercio jsonb := null;
+  v_es_cancelacion boolean := false;
+  v_importe_total bigint := 0;
+begin
+  if v_uid is null then
+    return jsonb_build_object(
+      'ok', false,
+      'error', jsonb_build_object('code', 'NO_AUTENTICADO', 'message', 'Tenés que ingresar para ver el comprobante.')
+    );
+  end if;
+
+  select rol into v_rol from public.perfiles where id = v_uid;
+  if v_rol is null or v_rol not in ('comercio', 'particular') then
+    return jsonb_build_object(
+      'ok', false,
+      'error', jsonb_build_object('code', 'NO_AUTORIZADO', 'message', 'Solo los clientes pueden descargar comprobantes.')
+    );
+  end if;
+
+  if p_envio_id is null then
+    return jsonb_build_object(
+      'ok', false,
+      'error', jsonb_build_object('code', 'ENVIO_NO_ENCONTRADO', 'message', 'No encontramos ese envío.')
+    );
+  end if;
+
+  select * into v_envio
+  from public.envios
+  where id = p_envio_id
+    and cliente_id = v_uid;
+
+  if not found then
+    return jsonb_build_object(
+      'ok', false,
+      'error', jsonb_build_object('code', 'ENVIO_NO_ENCONTRADO', 'message', 'No encontramos ese envío.')
+    );
+  end if;
+
+  if v_envio.modalidad_pago = 'cuenta_corriente' then
+    if v_envio.estado in ('entregado', 'no_entregado', 'cancelado')
+      and exists (
+        select 1 from public.movimientos m
+        where m.envio_id = p_envio_id and m.tipo = 'cargo_cuenta_corriente'
+      ) then
+      v_habilitado := true;
+      v_es_cancelacion := (v_envio.estado = 'cancelado');
+    end if;
+  elsif v_envio.modalidad_pago = 'mercado_pago' then
+    if v_envio.estado in ('entregado', 'no_entregado')
+      and exists (
+        select 1 from public.pagos p
+        where p.envio_id = p_envio_id
+          and p.estado = 'approved'
+          and p.es_duplicado = false
+          and p.es_tardio = false
+          and p.es_monto_divergente = false
+      ) then
+      v_habilitado := true;
+      v_es_cancelacion := false;
+    elsif v_envio.estado = 'cancelado'
+      and exists (
+        select 1 from public.movimientos m
+        where m.envio_id = p_envio_id and m.tipo = 'cargo_cancelacion'
+      ) then
+      v_habilitado := true;
+      v_es_cancelacion := true;
+    end if;
+  end if;
+
+  if not v_habilitado then
+    return jsonb_build_object(
+      'ok', false,
+      'error', jsonb_build_object(
+        'code', 'COMPROBANTE_NO_DISPONIBLE',
+        'message', 'El comprobante solo está disponible para envíos con cargo o pago confirmado.'
+      )
+    );
+  end if;
+
+  select nombre into v_cliente_nombre
+  from public.perfiles
+  where id = v_uid;
+
+  if v_envio.tipo_cliente = 'comercio' then
+    select jsonb_build_object(
+      'nombre_comercio', c.nombre_comercio,
+      'cuit', c.cuit,
+      'condicion_iva', c.condicion_iva,
+      'direccion', c.direccion
+    )
+    into v_comercio
+    from public.comercios c
+    where c.perfil_id = v_uid;
+  end if;
+
+  v_importe_total := case
+    when v_es_cancelacion then v_envio.cargo_cancelacion_centavos
+    else v_envio.precio_centavos
+  end;
+
+  return jsonb_build_object(
+    'ok', true,
+    'data', jsonb_build_object(
+      'envio_id', v_envio.id,
+      'numero_comprobante', 'ME-' || coalesce((select c.codigo from public.ciudades c where c.id = v_envio.ciudad_id), 'XXX') || '-' || upper(left(replace(v_envio.id::text, '-', ''), 8)),
+      'leyenda', 'Comprobante no fiscal — No válido como factura',
+      'estado', v_envio.estado,
+      'tipo_cliente', v_envio.tipo_cliente,
+      'cliente_nombre', coalesce(v_cliente_nombre, ''),
+      'comercio', v_comercio,
+      'origen_direccion', v_envio.origen_direccion,
+      'destino_direccion', v_envio.destino_direccion,
+      'distancia_m', v_envio.distancia_m,
+      'duracion_seg', v_envio.duracion_seg,
+      'descripcion_paquete', v_envio.descripcion_paquete,
+      'destinatario_nombre', v_envio.destinatario_nombre,
+      'en_franja_critica', v_envio.en_franja_critica,
+      'precio_base_centavos', v_envio.precio_base_centavos,
+      'recargo_centavos', v_envio.recargo_centavos,
+      'precio_centavos', v_envio.precio_centavos,
+      'cargo_cancelacion_centavos', v_envio.cargo_cancelacion_centavos,
+      'importe_total_centavos', v_importe_total,
+      'es_cargo_cancelacion', v_es_cancelacion,
+      'creado_en', v_envio.creado_en,
+      'finalizado_en', v_envio.finalizado_en,
+      'emitido_en', coalesce(v_envio.finalizado_en, v_envio.creado_en)
+    )
+  );
+end;
+$$;
+
+revoke all on function public.obtener_comprobante_envio(uuid) from public, anon;
+grant execute on function public.obtener_comprobante_envio(uuid) to authenticated;
+
+create or replace function public.obtener_historial_cliente(
+  p_limite integer default 50,
+  p_offset integer default 0
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_rol public.rol_usuario;
+  v_limite integer := least(greatest(coalesce(p_limite, 50), 1), 100);
+  v_offset integer := greatest(coalesce(p_offset, 0), 0);
+  v_total bigint := 0;
+  v_items jsonb := '[]'::jsonb;
+begin
+  if v_uid is null then
+    return jsonb_build_object(
+      'ok', false,
+      'error', jsonb_build_object('code', 'NO_AUTENTICADO', 'message', 'Tenés que ingresar para ver tus envíos.')
+    );
+  end if;
+
+  select rol into v_rol from public.perfiles where id = v_uid;
+  if v_rol is null or v_rol not in ('comercio', 'particular') then
+    return jsonb_build_object(
+      'ok', false,
+      'error', jsonb_build_object('code', 'NO_AUTORIZADO', 'message', 'Solo los clientes pueden consultar su historial.')
+    );
+  end if;
+
+  select count(*) into v_total
+  from public.envios e
+  where e.cliente_id = v_uid
+    and e.estado <> 'pendiente_pago'
+    and not (e.estado = 'cancelado' and e.buscando_desde is null);
+
+  with base as (
+    select
+      e.id,
+      e.estado,
+      e.tipo_cliente,
+      e.origen_direccion,
+      e.destino_direccion,
+      e.distancia_m,
+      e.duracion_seg,
+      e.descripcion_paquete,
+      e.destinatario_nombre,
+      e.precio_base_centavos,
+      e.recargo_centavos,
+      e.precio_centavos,
+      e.cargo_cancelacion_centavos,
+      e.en_franja_critica,
+      e.buscando_desde,
+      e.aceptado_en,
+      e.retirado_en,
+      e.finalizado_en,
+      e.creado_en,
+      (
+        (
+          e.modalidad_pago = 'cuenta_corriente'
+          and e.estado in ('entregado', 'no_entregado', 'cancelado')
+          and exists (
+            select 1 from public.movimientos m
+            where m.envio_id = e.id and m.tipo = 'cargo_cuenta_corriente'
+          )
+        )
+        or (
+          e.modalidad_pago = 'mercado_pago'
+          and e.estado in ('entregado', 'no_entregado')
+          and exists (
+            select 1 from public.pagos p
+            where p.envio_id = e.id
+              and p.estado = 'approved'
+              and p.es_duplicado = false
+              and p.es_tardio = false
+              and p.es_monto_divergente = false
+          )
+        )
+        or (
+          e.modalidad_pago = 'mercado_pago'
+          and e.estado = 'cancelado'
+          and exists (
+            select 1 from public.movimientos m
+            where m.envio_id = e.id and m.tipo = 'cargo_cancelacion'
+          )
+        )
+      ) as tiene_comprobante,
+      case
+        when e.modalidad_pago = 'cuenta_corriente' then
+          coalesce(
+            (
+              select m.monto_centavos
+              from public.movimientos m
+              where m.envio_id = e.id and m.tipo = 'cargo_cuenta_corriente'
+              limit 1
+            ),
+            case
+              when e.estado in ('entregado', 'no_entregado', 'cancelado') then 0
+              else e.precio_centavos
+            end
+          )
+        when e.modalidad_pago = 'mercado_pago' and e.estado = 'cancelado' then
+          case
+            when exists (
+              select 1 from public.movimientos m
+              where m.envio_id = e.id and m.tipo = 'cargo_cancelacion'
+            ) then e.cargo_cancelacion_centavos
+            else 0
+          end
+        else e.precio_centavos
+      end as importe_centavos
+    from public.envios e
+    where e.cliente_id = v_uid
+      and e.estado <> 'pendiente_pago'
+      and not (e.estado = 'cancelado' and e.buscando_desde is null)
+    order by e.creado_en desc, e.id desc
+    limit v_limite
+    offset v_offset
+  )
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'id', b.id,
+        'estado', b.estado,
+        'tipo_cliente', b.tipo_cliente,
+        'origen_direccion', b.origen_direccion,
+        'destino_direccion', b.destino_direccion,
+        'distancia_m', b.distancia_m,
+        'duracion_seg', b.duracion_seg,
+        'descripcion_paquete', b.descripcion_paquete,
+        'destinatario_nombre', b.destinatario_nombre,
+        'precio_base_centavos', b.precio_base_centavos,
+        'recargo_centavos', b.recargo_centavos,
+        'precio_centavos', b.precio_centavos,
+        'cargo_cancelacion_centavos', b.cargo_cancelacion_centavos,
+        'importe_centavos', b.importe_centavos,
+        'en_franja_critica', b.en_franja_critica,
+        'tiene_comprobante', b.tiene_comprobante,
+        'buscando_desde', b.buscando_desde,
+        'aceptado_en', b.aceptado_en,
+        'retirado_en', b.retirado_en,
+        'finalizado_en', b.finalizado_en,
+        'creado_en', b.creado_en
+      )
+      order by b.creado_en desc, b.id desc
+    ),
+    '[]'::jsonb
+  )
+  into v_items
+  from base b;
+
+  return jsonb_build_object(
+    'ok', true,
+    'data', jsonb_build_object(
+      'total', v_total,
+      'limite', v_limite,
+      'offset', v_offset,
+      'items', v_items
+    )
+  );
+end;
+$$;
+
+revoke all on function public.obtener_historial_cliente(integer, integer) from public, anon;
+grant execute on function public.obtener_historial_cliente(integer, integer) to authenticated;
+
+create or replace function public.forzar_estado_admin(
+  p_envio_id uuid,
+  p_estado_destino public.estado_envio,
+  p_motivo text,
+  p_liquidar boolean,
+  p_reembolsar boolean
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_motivo text := trim(coalesce(p_motivo, ''));
+  v_envio public.envios%rowtype;
+  v_moto_anterior uuid;
+  v_pago public.pagos%rowtype;
+  v_monto_reembolso bigint := 0;
+  v_reembolso_id uuid := null;
+  v_liq jsonb;
+begin
+  if v_uid is null then
+    return jsonb_build_object(
+      'ok', false,
+      'error', jsonb_build_object('code', 'NO_AUTENTICADO', 'message', 'Tenés que ingresar para continuar.')
+    );
+  end if;
+
+  if not public.es_admin() then
+    return jsonb_build_object(
+      'ok', false,
+      'error', jsonb_build_object('code', 'NO_AUTORIZADO', 'message', 'Solo el administrador puede forzar el estado de un envío.')
+    );
+  end if;
+
+  if v_motivo = '' then
+    return jsonb_build_object(
+      'ok', false,
+      'error', jsonb_build_object('code', 'MOTIVO_OBLIGATORIO', 'message', 'Ingresá un motivo para justificar el cambio de estado.')
+    );
+  end if;
+
+  if p_liquidar is null or p_reembolsar is null then
+    return jsonb_build_object(
+      'ok', false,
+      'error', jsonb_build_object('code', 'FLAGS_OBLIGATORIOS', 'message', 'Indicá explícitamente si corresponde liquidar y/o reembolsar.')
+    );
+  end if;
+
+  if p_envio_id is null or p_estado_destino is null then
+    return jsonb_build_object(
+      'ok', false,
+      'error', jsonb_build_object('code', 'ENVIO_NO_ENCONTRADO', 'message', 'Falta el envío o el estado de destino.')
+    );
+  end if;
+
+  select * into v_envio
+  from public.envios
+  where id = p_envio_id
+  for update;
+
+  if not found then
+    return jsonb_build_object(
+      'ok', false,
+      'error', jsonb_build_object('code', 'ENVIO_NO_ENCONTRADO', 'message', 'No encontramos ese envío.')
+    );
+  end if;
+
+  if v_envio.estado in ('entregado', 'no_entregado', 'cancelado') then
+    return jsonb_build_object(
+      'ok', false,
+      'error', jsonb_build_object(
+        'code', 'ENVIO_YA_FINALIZADO',
+        'message', 'El envío ya está en estado final. Usá un ajuste manual en movimientos si necesitás corregir saldos.'
+      )
+    );
+  end if;
+
+  if p_estado_destino = v_envio.estado or p_estado_destino in ('pendiente_pago', 'aceptado', 'retirado') then
+    return jsonb_build_object(
+      'ok', false,
+      'error', jsonb_build_object('code', 'TRANSICION_NO_PERMITIDA', 'message', 'Esa transición de estado no está permitida.')
+    );
+  end if;
+
+  -- Rama 1: aceptado -> buscando
+  if p_estado_destino = 'buscando' then
+    if v_envio.estado <> 'aceptado' then
+      return jsonb_build_object(
+        'ok', false,
+        'error', jsonb_build_object('code', 'TRANSICION_NO_PERMITIDA', 'message', 'Solo se puede devolver a buscando un envío en estado aceptado.')
+      );
+    end if;
+
+    if p_liquidar then
+      return jsonb_build_object(
+        'ok', false,
+        'error', jsonb_build_object('code', 'LIQUIDACION_NO_APLICABLE', 'message', 'No se puede liquidar un envío que vuelve a buscando.')
+      );
+    end if;
+
+    if p_reembolsar then
+      return jsonb_build_object(
+        'ok', false,
+        'error', jsonb_build_object('code', 'REEMBOLSO_NO_APLICABLE', 'message', 'No se puede reembolsar un envío que vuelve a buscando.')
+      );
+    end if;
+
+    v_moto_anterior := v_envio.motociclista_id;
+
+    update public.envios
+    set
+      estado = 'buscando',
+      motociclista_id = null,
+      aceptado_en = null,
+      buscando_desde = now()
+    where id = p_envio_id;
+
+    if v_moto_anterior is not null then
+      update public.ofertas
+      set estado = 'expirada'
+      where envio_id = p_envio_id
+        and motociclista_id = v_moto_anterior
+        and estado = 'aceptada';
+    end if;
+
+    delete from public.ofertas
+    where envio_id = p_envio_id
+      and estado = 'tomada_por_otro';
+
+    insert into public.envio_eventos (envio_id, estado_anterior, estado_nuevo, actor_id, actor_rol, motivo)
+    values (p_envio_id, v_envio.estado, 'buscando', v_uid, 'admin', v_motivo);
+
+    perform public.generar_ofertas(p_envio_id);
+
+    perform public._encolar_tarea_saliente(
+      'push_cliente',
+      p_envio_id,
+      v_envio.cliente_id,
+      null,
+      null,
+      jsonb_build_object(
+        'titulo', 'Buscamos otro motociclista',
+        'cuerpo', 'Reasignamos tu envío y ya estamos buscando un nuevo motociclista.',
+        'url', '/cliente/envios/' || p_envio_id::text,
+        'estado', 'buscando'
+      ),
+      'push_cliente:' || p_envio_id::text || ':admin_buscando:' || extract(epoch from clock_timestamp())::text,
+      3
+    );
+
+    if v_moto_anterior is not null then
+      perform public._encolar_tarea_saliente(
+        'push_motociclista',
+        p_envio_id,
+        v_moto_anterior,
+        null,
+        null,
+        jsonb_build_object(
+          'titulo', 'Envío reasignado por administración',
+          'cuerpo', 'El envío fue devuelto a búsqueda por el equipo de soporte.',
+          'url', '/motociclista',
+          'estado', 'buscando'
+        ),
+        'push_moto:' || p_envio_id::text || ':admin_buscando:' || v_moto_anterior::text || ':' || extract(epoch from clock_timestamp())::text,
+        3
+      );
+    end if;
+
+  -- Rama 2: aceptado/retirado -> entregado/no_entregado
+  elsif p_estado_destino in ('entregado', 'no_entregado') then
+    if v_envio.estado not in ('aceptado', 'retirado') then
+      return jsonb_build_object(
+        'ok', false,
+        'error', jsonb_build_object('code', 'TRANSICION_NO_PERMITIDA', 'message', 'Solo podés finalizar envíos que estén aceptados o retirados.')
+      );
+    end if;
+
+    if p_reembolsar then
+      return jsonb_build_object(
+        'ok', false,
+        'error', jsonb_build_object('code', 'REEMBOLSO_NO_APLICABLE', 'message', 'No corresponde reembolso al finalizar como entregado o no entregado.')
+      );
+    end if;
+
+    update public.envios
+    set
+      estado = p_estado_destino,
+      finalizado_en = now()
+    where id = p_envio_id;
+
+    insert into public.envio_eventos (envio_id, estado_anterior, estado_nuevo, actor_id, actor_rol, motivo)
+    values (p_envio_id, v_envio.estado, p_estado_destino, v_uid, 'admin', v_motivo);
+
+    if p_liquidar then
+      v_liq := public.liquidar_envio(p_envio_id);
+      if coalesce((v_liq->>'ok')::boolean, false) is not true then
+        raise exception 'No se pudo liquidar el envío: %', coalesce(v_liq->'error'->>'message', 'error desconocido')
+          using errcode = 'P0001';
+      end if;
+    end if;
+
+    perform public._encolar_tarea_saliente(
+      'push_cliente',
+      p_envio_id,
+      v_envio.cliente_id,
+      null,
+      null,
+      jsonb_build_object(
+        'titulo', case when p_estado_destino = 'entregado' then 'Envío entregado' else 'Envío marcado como no entregado' end,
+        'cuerpo', 'El estado de tu envío fue actualizado por administración.',
+        'url', '/cliente/envios/' || p_envio_id::text,
+        'estado', p_estado_destino
+      ),
+      'push_cliente:' || p_envio_id::text || ':admin_' || p_estado_destino::text,
+      3
+    );
+
+    if v_envio.motociclista_id is not null then
+      perform public._encolar_tarea_saliente(
+        'push_motociclista',
+        p_envio_id,
+        v_envio.motociclista_id,
+        null,
+        null,
+        jsonb_build_object(
+          'titulo', case when p_estado_destino = 'entregado' then 'Envío cerrado como entregado' else 'Envío cerrado como no entregado' end,
+          'cuerpo', 'Administración cerró el envío en curso.',
+          'url', '/motociclista',
+          'estado', p_estado_destino
+        ),
+        'push_moto:' || p_envio_id::text || ':admin_' || p_estado_destino::text,
+        3
+      );
+    end if;
+
+  -- Rama 3: pendiente_pago/buscando/aceptado/retirado -> cancelado
+  elsif p_estado_destino = 'cancelado' then
+    if v_envio.estado in ('pendiente_pago', 'buscando', 'retirado') and p_liquidar then
+      return jsonb_build_object(
+        'ok', false,
+        'error', jsonb_build_object('code', 'LIQUIDACION_NO_APLICABLE', 'message', 'Solo se puede liquidar cargo de cancelación desde estado aceptado.')
+      );
+    end if;
+
+    if p_reembolsar then
+      if v_envio.modalidad_pago <> 'mercado_pago' then
+        return jsonb_build_object(
+          'ok', false,
+          'error', jsonb_build_object('code', 'REEMBOLSO_NO_APLICABLE', 'message', 'Solo los envíos pagados por Mercado Pago admiten reembolso por Mercado Pago.')
+        );
+      end if;
+
+      select * into v_pago
+      from public.pagos
+      where envio_id = p_envio_id
+        and estado = 'approved'
+        and es_duplicado = false
+        and es_tardio = false
+        and es_monto_divergente = false
+      order by creado_en asc, id asc
+      limit 1;
+
+      if not found then
+        return jsonb_build_object(
+          'ok', false,
+          'error', jsonb_build_object('code', 'PAGO_NO_ENCONTRADO', 'message', 'No hay un pago aprobado para reembolsar en este envío.')
+        );
+      end if;
+
+      if exists (select 1 from public.reembolsos r where r.pago_id = v_pago.id) then
+        return jsonb_build_object(
+          'ok', false,
+          'error', jsonb_build_object('code', 'REEMBOLSO_YA_EXISTENTE', 'message', 'Ya existe un reembolso previo registrado para este pago.')
+        );
+      end if;
+
+      if v_envio.estado = 'aceptado' and p_liquidar then
+        v_monto_reembolso := greatest(0, v_envio.precio_centavos - v_envio.cargo_cancelacion_centavos);
+      else
+        v_monto_reembolso := v_envio.precio_centavos;
+      end if;
+
+      if v_monto_reembolso <= 0 then
+        return jsonb_build_object(
+          'ok', false,
+          'error', jsonb_build_object('code', 'REEMBOLSO_SIN_MONTO', 'message', 'El monto resultante a reembolsar es cero o negativo.')
+        );
+      end if;
+
+      insert into public.reembolsos (
+        envio_id,
+        pago_id,
+        motivo,
+        monto_centavos,
+        estado,
+        idempotency_key
+      )
+      values (
+        p_envio_id,
+        v_pago.id,
+        'admin',
+        v_monto_reembolso,
+        'pendiente',
+        'reembolso:' || v_pago.id::text || ':admin'
+      )
+      returning id into v_reembolso_id;
+
+      perform public._encolar_tarea_saliente(
+        'reembolso',
+        p_envio_id,
+        v_envio.cliente_id,
+        v_reembolso_id,
+        null,
+        jsonb_build_object(
+          'reembolso_id', v_reembolso_id,
+          'envio_id', p_envio_id,
+          'motivo', 'admin'
+        ),
+        'reembolso:' || v_reembolso_id::text || ':intento:0',
+        5
+      );
+    end if;
+
+    if v_envio.estado = 'buscando' then
+      update public.ofertas
+      set estado = 'expirada'
+      where envio_id = p_envio_id
+        and estado = 'pendiente';
+    end if;
+
+    update public.envios
+    set
+      estado = 'cancelado',
+      finalizado_en = now()
+    where id = p_envio_id;
+
+    insert into public.envio_eventos (envio_id, estado_anterior, estado_nuevo, actor_id, actor_rol, motivo)
+    values (p_envio_id, v_envio.estado, 'cancelado', v_uid, 'admin', v_motivo);
+
+    if v_envio.estado = 'aceptado' and p_liquidar then
+      v_liq := public.liquidar_envio(p_envio_id);
+      if coalesce((v_liq->>'ok')::boolean, false) is not true then
+        raise exception 'No se pudo liquidar el cargo de cancelación: %', coalesce(v_liq->'error'->>'message', 'error desconocido')
+          using errcode = 'P0001';
+      end if;
+    end if;
+
+    if v_envio.estado <> 'pendiente_pago' then
+      perform public._encolar_tarea_saliente(
+        'push_cliente',
+        p_envio_id,
+        v_envio.cliente_id,
+        null,
+        null,
+        jsonb_build_object(
+          'titulo', 'Envío cancelado',
+          'cuerpo', 'Tu envío fue cancelado por administración.',
+          'url', '/cliente/envios/' || p_envio_id::text,
+          'estado', 'cancelado'
+        ),
+        'push_cliente:' || p_envio_id::text || ':admin_cancelado',
+        3
+      );
+
+      if v_envio.motociclista_id is not null then
+        perform public._encolar_tarea_saliente(
+          'push_motociclista',
+          p_envio_id,
+          v_envio.motociclista_id,
+          null,
+          null,
+          jsonb_build_object(
+            'titulo', 'Envío cancelado por administración',
+            'cuerpo', 'El envío asignado fue cancelado.',
+            'url', '/motociclista',
+            'estado', 'cancelado'
+          ),
+          'push_moto:' || p_envio_id::text || ':admin_cancelado',
+          3
+        );
+      end if;
+    end if;
+  end if;
+
+  perform public._registrar_admin_auditoria(
+    v_uid,
+    'forzar_estado_envio',
+    'envio',
+    p_envio_id,
+    v_motivo,
+    jsonb_build_object(
+      'estado_anterior', v_envio.estado,
+      'estado_nuevo', p_estado_destino,
+      'liquidar', p_liquidar,
+      'reembolsar', p_reembolsar,
+      'reembolso_id', v_reembolso_id
+    )
+  );
+
+  return jsonb_build_object(
+    'ok', true,
+    'data', jsonb_build_object(
+      'envio_id', p_envio_id,
+      'estado_anterior', v_envio.estado,
+      'estado_nuevo', p_estado_destino,
+      'liquidado', p_liquidar,
+      'reembolso_id', v_reembolso_id,
+      'monto_reembolso_centavos', case when v_reembolso_id is not null then v_monto_reembolso else null end
+    )
+  );
+end;
+$$;
+
+revoke all on function public.forzar_estado_admin(uuid, public.estado_envio, text, boolean, boolean) from public, anon;
+grant execute on function public.forzar_estado_admin(uuid, public.estado_envio, text, boolean, boolean) to authenticated;
 
 -- 16. Job pg_cron diario para vencimientos, resumen semanal (lunes) y cierre mensual (día 1)
 do $$

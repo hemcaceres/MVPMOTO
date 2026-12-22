@@ -86,7 +86,6 @@ export function ForzarEstadoForm({
     (estadoActual === 'aceptado' && estadoDestino === 'cancelado');
 
   const permiteReembolsoParticular =
-    tipoCliente === 'particular' &&
     estadoDestino === 'cancelado' &&
     tienePagoAprobado &&
     !tieneReembolsoPrevio;
@@ -241,10 +240,12 @@ export function ForzarEstadoForm({
         </p>
       )}
 
-      {estadoDestino === 'cancelado' && tipoCliente === 'particular' && (
+      {estadoDestino === 'cancelado' && (tipoCliente === 'particular' || tienePagoAprobado) && (
         <div className="flex flex-col gap-2 rounded-[12px] border border-border-hairline bg-surface-base p-3.5">
           <p className="text-xs font-semibold text-ink-secondary">
-            Reembolso al cliente Particular
+            {tipoCliente === 'comercio'
+              ? 'Reembolso por Mercado Pago (Comercio)'
+              : 'Reembolso al cliente Particular'}
           </p>
 
           {!tienePagoAprobado ? (

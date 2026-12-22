@@ -1126,6 +1126,151 @@ async function run() {
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // REV-F17-P83-02, P83-03, P83-04, P83-05
+  // ---------------------------------------------------------------------------
+  console.log('9. REV-F17-P83-02..05: comprobante/historial MP, reembolso admin, histéresis 100% y aviso divergente...');
+
+  // P83-02: comprobante e historial de envío de Comercio pagado con Mercado Pago
+  const { data: compMp, error: compMpErr } = await com1.client.rpc('obtener_comprobante_envio', {
+    p_envio_id: envioMpId,
+  });
+  assert.ifError(compMpErr);
+  assert.equal(compMp.ok, true, `Comprobante MP de comercio falló: ${JSON.stringify(compMp)}`);
+  assert.equal(compMp.data.importe_total_centavos, precioEnvio);
+  assert.equal(compMp.data.comercio?.nombre_comercio, 'Farmacia Uno F17');
+  assert.ok(
+    String(compMp.data.numero_comprobante ?? '').startsWith('ME-IGU-'),
+    `Prefijo inesperado en numero_comprobante: ${compMp.data.numero_comprobante}`
+  );
+
+  const { data: histCom1, error: histErr } = await com1.client.rpc('obtener_historial_cliente', {
+    p_limite: 50,
+    p_offset: 0,
+  });
+  assert.ifError(histErr);
+  assert.equal(histCom1.ok, true);
+  const histMpItem = (histCom1.data.items as Array<{
+    id: string;
+    tiene_comprobante: boolean;
+    importe_centavos: number;
+  }>).find((item) => item.id === envioMpId);
+  assert.ok(histMpItem, 'envioMpId debe aparecer en el historial de com1');
+  assert.equal(histMpItem.tiene_comprobante, true);
+  assert.equal(histMpItem.importe_centavos, precioEnvio);
+
+  // P83-03: forzar_estado_admin reembolsa envío de Comercio pagado con Mercado Pago
+  const cotAdminRem = await cotizarEnvioSintetico(com4.id);
+  const { data: envAdminRemRes, error: envAdminRemErr } = await com4.client.rpc('crear_envio', {
+    p_cotizacion_id: cotAdminRem.cotizacion_id,
+    p_descripcion_paquete: 'Caja MP reembolso admin P83-03',
+    p_destinatario_nombre: 'Recibe P83-03',
+    p_destinatario_telefono: '3757409988',
+  });
+  assert.ifError(envAdminRemErr);
+  assert.equal(envAdminRemRes.ok, true);
+  assert.equal(envAdminRemRes.data.modalidad_pago, 'mercado_pago');
+  const envAdminRemId = envAdminRemRes.data.envio_id as string;
+  const whAdminRem = await simularWebhookOrder(envAdminRemId, 'approved', cotAdminRem.precio_centavos);
+  assert.equal(whAdminRem.res.status, 200);
+
+  const { data: forzarRemRes, error: forzarRemErr } = await adminUser.client.rpc('forzar_estado_admin', {
+    p_envio_id: envAdminRemId,
+    p_estado_destino: 'cancelado',
+    p_motivo: 'Prueba reembolso comercio MP P83-03',
+    p_liquidar: false,
+    p_reembolsar: true,
+  });
+  assert.ifError(forzarRemErr);
+  assert.equal(forzarRemRes.ok, true, `forzar_estado_admin falló: ${JSON.stringify(forzarRemRes)}`);
+  assert.ok(forzarRemRes.data.reembolso_id, 'Debe crear reembolso_id');
+  const { data: remAdminRow } = await adminSvc
+    .from('reembolsos')
+    .select('motivo, monto_centavos')
+    .eq('id', forzarRemRes.data.reembolso_id)
+    .single();
+  assert.equal(remAdminRow?.motivo, 'admin');
+  assert.equal(Number(remAdminRow?.monto_centavos), cotAdminRem.precio_centavos);
+
+  // P83-04: histéresis en alerta 100% (no repetir entre rechazos cuando el saldo sigue < tope)
+  const { data: ev1, error: ev1Err } = await adminSvc.rpc('_evaluar_alertas_tope_comercio', {
+    p_perfil_id: com2.id,
+    p_forzar_tope: true,
+  });
+  assert.ifError(ev1Err);
+  assert.equal(ev1.alerta_100, true);
+
+  const { data: ev2, error: ev2Err } = await adminSvc.rpc('_evaluar_alertas_tope_comercio', {
+    p_perfil_id: com2.id,
+    p_forzar_tope: false,
+  });
+  assert.ifError(ev2Err);
+  assert.equal(ev2.alerta_100, false);
+
+  const { data: ev3, error: ev3Err } = await adminSvc.rpc('_evaluar_alertas_tope_comercio', {
+    p_perfil_id: com2.id,
+    p_forzar_tope: true,
+  });
+  assert.ifError(ev3Err);
+  assert.equal(ev3.alerta_100, false, 'No debe repetir alerta 100% sin reset explícito bajo 80%');
+
+  const { data: alertasTopeCom2 } = await adminSvc
+    .from('tareas_salientes')
+    .select('id')
+    .eq('destinatario_id', com2.id)
+    .filter('payload->>evento', 'eq', 'cc_tope_alcanzado');
+  assert.equal(alertasTopeCom2?.length, 1, 'Debe haber exactamente 1 aviso cc_tope_alcanzado para com2');
+
+  const { error: evResetErr } = await adminSvc.rpc('_evaluar_alertas_tope_comercio', {
+    p_perfil_id: com2.id,
+    p_forzar_tope: false,
+    p_permitir_reset: true,
+  });
+  assert.ifError(evResetErr);
+  const { data: com2ResetRow } = await adminSvc
+    .from('comercios')
+    .select('cc_alerta_100_enviada')
+    .eq('perfil_id', com2.id)
+    .single();
+  assert.equal(com2ResetRow?.cc_alerta_100_enviada, false, 'Debe resetearse al bajar del 80% con p_permitir_reset=true');
+
+  // P83-05: aviso a cada Admin cuando un pago aprobado llega con monto/moneda divergente
+  const { data: intDiv } = await com4.client.rpc('crear_intento_pago_cuenta_corriente', {
+    p_monto_centavos: 100000,
+  });
+  const pagoDivId = (intDiv.ok ? intDiv.data.pago_cc_id : null) as string | null;
+  // Si com4 ya tiene un intento pendiente por 300000 en curso (de §8), usar un comercio limpio o insertar intento directo
+  const pagoDivTargetId = pagoDivId ?? (
+    await adminSvc
+      .from('pagos_cuenta_corriente')
+      .insert({ perfil_id: com4.id, monto_centavos: 100000, moneda: 'ARS', estado: 'pendiente' })
+      .select('id')
+      .single()
+  ).data!.id;
+
+  const { data: divRes, error: divErr } = await adminSvc.rpc('procesar_pago_cuenta_corriente_mp', {
+    p_pago_cc_id: pagoDivTargetId,
+    p_mp_payment_id: `stub-div-${suffix}`,
+    p_mp_order_id: `order-div-${suffix}`,
+    p_estado: 'approved',
+    p_estado_detalle: 'accredited',
+    p_monto_centavos: 99900,
+    p_moneda: 'ARS',
+  });
+  assert.ifError(divErr);
+  assert.equal(divRes.ok, true);
+  assert.equal(divRes.data.resultado, 'monto_divergente');
+
+  const { data: avisoDivAdmin } = await adminSvc
+    .from('tareas_salientes')
+    .select('id, payload')
+    .eq('destinatario_id', adminUser.id)
+    .eq('clave_idempotencia', `cc_pago_divergente_admin:${pagoDivTargetId}:${adminUser.id}`);
+  assert.equal(avisoDivAdmin?.length, 1, 'Debe encolar aviso cc_pago_divergente_admin para el Admin');
+  const cuerpoDiv = String((avisoDivAdmin?.[0]?.payload as Record<string, unknown>)?.cuerpo ?? '');
+  assert.ok(cuerpoDiv.includes('$ 999'), `Cuerpo debe formatear monto recibido: ${cuerpoDiv}`);
+  assert.ok(cuerpoDiv.includes('$ 1.000'), `Cuerpo debe formatear monto esperado: ${cuerpoDiv}`);
+
   console.log('OK: todas las comprobaciones F-17 pasaron.');
 }
 
