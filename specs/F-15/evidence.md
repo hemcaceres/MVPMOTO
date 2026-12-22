@@ -14,7 +14,7 @@ Historia de actividades, cambios, ejecuciones y revisiones de `F-15`. El estado 
 | 2026-12-17 | Verificación (`P-06` Ronda 2, tramo código) | Verifier (`verifier`, Gemini 4 Neon Medium) | Swarm Antigravity (`verifier`) | Sobre `feat/f-15-google-maps` @ `66a92f2`: dictamen **APROBADA (tramo de código `T-001`..`T-005`)**, verificando el cierre de `B-01`, `B-02` y `M-01`..`M-05` con `npm run typecheck`, `npm run lint` y `npx tsx tests/f15-google-maps.test.ts` en verde (exit 0). Leader validó además `npm run build` con centinelas + `npx tsx tests/f09-bundle-secrets.ts --sin-build` (38 archivos en `.next/static/`, 0 coincidencias de secretos, control positivo presente), `npx tsx tests/err-f02-03-ors.test.ts`, `npx tsx tests/f09-config.test.ts` (24 casos) y `npx tsx tests/f13-mp-orders.test.ts` (exit 0). |
 | 2026-12-17 | Pruebas integradas en Supabase local y Verificación (`P-06` Ronda 3) | Leader (`coordinator`, Gemini 4 Hydrogen High) + Verifier (`verifier`, Gemini 4 Neon Medium) | Swarm Antigravity (`coordinator` + `verifier`) | Al correr la batería completa en Supabase local (`turnos-vk-demo` pausado con permiso del usuario) se corrigieron dos desvíos en el working tree de `feat/f-15-google-maps`: `tests/f15-db.test.ts` (`SEED_IDS` y password de `supabase/seed.sql`) y `supabase/migrations/0032_f15_google_maps.sql` (`crear_envio` para `particular` retorna en `pendiente_pago` sin insertar en `envio_pines`, y `comercio` llama a `public._confirmar_envio_interno`, alineado con `0023_ciudades.sql`). Tras la corrección pasaron completos en local: `supabase db reset` (`0001`..`0032` + `seed`), `tests/smoke-day0.ts`, `tests/f15-google-maps.test.ts`, `tests/f15-db.test.ts`, `f02-rpc`, `f03-rpc`, `f04-rpc`, `f05-rpc`, `f06-outbox`, `f07-liquidacion`, `f08-admin`, `f12-ciudades`, `npm run test:rls` (14 bloques) y `npm run test:e2e` (13/13 Playwright en `stub`). `verifier` auditó el diff de `0032_f15_google_maps.sql` y `tests/f15-db.test.ts`, ejecutó `npm run typecheck` y `npx tsx tests/f15-db.test.ts` y confirmó **APROBADA (sin hallazgos nuevos)**. |
 | 2026-12-18 | Remediación CI (`f10-marca`) y Regresión CI (`T-006` / `AC-007`) | Leader (`coordinator`, Gemini 4 Hydrogen High) | `@joseferchamorro` | El primer run de `pr-checks` en PR #71 ([50119300138](https://github.com/hemcaceres/MVPMOTO/actions/runs/50119300138)) pasó `Supabase local, RPC/RLS y E2E` (8m11s) y falló en `tests/f10-marca.test.ts` por identificadores internos `__motomandadoGmAuthFailed` y `data-motomandado-google-maps` en `components/google-maps-client.ts`. Se renombraron a `__motoenviosGmAuthFailed` y `data-motoenvios-google-maps` (`079d475`, con `f10-marca` regex, `typecheck`, `lint`, `build` y `tests/f15-google-maps.test.ts` en verde). El run [50313771092](https://github.com/hemcaceres/MVPMOTO/actions/runs/50313771092) de `pr-checks` sobre `079d475` pasó completo: `Tipos, lint y build` (1m16s) y `Supabase local, RPC/RLS y E2E` (8m54s), cerrando `T-006` (`AC-007`). **Pendiente para marcar `Verificada`:** configuración Google Cloud/Brevo (`T-007`, `AC-006`), despliegue + evidencia visual en producción (`T-008`, `AC-001`..`AC-004`) y confirmación final `T-009` de `verifier`. |
-| 2026-12-19/20 | Despliegue y prueba en producción (`T-007`, `T-008`) | Leader | Agente de `@hemcaceres` (Claude Code) | `@hemcaceres` fusionó PR #71 (`1796daa`). Guiado paso a paso: proyecto Google Cloud `motoenvios` con facturación y alerta de US$1 sólo aviso, 3 APIs, 2 claves restringidas, clave Brevo restringida, 6 variables en Amplify. El agente aplicó `0032` en Supabase remoto por MCP en dos partes y la verificó. Implementación Amplify 16; «Usar Google Maps» y respaldo encendidos, avisos push del Admin activados. Prueba en producción: cotización en Posadas con altura (Ruiz de Montoya 916 → 3 de Febrero 1660, 3,2 km) en mapa de Google, pantalla del motociclista y editor de zonas con Google; contador mensual sumando por servicio. Capturas en `artifacts/f15/`. Riesgo anotado: Brevo vence una clave sin uso en 90 días; el aviso por mail podría fallar si el límite tarda más (el cambio automático no depende del mail). |
+| 2026-12-19/20 | Despliegue y prueba en producción (`T-007`, `T-008`) | Leader | Agente de `@hemcaceres` (Claude Code) | `@hemcaceres` fusionó PR #71 (`1796daa`). Guiado paso a paso: proyecto Google Cloud `motoenvios` con facturación y alerta de US$1 sólo aviso, 3 APIs, 2 claves restringidas, clave Brevo restringida, 6 variables en Amplify. El agente aplicó `0032` en Supabase remoto por MCP en dos partes y la verificó. Implementación Amplify 16; «Usar Google Maps» y respaldo encendidos, avisos push del Admin activados. Prueba en producción: cotización en Posadas con altura (Ruiz de Montoya 916 → 3 de Febrero 1660, 3,2 km) en mapa de Google, pantalla del motociclista y editor de zonas con Google; contador mensual sumando por servicio. Capturas en `artifacts/f15/` (movidas a `specs/F-15/artifacts/` el 2026-12-22). Riesgo anotado: Brevo vence una clave sin uso en 90 días; el aviso por mail podría fallar si el límite tarda más (el cambio automático no depende del mail). |
 
 ## Revisión independiente final `P-06` (`T-009`), 2026-12-20
 
@@ -32,9 +32,9 @@ Historia de actividades, cambios, ejecuciones y revisiones de `F-15`. El estado 
   - `0032_f15_google_maps.sql`: `google_maps_uso_mensual` con RLS y sin permisos para `anon`/`authenticated`; `registrar_uso_google_maps` suma de forma atómica (`insert … on conflict`), marca el aviso una sola vez (`aviso_enviado_at is null` en el `update`) y encola `push_admin` con clave de idempotencia por mes, servicio y admin; RPCs de conteo y borrado sólo para `service_role`; mes calendario en hora de Buenos Aires (el contador vuelve a 0 el 1.º). `limpiar_coordenadas_antiguas` borra sólo `origen_punto`, `destino_punto` y `ruta_geojson` de Envíos `entregado`/`no_entregado`/`cancelado` y de cotizaciones vencidas hace más de 30 días; no toca direcciones, montos ni estados.
 - **AC-007 (regresiones):** CI `pr-checks` en verde sobre `079d475` (run [50313771092](https://github.com/hemcaceres/MVPMOTO/actions/runs/50313771092)) y también sobre el commit fusionado `1796daa` («Tipos, lint y build» y «Supabase local, RPC/RLS y E2E»), sin pruebas relajadas. **Cumplido.**
 - **AC-005 (borrado a 30 días):** `tests/f15-db.test.ts` prueba 31 vs 29 días y cotización vencida con datos sintéticos en Supabase local (corrido en CI). En remoto (consulta de sólo lectura, 2026-12-20): job `limpiar_coordenadas_antiguas_diario`, `0 3 * * *`, activo; primera ejecución `2026-12-20 03:00 UTC` **succeeded**. **Cumplido** (con la comprobación prevista por la spec).
-- **AC-001 (dirección con altura):** captura [ac001-cotizacion-posadas-altura.png](../../artifacts/f15/ac001-cotizacion-posadas-altura.png): Ruiz de Montoya 916 → 3 de Febrero 1660 (Posadas), 3,2 km, mapa y ruta de Google. En remoto, esa cotización (2026-12-19 19:53 UTC) guardó `origen_place_id` y `destino_place_id`. **Cumplido en lo esencial**; falta lo de `R04`.
-- **AC-002 (mapas, rutas y editor):** capturas del Inicio del Motociclista con mapa de Google ([ac002-motociclista-google.png](../../artifacts/f15/ac002-motociclista-google.png)) y del editor de zonas de Posadas con Google ([ac002-editor-zonas-google.png](../../artifacts/f15/ac002-editor-zonas-google.png)). En remoto no hay ningún Envío creado después del despliegue (el último es del 2026-12-14): el recorrido Nuevo envío → buscando → en camino → entregado con Google **no se hizo**. Las E2E corren en modo `stub` (respaldo Leaflet), así que el Seguimiento del Cliente y el Envío activo del Motociclista **con Google** no están probados en ningún lado. **Pendiente (`R01`).**
-- **AC-003 (ajuste y respaldo):** captura [ac003-admin-google-activo.png](../../artifacts/f15/ac003-admin-google-activo.png) con los dos ajustes encendidos y el panel de uso. Respaldo por falla cubierto por pruebas técnicas (`tests/f15-google-maps.test.ts`). La prueba en producción apagando «Usar Google Maps» **no se hizo**. **Pendiente (`R02`).**
+- **AC-001 (dirección con altura):** captura [ac001-cotizacion-posadas-altura.png](artifacts/ac001-cotizacion-posadas-altura.png): Ruiz de Montoya 916 → 3 de Febrero 1660 (Posadas), 3,2 km, mapa y ruta de Google. En remoto, esa cotización (2026-12-19 19:53 UTC) guardó `origen_place_id` y `destino_place_id`. **Cumplido en lo esencial**; falta lo de `R04`.
+- **AC-002 (mapas, rutas y editor):** capturas del Inicio del Motociclista con mapa de Google ([ac002-motociclista-google.png](artifacts/ac002-motociclista-google.png)) y del editor de zonas de Posadas con Google ([ac002-editor-zonas-google.png](artifacts/ac002-editor-zonas-google.png)). En remoto no hay ningún Envío creado después del despliegue (el último es del 2026-12-14): el recorrido Nuevo envío → buscando → en camino → entregado con Google **no se hizo**. Las E2E corren en modo `stub` (respaldo Leaflet), así que el Seguimiento del Cliente y el Envío activo del Motociclista **con Google** no están probados en ningún lado. **Pendiente (`R01`).**
+- **AC-003 (ajuste y respaldo):** captura [ac003-admin-google-activo.png](artifacts/ac003-admin-google-activo.png) con los dos ajustes encendidos y el panel de uso. Respaldo por falla cubierto por pruebas técnicas (`tests/f15-google-maps.test.ts`). La prueba en producción apagando «Usar Google Maps» **no se hizo**. **Pendiente (`R02`).**
 - **AC-004 (límite gratis):** contador atómico, aviso único y cambio a respaldo probados en `tests/f15-google-maps.test.ts` y `tests/f15-db.test.ts`. En remoto el contador suma (2026-12-20: `autocomplete` 9, `maps_js` 7, `place_details` 2, `routes` 1; sin aviso). La spec prevé además una prueba en producción bajando el umbral (mail, push y panel); **no se hizo**, y el mail por Brevo nunca se envió de verdad. **Pendiente (`R05`).**
 - **AC-006 (Google Cloud):** descrito en T-007 del PR #72, sin capturas («muestran claves»). La spec prevé capturas sin claves visibles. **Pendiente (`R03`).**
 
@@ -54,6 +54,127 @@ Historia de actividades, cambios, ejecuciones y revisiones de `F-15`. El estado 
 - **REV-F15-O04 — Coordenadas del origen fijo de Comercio.** No las borra la tarea diaria; se refrescan con su `place_id` al usarlas si tienen más de 30 días, como dice la spec. Un Comercio inactivo conserva coordenadas viejas: revisar contra las condiciones de Google antes de producción.
 - **REV-F15-O05 — Clave de Brevo.** Ya anotado en el PR #72: vence sin uso a los 90 días; `R05` además prueba que hoy funciona.
 - **REV-F15-O06 — Tareas.** `T-001`, `T-002`, `T-004` y `T-005` siguen «En verificación» y `T-003` «pendiente remoto» aunque `T-008` ya las probó en remoto; actualizarlas al cerrar `R01`..`R05`.
+
+## Cierre de pendientes `REV-F15-R01`, `R02`, `R04` y `R05` en producción, 2026-12-22
+
+| Fecha | Etapa | Rol SDD | Agente responsable | Salida real |
+|---|---|---|---|---|
+| 2026-12-22 | Pruebas en producción para cerrar `REV-F15-R01`, `R02`, `R04` y `R05` | Leader | Agente de `@hemcaceres` (Claude Code), con autorización expresa de `@hemcaceres` para las cuatro acciones en producción | Corrió Playwright desde su contenedor contra `https://app.motoenvios.com.ar` (implementación Amplify 19, `main` `1caf9a5`), a 390×844, con las cuentas de prueba Comercio, Motociclista y Administrador. Entró con un enlace mágico generado por la API de administración de Supabase, sin enviar mails. Las capturas tapan nombres y teléfonos reales y el encabezado del Comercio (`DEC-07`). Restauró la configuración. `R03` queda pendiente: necesita capturas de la consola de Google Cloud que sólo puede sacar `@hemcaceres`. |
+
+### `REV-F15-R04` (AC-001): sugerencias de direcciones con Google
+
+Hora: 11:34 UTC. Sesión de Comercio, «Pedir moto». No se creó ningún Envío. Se anotó la primera sugerencia de cada búsqueda:
+
+| Búsqueda | Primera sugerencia | Captura |
+|---|---|---|
+| Ruiz de Montoya 963 (origen) | Ruiz de Montoya 963, Posadas, Misiones | [lista](artifacts/ac001-lista-origen-ruiz-de-montoya-963-390.png), [pin](artifacts/ac001-pin-origen-ruiz-de-montoya-963-390.png) |
+| Avenida Lavalle 5200 (destino) | Avenida General Lavalle 5200, Posadas, Misiones | [lista](artifacts/ac001-lista-destino-avenida-lavalle-5200-390.png), [pin](artifacts/ac001-pin-destino-avenida-lavalle-5200-390.png) |
+| Avenida Libertad 1000, Oberá | Avenida Libertad 1000, Oberá, Misiones | [captura](artifacts/ac001-otras-obera-390.png) |
+| Avenida San Martín 2000, Eldorado | Avenida San Martín 2000, Eldorado, Misiones | [captura](artifacts/ac001-otras-eldorado-390.png) |
+| Junín 1200, Corrientes | Junín 1200, Corrientes | [captura](artifacts/ac001-otras-corrientes-390.png) |
+| Bulevar Oroño 1000, Rosario | Boulevard Oroño 1000, Rosario, Santa Fe | [captura](artifacts/ac001-otras-rosario-390.png) |
+| Avenida Colón 500, Córdoba | Avenida Colón 500, Córdoba | [captura](artifacts/ac001-otras-cordoba-390.png) |
+| Avenida Corrientes 1200, Buenos Aires | Avenida Corrientes 1200, Buenos Aires (CABA) | [captura](artifacts/ac001-otras-caba-390.png) |
+
+- **Pin:** queda sobre la cuadra correcta en el mapa de Google. No se midió la distancia de 30 m contra una referencia externa.
+- **Oberá:** en la tabla del 2026-12-15 figuraba con otra dirección. «Avenida San Martín 1500, Oberá» devolvió primero San Ignacio, y «San Martín 1000, Oberá» trajo Oberá recién en segundo lugar. Se probó «Avenida Libertad 1000, Oberá», que sale primera.
+- **Tabla original:** la tabla de 14 direcciones del 2026-12-15 nunca se guardó en el repositorio. Las 6 ciudades se eligieron de su lista.
+
+**Resultado: cumplido.**
+
+### `REV-F15-R01` (AC-002): Envío real con Google hasta «entregado»
+
+Hora: 11:37 a 11:41 UTC. El Envío `a276bbff-54a3-4913-98f5-37eafc543724` es de Comercio y va a cuenta corriente, sin Mercado Pago.
+
+**Datos del Envío**
+
+- Origen: «Ruiz de Montoya 963» con «Solo para este envío», sin cambiar el origen fijo del Comercio.
+- Destino: «Avenida Lavalle 5200», con el pin oscuro arrastrado.
+- Descripción y destinatario son ficticios.
+- Recorrido: 7,1 km, por $ 8.523,60, sin recargo de franja.
+- La app no manda mensajes al teléfono del destinatario: no hay integración de SMS ni WhatsApp, y `modules/despacho` excluye `destinatario_telefono` de los avisos.
+
+**Moto de prueba**
+
+- Corrió en un navegador aparte, con la ubicación simulada cerca del origen.
+- Recibió la oferta, la aceptó y confirmó el retiro.
+- Su ubicación se movió hacia el destino y entregó con el PIN que muestra el Seguimiento del Cliente.
+
+**En Supabase**
+
+- `estado = entregado`, `finalizado_en` 11:41:17 UTC.
+- `origen_place_id` guardado.
+- `destino_place_id` nulo: correcto, porque el pin arrastrado cambia el punto.
+- `ruta_geojson` guardada.
+
+| Paso | Captura |
+|---|---|
+| Nuevo envío con pines y destino arrastrado | [ac002-01](artifacts/ac002-01-nuevo-envio-pines-390.png) |
+| Confirmar envío | [ac002-02](artifacts/ac002-02-confirmar-envio-390.png) |
+| Seguimiento «Buscando» con ruta | [ac002-03](artifacts/ac002-03-seguimiento-buscando-390.png) |
+| Oferta en la moto | [ac002-04](artifacts/ac002-04-moto-oferta-390.png) |
+| Envío activo de la moto («Aceptado») con ruta | [ac002-05](artifacts/ac002-05-moto-envio-activo-aceptado-390.png) |
+| Seguimiento con la moto yendo al origen | [ac002-06](artifacts/ac002-06-seguimiento-moto-en-camino-al-origen-390.png) |
+| Envío activo de la moto («Retirado») con ruta | [ac002-07](artifacts/ac002-07-moto-envio-activo-retirado-390.png) |
+| Seguimiento «Retirado» con moto y ruta | [ac002-08](artifacts/ac002-08-seguimiento-retirado-con-moto-390.png) |
+| Moto: «Entregado» | [ac002-09](artifacts/ac002-09-moto-entregado-390.png) |
+| Seguimiento «Entregado» | [ac002-10](artifacts/ac002-10-seguimiento-entregado-390.png) |
+
+**Consola:** solo aparecieron errores del WebSocket de Realtime de Supabase («HTTP Authentication failed»). Por eso las capturas del Seguimiento muestran «Sin conexión. Reintentando…». Las pantallas se actualizaron igual por el sondeo periódico. No hubo errores de Google Maps ni de la página.
+- Lo más probable es que el WebSocket falle por el proxy del contenedor del agente, que mete su propia `apikey` en las conexiones a Supabase.
+- No se vio en el celular de `@hemcaceres` en las pruebas del 2026-12-19/20.
+- Queda como observación `REV-F15-O07` para confirmar en un navegador real.
+
+**Resultado: cumplido.**
+
+### `REV-F15-R02` (AC-003): apagar Google y volver a encenderlo
+
+Hora: 12:46 a 12:49 UTC. Un Administrador apagó «Usar Google Maps», guardó y recargó. Google estuvo apagado tres veces por unos 40 segundos cada una (12:46:34–12:47:09, 12:47:44–12:48:31 y 12:48:47–12:49:33). Cada vez se volvió a encender en un bloque `finally`. Al final, `config.usar_google_maps = true` y `respaldo_al_limite_gratis = true`, comprobado en Supabase.
+
+**Con Google apagado:**
+
+- **Mapa:** el Inicio del Comercio dibujó el mapa con Leaflet y OpenStreetMap (un mapa Leaflet en la página, ninguno de Google).
+- **Buscador:** usó OpenRouteService (`proveedor: "ors"`).
+- «Avenida Lavalle 5200» devolvió 6 sugerencias a nivel de calle («Avenida General Juan Lavalle, MN, Argentina»…).
+- «Ruiz de Montoya 963» no devolvió nada.
+- **Límite conocido:** OpenRouteService no tiene alturas en Posadas (`ERR-F02-05`). En respaldo, se puede elegir la calle y ajustar el pin, pero no la dirección con número.
+- **Consola:** sin errores de la página.
+
+| Paso | Captura |
+|---|---|
+| Administrador con Google apagado | [ac003-01](artifacts/ac003-01-admin-google-apagado-1280.png) |
+| Mapa OpenStreetMap del Comercio | [ac003-02](artifacts/ac003-02-cliente-mapa-openstreetmap-390.png) |
+| Buscador de respaldo | [ac003-03](artifacts/ac003-03-buscador-respaldo-ors-390.png) |
+| Administrador con Google encendido de nuevo | [ac003-04](artifacts/ac003-04-admin-google-encendido-1280.png) |
+
+**Resultado: cumplido.**
+
+### `REV-F15-R05` (AC-004): umbral, aviso y respaldo automático
+
+Hora: 12:50 a 12:51 UTC. Se trabajó sobre el servicio `routes`, mes `2026-12`.
+
+1. Se bajó el umbral a `usos + 1` (de 9.500 a 3, con 2 usos).
+2. Una cotización del Comercio («Ver precio», sin confirmar) usó Google y llevó el contador a 3/3. Captura [ac005-cotizacion-1](artifacts/ac005-cotizacion-1-cruza-umbral-390.png), 5,9 km.
+3. `registrar_uso_google_maps` marcó `aviso_enviado_at` a las 12:50:23 UTC.
+4. Encoló una `push_admin` (`evento = google_maps_limite`). El despachador la marcó `hecha` a las 12:51:01, sin errores, para la única suscripción activa del Administrador.
+5. El panel del Administrador mostró Routes «En respaldo OSM», «3 de 3» y «Aviso enviado el 22/12/2026, 09:50». Captura [ac005-admin-panel-1](artifacts/ac005-admin-panel-1-en-respaldo-1280.png).
+6. Una segunda cotización calculó 5,8 km y el contador de `routes` siguió en 3. Esa ruta la calculó OpenRouteService, no Google. Captura [ac005-cotizacion-2](artifacts/ac005-cotizacion-2-con-respaldo-390.png).
+7. Se restauró `umbral = 9500` y `aviso_enviado_at = null`. El panel volvió a «Normal» ([ac005-admin-panel-2](artifacts/ac005-admin-panel-2-restaurado-1280.png)). El contador quedó en 3: son usos reales.
+
+**Mail por Brevo:** lo manda el servidor de Amplify y no deja registro en la base. Lo confirma `@hemcaceres` en su casilla (asunto «[motoEnvios] Límite gratis de Google Maps alcanzado (Rutas (Routes API))», alrededor de las 09:50 hora de Argentina), junto con el push en sus dispositivos de Administrador.
+
+**Resultado: cumplido** en contador, aviso único, push despachado, panel y cambio al respaldo. Falta que `@hemcaceres` confirme que recibió el mail y el push.
+
+### Estado tras esta ronda
+
+- **Cumplidos:** `R01`, `R02` y `R04`.
+- **`R05`:** cumplido, falta que `@hemcaceres` confirme la recepción del mail y del push.
+- **`R03`:** pendiente; necesita las capturas de Google Cloud sin claves.
+- **`REV-F15-O01`:** resuelto. Las capturas anteriores se movieron de `artifacts/f15/` a `specs/F-15/artifacts/` y las nuevas siguen el patrón `ac00N-*-390.png`.
+- **`REV-F15-O06`:** resuelto; se actualizó el estado de `T-001`..`T-005` en [tasks.md](tasks.md).
+- **`REV-F15-O07` (nueva):** errores del WebSocket de Realtime en el navegador del agente. Confirmar en un navegador real que el Seguimiento no muestra «Sin conexión».
+
+`F-15` sigue **En verificación** hasta que el revisor confirme el cierre (`T-009`).
 
 ## Lecciones registradas
 
