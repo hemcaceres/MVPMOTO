@@ -7,6 +7,7 @@ import {
   getMpWebhookSecret,
   isMpStubAllowed,
 } from '@/integrations/mercadopago';
+import { referenciaPagoCuentaCorriente } from '@/integrations/mercadopago/referencia';
 import { err, ok, type Result } from '@/lib/result';
 import { obtenerPagoCcParaSandboxLocal } from '@/modules/cuenta-corriente/queries';
 import { obtenerEnvioParaSandboxLocal } from '@/modules/pagos/queries';
@@ -81,7 +82,7 @@ export async function simularPagoCcSandboxAction(input: {
   }
 
   const mpPaymentId = construirStubPaymentId({
-    envioId: `cc:${pagoCc.id}`,
+    envioId: referenciaPagoCuentaCorriente(pagoCc.id),
     estado: input.resultado,
     montoCentavos: pagoCc.montoCentavos,
   });

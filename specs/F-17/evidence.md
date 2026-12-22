@@ -112,3 +112,23 @@ Registro de actividades, comprobaciones técnicas, aceptación funcional, eviden
   - **Cerrados y comprobados por el revisor (`bd73fd3f-9a82-4d6f-8699-9b0d96022b5c`):** `REV-F17-P83-02`..`05` y nota `crear_envio:967`. El revisor ejecutó personalmente `git status --short`, `git diff` de `forzar-estado-form.tsx`, confirmación sin cambios en `0022`/`0031`/`0033`/`specs/F-01..F-16` y `npx tsx tests/f17-cuenta-corriente.test.ts` (9/9 bloques OK).
   - **Nota menor no bloqueante:** en `forzar_estado_admin`, cancelar un envío `cuenta_corriente` de Comercio sin `p_liquidar` no llama a `_evaluar_alertas_tope_comercio(..., false, true)` (no afecta el saldo real en BD).
   - **Pendientes:** nueva corrida de CI `pr-checks` en PR #83 (`T-006`) y decisión `REV-F17-P83-01` + `T-007` con `@hemcaceres`.
+
+## Prueba en producción `T-007` (2026-12-22, parcial)
+
+- **Entorno:** `https://app.motoenvios.com.ar` (Amplify, implementación 21, `main` `db09393`) y Supabase `xjeuzcxmiehfipkewmnu` con `0034` y `0035` aplicadas. El agente manejó el Chrome de `@hemcaceres`; él cargó los códigos de acceso y pagó en el checkout de Mercado Pago con el comprador de prueba. No se movió dinero real.
+- **Cuentas:** Comercio de prueba «Wilson Mandados» (Posadas), registrado para esta prueba, y el Administrador de `@hemcaceres`. El Comercio «Mvrtransporte» es de otra persona y no se tocó.
+
+| Comprobación | Resultado |
+|---|---|
+| Comercio nuevo arranca con la cuenta corriente «Pausada» (`P-03`) | PASS |
+| Pedido con la cuenta pausada: aviso «Pagás este envío con Mercado Pago y no suma a tu cuenta corriente», pago aprobado y saldo en $ 0 (`AC-002`) | PASS |
+| Cancelación en «buscando»: reembolso encolado y **aprobado** por Mercado Pago en 2 s (`AC-002`) | PASS |
+| Admin: tope propio de $ 5.000 y «Habilitar» con motivo (`AC-006`) | PASS |
+| Dos envíos a cuenta: el saldo cuenta los envíos en curso y llega al 100% (`AC-001`) | PASS |
+| Aviso del 100% por mail (Brevo) al Comercio y al Admin (`AC-004`) | PASS (sin errores en `tareas_salientes`; mails recibidos). El 80% no se disparó porque el saldo pasó del 50% al 100% en un paso; queda cubierto por la suite. |
+| Push del aviso | Enviado a la suscripción del navegador de escritorio; no se vio. Repetir con el celular. |
+| «Pagar mi cuenta» $ 2.000 (`AC-003`) | **FAIL**: «No pudimos iniciar el pago con Mercado Pago»; el intento quedó `cancelado` / `error_creacion_order`. |
+
+### Hallazgo `ERR-F17-T07-01` (Bloqueante para «Pagar mi cuenta»)
+
+La Order se creaba con `external_reference = "cc:<uuid>"` y la API de Orders la rechaza: `property_value` — `'$.external_reference' - does not match pattern`. Comprobado contra la API con la cuenta vendedora de prueba: con `cc:` falla y con `cc_` crea la Order. Las pruebas locales no lo detectaban porque usan el stub. **Corrección:** el prefijo pasa a `cc_` en un único lugar (`integrations/mercadopago/referencia.ts`), y lo usan la acción, el webhook, el stub y el sandbox local. `tests/f13-mp-orders.test.ts` comprueba que la referencia cumpla el patrón de Orders. Falta: desplegar y repetir «Pagar mi cuenta» y el push en producción.

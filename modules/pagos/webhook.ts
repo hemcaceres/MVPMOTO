@@ -8,6 +8,10 @@ import {
 import type { Json } from '@/lib/database.types';
 import { dispararDespachoInmediato } from '@/lib/despacho/trigger';
 import { createAdminClient } from '@/lib/supabase/admin';
+import {
+  pagoCcIdDesdeReferencia,
+  referenciaPagoCuentaCorriente,
+} from '@/integrations/mercadopago/referencia';
 import { parsearRespuestaPagoRpc } from './errors';
 import type { ProcesarWebhookMpResult } from './types';
 
@@ -169,11 +173,9 @@ export async function procesarOrderMp(dataId: string): Promise<ProcesarWebhookMp
   }
 
   const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  const CC_REF_REGEX = /^cc:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
-  const ccMatch = pago.envioId ? CC_REF_REGEX.exec(pago.envioId) : null;
-  if (ccMatch) {
-    const pagoCcId = ccMatch[1];
+  const pagoCcId = pagoCcIdDesdeReferencia(pago.envioId);
+  if (pagoCcId) {
     const admin = createAdminClient();
     const { data: rpcRes, error: rpcErr } = await admin.rpc('procesar_pago_cuenta_corriente_mp', {
       p_pago_cc_id: pagoCcId,
@@ -220,7 +222,7 @@ export async function procesarOrderMp(dataId: string): Promise<ProcesarWebhookMp
       status: 200,
       ok: true,
       data: {
-        envioId: `cc:${pagoCcId}`,
+        envioId: referenciaPagoCuentaCorriente(pagoCcId),
         pagoId: String(d.pago_cc_id ?? pagoCcId),
         idempotente,
         estadoEnvio: String(d.estado ?? ''),
