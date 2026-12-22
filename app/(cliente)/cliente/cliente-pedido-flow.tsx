@@ -21,6 +21,7 @@ import { crearCobroPagoEnvioAction } from '@/modules/pagos/actions';
 import { MENSAJE_DESTINO_OTRA_CIUDAD } from '@/modules/envios/errors';
 import { mensajeFueraDeZona } from '@/modules/ciudades/format';
 import type { CiudadActiva } from '@/modules/ciudades/types';
+import type { ResumenCuentaCorrienteComercio } from '@/modules/cuenta-corriente/types';
 import type {
   CotizacionEnvio,
   DestinoReciente,
@@ -69,6 +70,7 @@ type Props = {
   destinosRecientes: DestinoReciente[];
   enviosActivos: EnvioClienteResumen[];
   ciudades: CiudadActiva[];
+  cuentaCorriente?: ResumenCuentaCorrienteComercio | null;
 };
 
 export function ClientePedidoFlow({
@@ -79,6 +81,7 @@ export function ClientePedidoFlow({
   destinosRecientes,
   enviosActivos,
   ciudades,
+  cuentaCorriente = null,
 }: Props) {
   // Centro del mapa sin puntos: la primera ciudad activa (o la ubicación del usuario si ya dio permiso).
   const primeraCiudad = ciudades[0] ?? null;
@@ -532,7 +535,7 @@ export function ClientePedidoFlow({
         return;
       }
 
-      if (rol === 'particular') {
+      if (res.data.estado === 'pendiente_pago') {
         const pref = await crearCobroPagoEnvioAction(res.data.envioId);
         if (!pref.ok) {
           router.push(`/cliente/envios/${res.data.envioId}`);
@@ -554,6 +557,19 @@ export function ClientePedidoFlow({
 
   const mapaAlturaClass = paso === 'inicio' ? 'h-[42dvh] min-h-[260px]' : 'h-[240px]';
   const rutaVisible = paso === 'confirmar' ? (cotizacion?.rutaGeojson ?? null) : null;
+  const ccMotivoPagoConfirmar =
+    rol === 'comercio' && cuentaCorriente && cotizacion
+      ? cuentaCorriente.estado === 'pausada_manual'
+        ? 'cuenta_pausada_manual'
+        : cuentaCorriente.estado === 'pausada_vencimiento'
+          ? 'cuenta_pausada_vencimiento'
+          : cuentaCorriente.saldoDeudorCentavos -
+                cuentaCorriente.saldoAFavorCentavos +
+                cotizacion.precioCentavos >
+              cuentaCorriente.topeCentavos
+            ? 'tope_excedido'
+            : null
+      : null;
   const origenVisible =
     paso === 'confirmar' && cotizacion
       ? { lat: cotizacion.origenLat, lng: cotizacion.origenLng }
@@ -608,6 +624,65 @@ export function ClientePedidoFlow({
                 </p>
               </div>
             </header>
+
+            {rol === 'comercio' && cuentaCorriente && (
+              <Link
+                href="/cliente/gasto"
+                className="flex flex-col gap-2 rounded-[12px] border border-border-hairline bg-surface-raised p-3.5 transition-colors hover:border-ink-secondary"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-ink-secondary">
+                    Cuenta corriente
+                  </span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                      cuentaCorriente.estado === 'habilitada'
+                        ? cuentaCorriente.porcentajeUsado >= cuentaCorriente.umbralAvisoPct
+                          ? 'bg-status-warning text-on-status-warning'
+                          : 'bg-status-success text-on-action-primary'
+                        : 'bg-status-error/15 text-status-error'
+                    }`}
+                  >
+                    {cuentaCorriente.estado === 'habilitada'
+                      ? 'Habilitada'
+                      : cuentaCorriente.estado === 'pausada_vencimiento'
+                        ? 'Pausada por vencimiento'
+                        : 'Pausada'}
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-base font-bold text-ink-primary">
+                    {formatArsFromCents(cuentaCorriente.saldoDeudorCentavos)}
+                  </span>
+                  <span className="text-xs text-ink-secondary">
+                    de {formatArsFromCents(cuentaCorriente.topeCentavos)} ·{' '}
+                    Disponible {formatArsFromCents(cuentaCorriente.disponibleCentavos)}
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-surface-base">
+                  <div
+                    className={`h-full transition-all ${
+                      cuentaCorriente.porcentajeUsado >= 100
+                        ? 'bg-status-error'
+                        : cuentaCorriente.porcentajeUsado >= cuentaCorriente.umbralAvisoPct
+                          ? 'bg-status-warning'
+                          : 'bg-status-success'
+                    }`}
+                    style={{ width: `${Math.min(100, Math.max(0, cuentaCorriente.porcentajeUsado))}%` }}
+                  />
+                </div>
+                {cuentaCorriente.saldoEnCursoCentavos > 0 && (
+                  <p className="text-[11px] text-ink-secondary">
+                    Incluye {formatArsFromCents(cuentaCorriente.saldoEnCursoCentavos)} en envíos en curso.
+                  </p>
+                )}
+                {cuentaCorriente.saldoAFavorCentavos > 0 && (
+                  <p className="text-[11px] font-medium text-status-success">
+                    Saldo a favor: {formatArsFromCents(cuentaCorriente.saldoAFavorCentavos)}
+                  </p>
+                )}
+              </Link>
+            )}
 
             {enviosActivos.length === 0 ? (
               <div className="flex flex-col items-center rounded-[12px] bg-surface-raised px-4 py-6 text-center">
@@ -1088,10 +1163,24 @@ export function ClientePedidoFlow({
               </p>
             )}
 
-            {rol === 'comercio' ? (
+            {rol === 'comercio' && !ccMotivoPagoConfirmar ? (
               <div className="flex flex-col gap-2">
                 <p className="text-center text-xs text-ink-secondary">
                   Se suma a tu cuenta corriente.
+                  {cuentaCorriente
+                    ? ` Disponible después de este envío: ${formatArsFromCents(
+                        Math.max(
+                          0,
+                          cuentaCorriente.topeCentavos -
+                            Math.max(
+                              0,
+                              cuentaCorriente.saldoDeudorCentavos -
+                                cuentaCorriente.saldoAFavorCentavos +
+                                cotizacion.precioCentavos
+                            )
+                        )
+                      )}.`
+                    : ''}
                 </p>
                 <button
                   type="button"
@@ -1104,6 +1193,28 @@ export function ClientePedidoFlow({
               </div>
             ) : (
               <div className="flex flex-col gap-2">
+                {rol === 'comercio' && ccMotivoPagoConfirmar && cuentaCorriente && (
+                  <div
+                    role="status"
+                    className="flex items-start gap-2 rounded-[12px] border border-brand-ocre bg-brand-ocre/20 p-3 text-sm text-ink-primary"
+                  >
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <div className="flex flex-col gap-0.5">
+                      <p className="font-semibold">
+                        {ccMotivoPagoConfirmar === 'tope_excedido'
+                          ? 'Llegaste al tope de tu cuenta corriente'
+                          : ccMotivoPagoConfirmar === 'cuenta_pausada_vencimiento'
+                            ? 'Tu cuenta corriente está pausada por vencimiento'
+                            : 'Tu cuenta corriente está pausada'}
+                      </p>
+                      <p className="text-xs text-ink-secondary">
+                        Saldo deudor: {formatArsFromCents(cuentaCorriente.saldoDeudorCentavos)} sobre{' '}
+                        {formatArsFromCents(cuentaCorriente.topeCentavos)}. Pagás este envío con
+                        Mercado Pago y no suma a tu cuenta corriente.
+                      </p>
+                    </div>
+                  </div>
+                )}
                 <p className="text-center text-xs text-ink-secondary">
                   Pagás con Mercado Pago antes de buscar moto.
                 </p>

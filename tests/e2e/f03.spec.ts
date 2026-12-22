@@ -464,6 +464,12 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
       ]);
 
       const moto1Id = await getUserIdByEmail(admin, emailMoto1);
+      const comercioId = await getUserIdByEmail(admin, emailComercio);
+      // F-17 (P-03): habilitar CC para fixture F-03.
+      await admin
+        .from('comercios')
+        .update({ cuenta_corriente_estado: 'habilitada' })
+        .eq('perfil_id', comercioId);
 
       // ------------------------------------------------------------------
       // AC-004 y AC-005: Moto1 a ~2.5 km (fuera de 2000 m), ampliación > 3 min, hoja Plus y Pasar

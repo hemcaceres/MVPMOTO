@@ -263,6 +263,16 @@ test.describe('F-04 E2E: Seguimiento en vivo, retiro, PIN, llamada tel:, entrega
 
     try {
       await registrarComercioE2E(pageComercio, comercioEmail);
+      // F-17 (P-03): habilitar CC para fixture F-04.
+      const admin = getAdminClient();
+      const { data: usersF04 } = await admin.auth.admin.listUsers({ perPage: 200 });
+      const comUserF04 = usersF04?.users.find((u) => u.email?.toLowerCase() === comercioEmail.toLowerCase());
+      if (comUserF04) {
+        await admin
+          .from('comercios')
+          .update({ cuenta_corriente_estado: 'habilitada' })
+          .eq('perfil_id', comUserF04.id);
+      }
       await registrarMotociclistaE2E(
         pageMoto,
         motoEmail,

@@ -169,6 +169,67 @@ export async function procesarOrderMp(dataId: string): Promise<ProcesarWebhookMp
   }
 
   const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const CC_REF_REGEX = /^cc:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
+  const ccMatch = pago.envioId ? CC_REF_REGEX.exec(pago.envioId) : null;
+  if (ccMatch) {
+    const pagoCcId = ccMatch[1];
+    const admin = createAdminClient();
+    const { data: rpcRes, error: rpcErr } = await admin.rpc('procesar_pago_cuenta_corriente_mp', {
+      p_pago_cc_id: pagoCcId,
+      p_mp_payment_id: pago.mpPaymentId,
+      p_mp_order_id: pago.mpOrderId,
+      p_estado: pago.estado,
+      p_estado_detalle: pago.estadoDetalle ?? '',
+      p_monto_centavos: pago.montoCentavos,
+      p_moneda: pago.moneda,
+      p_payload_resumen: pago.payloadResumen as Json,
+    });
+
+    if (rpcErr) {
+      return {
+        status: 500,
+        ok: false,
+        code: 'RPC_ERROR',
+        message: 'Error al registrar el pago de cuenta corriente.',
+      };
+    }
+
+    const parsed = parsearRespuestaPagoRpc(
+      rpcRes,
+      'Error al registrar el pago de cuenta corriente.'
+    );
+    if (!parsed.ok) {
+      return {
+        status: 200,
+        ok: true,
+        ignored: true,
+        code: parsed.code,
+        message: parsed.message,
+      };
+    }
+
+    const d = parsed.data;
+    const idempotente = Boolean(d.idempotente);
+    const resultado = String(d.resultado ?? '');
+    if (!idempotente && resultado === 'acreditado') {
+      dispararDespachoInmediato('webhook-mercadopago-cc');
+    }
+
+    return {
+      status: 200,
+      ok: true,
+      data: {
+        envioId: `cc:${pagoCcId}`,
+        pagoId: String(d.pago_cc_id ?? pagoCcId),
+        idempotente,
+        estadoEnvio: String(d.estado ?? ''),
+        resultado,
+        reembolsoId: null,
+      },
+    };
+  }
+
   if (!pago.envioId || !UUID_REGEX.test(pago.envioId)) {
     return {
       status: 200,

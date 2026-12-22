@@ -1,5 +1,6 @@
 import { err, ok, type Result } from '@/lib/result';
 import { createClient } from '@/lib/supabase/server';
+import { parsearResumenCuentaCorriente } from '@/modules/cuenta-corriente/queries';
 import type {
   ComprobanteComercioInfo,
   ComprobanteEnvio,
@@ -12,6 +13,7 @@ import type {
   GastoMensualComercioData,
   GastoMensualItem,
   HistorialClienteData,
+  PagoCuentaCorrienteItem,
   RolClienteLiquidacion,
   SentidoMovimiento,
   TipoMovimiento,
@@ -175,6 +177,9 @@ export async function obtenerGastoMensualComercio(): Promise<Result<GastoMensual
       mesInicio: String(item.mes_inicio ?? ''),
       mesFin: String(item.mes_fin ?? ''),
       totalCentavos: Number(item.total_centavos ?? 0),
+      pagadoCentavos: typeof item.pagado_centavos === 'number' ? item.pagado_centavos : 0,
+      pendienteCentavos:
+        typeof item.pendiente_centavos === 'number' ? item.pendiente_centavos : 0,
       cantidadEnvios: Number(item.cantidad_envios ?? 0),
       cantidadMovimientos: Number(item.cantidad_movimientos ?? 0),
       estado: (item.estado as EstadoLiquidacionComercio) ?? 'pendiente',
@@ -182,6 +187,35 @@ export async function obtenerGastoMensualComercio(): Promise<Result<GastoMensual
       pagadoEn: typeof item.pagado_en === 'string' ? item.pagado_en : null,
       referencia: typeof item.referencia === 'string' ? item.referencia : null,
       esMesActual: Boolean(item.es_mes_actual),
+      esCerrado: typeof item.es_cerrado === 'boolean' ? item.es_cerrado : undefined,
+      fechaVencimiento:
+        typeof item.fecha_vencimiento === 'string' ? item.fecha_vencimiento : null,
+      vencido: Boolean(item.vencido),
+    }));
+
+  const rawCc =
+    payload.cuenta_corriente &&
+    typeof payload.cuenta_corriente === 'object' &&
+    !Array.isArray(payload.cuenta_corriente)
+      ? (payload.cuenta_corriente as Record<string, unknown>)
+      : null;
+
+  const rawPagos = Array.isArray(payload.pagos_recientes) ? payload.pagos_recientes : [];
+  const pagosRecientes: PagoCuentaCorrienteItem[] = rawPagos
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .map((item) => ({
+      id: String(item.id ?? ''),
+      montoCentavos: Number(item.monto_centavos ?? 0),
+      estado:
+        item.estado === 'aprobado' ||
+        item.estado === 'rechazado' ||
+        item.estado === 'cancelado'
+          ? item.estado
+          : 'pendiente',
+      estadoDetalle: typeof item.estado_detalle === 'string' ? item.estado_detalle : null,
+      mpOrderId: typeof item.mp_order_id === 'string' ? item.mp_order_id : null,
+      acreditadoEn: typeof item.acreditado_en === 'string' ? item.acreditado_en : null,
+      creadoEn: String(item.creado_en ?? ''),
     }));
 
   return ok({
@@ -190,6 +224,8 @@ export async function obtenerGastoMensualComercio(): Promise<Result<GastoMensual
     mesActualEnvios: Number(payload.mes_actual_envios ?? 0),
     mesActualEstado: (payload.mes_actual_estado as EstadoLiquidacionComercio) ?? 'pendiente',
     meses,
+    cuentaCorriente: rawCc ? parsearResumenCuentaCorriente(rawCc) : null,
+    pagosRecientes,
   });
 }
 

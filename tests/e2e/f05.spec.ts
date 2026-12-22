@@ -390,6 +390,15 @@ test.describe('F-05 — Pago Particular MP, expiración 10 min, cancelaciones y 
     const pageCom = await contextCom.newPage();
     await mockOsmTiles(pageCom);
     await registrarComercioE2E(pageCom, emailComercio);
+    // F-17 (P-03): habilitar CC para fixture F-05.
+    const { data: usersF05 } = await admin.auth.admin.listUsers({ perPage: 200 });
+    const comUserF05 = usersF05?.users.find((u) => u.email?.toLowerCase() === emailComercio.toLowerCase());
+    if (comUserF05) {
+      await admin
+        .from('comercios')
+        .update({ cuenta_corriente_estado: 'habilitada' })
+        .eq('perfil_id', comUserF05.id);
+    }
 
     const envioComExpId = await crearEnvioComercioEnBuscandoUi(
       pageCom,

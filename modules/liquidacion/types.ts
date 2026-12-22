@@ -75,10 +75,14 @@ export type ComprobanteEnvio = {
   emitidoEn: string;
 };
 
+export type EstadoCuentaCorriente = 'habilitada' | 'pausada_manual' | 'pausada_vencimiento';
+
 export type GastoMensualItem = {
   mesInicio: string;
   mesFin: string;
   totalCentavos: number;
+  pagadoCentavos?: number;
+  pendienteCentavos?: number;
   cantidadEnvios: number;
   cantidadMovimientos: number;
   estado: EstadoLiquidacionComercio;
@@ -86,6 +90,43 @@ export type GastoMensualItem = {
   pagadoEn: string | null;
   referencia: string | null;
   esMesActual: boolean;
+  esCerrado?: boolean;
+  fechaVencimiento?: string | null;
+  vencido?: boolean;
+};
+
+export type ResumenCuentaCorrienteComercio = {
+  perfilId: string;
+  estado: EstadoCuentaCorriente;
+  motivo: string | null;
+  actualizadaEn: string | null;
+  topePropioCentavos: number | null;
+  topeGeneralCentavos: number;
+  topeCentavos: number;
+  diaVencimiento: number;
+  umbralAvisoPct: number;
+  saldoMovimientosCentavos: number;
+  saldoEnCursoCentavos: number;
+  enviosEnCurso: number;
+  saldoDeudorCentavos: number;
+  saldoAFavorCentavos: number;
+  disponibleCentavos: number;
+  porcentajeUsado: number;
+  saldoCerradoPendienteCentavos: number;
+  saldoVencidoCentavos: number;
+  tieneVencido: boolean;
+  primerMesVencido: string | null;
+  ultimoPagoEn: string | null;
+};
+
+export type PagoCuentaCorrienteItem = {
+  id: string;
+  montoCentavos: number;
+  estado: 'pendiente' | 'aprobado' | 'rechazado' | 'cancelado';
+  estadoDetalle: string | null;
+  mpOrderId: string | null;
+  acreditadoEn: string | null;
+  creadoEn: string;
 };
 
 export type GastoMensualComercioData = {
@@ -94,6 +135,8 @@ export type GastoMensualComercioData = {
   mesActualEnvios: number;
   mesActualEstado: EstadoLiquidacionComercio;
   meses: GastoMensualItem[];
+  cuentaCorriente?: ResumenCuentaCorrienteComercio | null;
+  pagosRecientes?: PagoCuentaCorrienteItem[];
 };
 
 export type GananciaPorDiaItem = {

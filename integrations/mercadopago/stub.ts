@@ -23,7 +23,9 @@ export function construirStubPaymentId(params: {
 
 export function crearCobroMpStub(input: CrearCobroMpInput): CrearCobroMpResult {
   const orderId = `stub_order_${input.envioId}`;
-  const sandboxPath = `/pago/sandbox-local?envioId=${encodeURIComponent(input.envioId)}&orderId=${encodeURIComponent(orderId)}`;
+  const sandboxPath = input.envioId.startsWith('cc:')
+    ? `/pago/sandbox-local?pagoCcId=${encodeURIComponent(input.envioId.slice(3))}&orderId=${encodeURIComponent(orderId)}`
+    : `/pago/sandbox-local?envioId=${encodeURIComponent(input.envioId)}&orderId=${encodeURIComponent(orderId)}`;
 
   return {
     orderId,

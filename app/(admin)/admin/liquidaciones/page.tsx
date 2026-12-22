@@ -8,6 +8,8 @@ import {
   listarReembolsosAdmin,
 } from '@/modules/admin/queries';
 import type { EstadoLiquidacionComercioAdmin } from '@/modules/admin/types';
+import { listarEstadoCuentasComerciosAdmin } from '@/modules/cuenta-corriente/queries';
+import type { FiltroCuentasComerciosAdmin } from '@/modules/cuenta-corriente/types';
 import {
   obtenerDetalleSaldoMotociclistaAdmin,
   obtenerSaldosMotociclistasAdmin,
@@ -18,6 +20,7 @@ import {
   ReembolsosPanel,
   type CuentaAjusteOption,
 } from './ajustes-reembolsos';
+import { CuentasCorrientesEstadoPanel } from './cuentas-corrientes-estado-panel';
 import {
   CuentasCorrientesComerciosPanel,
   LiquidacionesMotociclistasPanel,
@@ -57,6 +60,7 @@ export default async function AdminLiquidacionesPage({
     soloPendientes?: string;
     mesInicio?: string;
     estadoComercio?: string;
+    filtroCc?: string;
     estadoReembolso?: string;
     moto?: string;
     corte?: string;
@@ -76,6 +80,8 @@ export default async function AdminLiquidacionesPage({
       ? (sp.estadoComercio as EstadoLiquidacionComercioAdmin)
       : null;
   const estadoReembolso = sp.estadoReembolso?.trim() || null;
+  const filtroCc: FiltroCuentasComerciosAdmin =
+    sp.filtroCc === 'alerta' ? 'alerta' : 'todos';
   const selectedMotoId = sp.moto?.trim() || null;
   const filtroHasta: 'ahora' | 'ayer' | 'fecha' =
     sp.corte === 'ayer' ? 'ayer' : sp.corte === 'fecha' ? 'fecha' : 'ahora';
@@ -93,6 +99,7 @@ export default async function AdminLiquidacionesPage({
     saldosRes,
     motosRes,
     comerciosRes,
+    estadoCuentasRes,
     cuentasAjusteRes,
     movimientosRes,
     reembolsosRes,
@@ -107,6 +114,7 @@ export default async function AdminLiquidacionesPage({
       mesInicio,
       estado: estadoComercio,
     }),
+    tab === 'comercios' ? listarEstadoCuentasComerciosAdmin(filtroCc) : Promise.resolve(null),
     listarCuentasAjusteAdmin(),
     listarMovimientosAdmin({ limite: 30, offset: 0 }),
     listarReembolsosAdmin({ estado: estadoReembolso, limite: 50, offset: 0 }),
@@ -248,60 +256,81 @@ export default async function AdminLiquidacionesPage({
       )}
 
       {tab === 'comercios' && (
-        <div className="flex flex-col gap-4">
-          <form
-            method="get"
-            action="/admin/liquidaciones"
-            className="flex flex-wrap items-end gap-3 rounded-[12px] border border-border-hairline bg-surface-raised p-4"
-          >
-            <input type="hidden" name="tab" value="comercios" />
-            <div className="flex flex-col gap-1">
-              <label htmlFor="cc-mes" className="text-xs font-semibold text-ink-secondary">
-                Inicio de mes (YYYY-MM-01)
-              </label>
-              <input
-                id="cc-mes"
-                name="mesInicio"
-                type="date"
-                defaultValue={mesInicio ?? (comerciosRes.ok ? comerciosRes.data.mesInicio : '')}
-                className="min-h-[48px] rounded-[12px] border border-border-hairline bg-surface-base px-3 text-sm text-ink-primary"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label htmlFor="cc-estado" className="text-xs font-semibold text-ink-secondary">
-                Estado
-              </label>
-              <select
-                id="cc-estado"
-                name="estadoComercio"
-                defaultValue={estadoComercio ?? ''}
-                className="min-h-[48px] rounded-[12px] border border-border-hairline bg-surface-base px-3 text-sm text-ink-primary"
-              >
-                <option value="">Todos</option>
-                <option value="pendiente">Pendiente</option>
-                <option value="facturado">Facturado</option>
-                <option value="pagado">Pagado</option>
-              </select>
-            </div>
-
-            <button
-              type="submit"
-              className="min-h-[48px] rounded-[12px] bg-action-primary px-5 text-sm font-semibold text-on-action-primary"
-            >
-              Consultar
-            </button>
-          </form>
-
-          {!comerciosRes.ok ? (
-            <ErrorBanner message={comerciosRes.error.message} />
+        <div className="flex flex-col gap-6">
+          {!estadoCuentasRes || !estadoCuentasRes.ok ? (
+            <ErrorBanner
+              message={
+                estadoCuentasRes?.error.message ?? 'No pudimos cargar el estado de cuentas corrientes.'
+              }
+            />
           ) : (
-            <CuentasCorrientesComerciosPanel
-              mesInicio={comerciosRes.data.mesInicio}
-              esCerrado={comerciosRes.data.esCerrado}
-              items={comerciosRes.data.items}
+            <CuentasCorrientesEstadoPanel
+              filtro={estadoCuentasRes.data.filtro}
+              ccTopeGeneralCentavos={estadoCuentasRes.data.ccTopeGeneralCentavos}
+              ccDiaVencimiento={estadoCuentasRes.data.ccDiaVencimiento}
+              ccUmbralAvisoPct={estadoCuentasRes.data.ccUmbralAvisoPct}
+              items={estadoCuentasRes.data.items}
             />
           )}
+
+          <div className="flex flex-col gap-4">
+            <h2 className="text-lg font-bold text-ink-primary">
+              Facturación y pagos por mes cerrado
+            </h2>
+            <form
+              method="get"
+              action="/admin/liquidaciones"
+              className="flex flex-wrap items-end gap-3 rounded-[12px] border border-border-hairline bg-surface-raised p-4"
+            >
+              <input type="hidden" name="tab" value="comercios" />
+              <div className="flex flex-col gap-1">
+                <label htmlFor="cc-mes" className="text-xs font-semibold text-ink-secondary">
+                  Inicio de mes (YYYY-MM-01)
+                </label>
+                <input
+                  id="cc-mes"
+                  name="mesInicio"
+                  type="date"
+                  defaultValue={mesInicio ?? (comerciosRes.ok ? comerciosRes.data.mesInicio : '')}
+                  className="min-h-[48px] rounded-[12px] border border-border-hairline bg-surface-base px-3 text-sm text-ink-primary"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label htmlFor="cc-estado" className="text-xs font-semibold text-ink-secondary">
+                  Estado
+                </label>
+                <select
+                  id="cc-estado"
+                  name="estadoComercio"
+                  defaultValue={estadoComercio ?? ''}
+                  className="min-h-[48px] rounded-[12px] border border-border-hairline bg-surface-base px-3 text-sm text-ink-primary"
+                >
+                  <option value="">Todos</option>
+                  <option value="pendiente">Pendiente</option>
+                  <option value="facturado">Facturado</option>
+                  <option value="pagado">Pagado</option>
+                </select>
+              </div>
+
+              <button
+                type="submit"
+                className="min-h-[48px] rounded-[12px] bg-action-primary px-5 text-sm font-semibold text-on-action-primary"
+              >
+                Consultar
+              </button>
+            </form>
+
+            {!comerciosRes.ok ? (
+              <ErrorBanner message={comerciosRes.error.message} />
+            ) : (
+              <CuentasCorrientesComerciosPanel
+                mesInicio={comerciosRes.data.mesInicio}
+                esCerrado={comerciosRes.data.esCerrado}
+                items={comerciosRes.data.items}
+              />
+            )}
+          </div>
         </div>
       )}
 

@@ -147,6 +147,9 @@ jobs:
       - name: Suite Pagos a motociclistas F-16
         run: npx tsx tests/f16-pagos-motociclistas.test.ts
 
+      - name: Suite Cuenta corriente de Comercios F-17
+        run: npx tsx tests/f17-cuenta-corriente.test.ts
+
       - name: Suite RLS / Storage
         run: |
           supabase db reset

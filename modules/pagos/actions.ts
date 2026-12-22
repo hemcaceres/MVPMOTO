@@ -36,7 +36,7 @@ export async function crearCobroPagoEnvioAction(
 
   const { data: envio, error: envioErr } = await supabase
     .from('envios')
-    .select('id, cliente_id, tipo_cliente, estado, precio_centavos, creado_en, descripcion_paquete')
+    .select('id, cliente_id, tipo_cliente, modalidad_pago, estado, precio_centavos, creado_en, descripcion_paquete')
     .eq('id', id)
     .eq('cliente_id', user.id)
     .maybeSingle();
@@ -45,8 +45,8 @@ export async function crearCobroPagoEnvioAction(
     return err('ENVIO_NO_ENCONTRADO', 'No encontramos ese envío.');
   }
 
-  if (envio.tipo_cliente !== 'particular') {
-    return err('NO_AUTORIZADO', 'Solo los envíos particulares usan pago con Mercado Pago.');
+  if (envio.modalidad_pago !== 'mercado_pago') {
+    return err('NO_AUTORIZADO', 'Solo los envíos con pago por Mercado Pago usan este cobro.');
   }
 
   if (envio.estado !== 'pendiente_pago') {

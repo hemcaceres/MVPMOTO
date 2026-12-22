@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Receipt } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Receipt } from 'lucide-react';
 import { ErrorBanner } from '@/components/error-banner';
 import { formatArsFromCents, formatDateTimeAr } from '@/lib/format';
+import { conciliarPagoCuentaCorrienteEnServidor } from '@/modules/cuenta-corriente/queries';
 import { obtenerEstadoCuenta } from '@/modules/cuentas/queries';
 import { obtenerGastoMensualComercio } from '@/modules/liquidacion/queries';
 import type { EstadoLiquidacionComercio } from '@/modules/liquidacion/types';
+import { PagarCuentaPanel } from './pagar-cuenta-panel';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +29,28 @@ const ESTADO_CUENTA_BADGE: Record<
   },
 };
 
+const ESTADO_PAGO_CC_BADGE: Record<
+  'pendiente' | 'aprobado' | 'rechazado' | 'cancelado',
+  { label: string; className: string }
+> = {
+  pendiente: {
+    label: 'Pendiente',
+    className: 'bg-status-warning text-on-status-warning',
+  },
+  aprobado: {
+    label: 'Acreditado',
+    className: 'bg-status-success text-on-action-primary',
+  },
+  rechazado: {
+    label: 'Rechazado',
+    className: 'bg-status-error/15 text-status-error',
+  },
+  cancelado: {
+    label: 'Cancelado',
+    className: 'border border-border-hairline bg-surface-base text-ink-secondary',
+  },
+};
+
 function formatMesLabel(isoDate: string): string {
   const parts = isoDate.split('-').map(Number);
   if (parts.length < 2 || Number.isNaN(parts[0]) || Number.isNaN(parts[1])) {
@@ -41,7 +65,17 @@ function formatMesLabel(isoDate: string): string {
   return formatted.charAt(0).toUpperCase() + formatted.slice(1);
 }
 
-export default async function ClienteGastoPage() {
+function formatFechaCorta(isoDate: string): string {
+  const parts = isoDate.split('-');
+  if (parts.length !== 3) return isoDate;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+export default async function ClienteGastoPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ pago?: string; pagoCcId?: string }>;
+}) {
   const estado = await obtenerEstadoCuenta();
 
   if (!estado.autenticado || !estado.perfil) {
@@ -50,6 +84,15 @@ export default async function ClienteGastoPage() {
 
   if (estado.perfil.rol !== 'comercio') {
     redirect('/cliente');
+  }
+
+  const sp = await searchParams;
+  let estadoRetornoPago: string | null = null;
+  if (sp.pago === 'retorno' && sp.pagoCcId?.trim()) {
+    const conc = await conciliarPagoCuentaCorrienteEnServidor(sp.pagoCcId.trim());
+    if (conc.ok) {
+      estadoRetornoPago = conc.data.estado;
+    }
   }
 
   const res = await obtenerGastoMensualComercio();
@@ -81,9 +124,14 @@ export default async function ClienteGastoPage() {
   }
 
   const data = res.data;
+  const cc = data.cuentaCorriente ?? null;
+  const pagosRecientes = data.pagosRecientes ?? [];
   const badgeActual = ESTADO_CUENTA_BADGE[data.mesActualEstado];
   const mesesAnteriores = data.meses.filter((mes) => !mes.esMesActual);
-  const sinMovimientos = data.meses.length === 0 && data.mesActualEnvios === 0;
+  const sinMovimientos =
+    data.meses.length === 0 &&
+    data.mesActualEnvios === 0 &&
+    (!cc || (cc.saldoDeudorCentavos === 0 && cc.saldoAFavorCentavos === 0));
 
   return (
     <section className="flex flex-col gap-6">
@@ -91,6 +139,112 @@ export default async function ClienteGastoPage() {
         <h1 className="text-[20px] font-bold text-ink-primary">Gasto del mes</h1>
         <p className="text-sm text-ink-secondary">Resumen de tu cuenta corriente mensual.</p>
       </header>
+
+      {estadoRetornoPago === 'aprobado' && (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-[12px] border border-status-success/30 bg-status-success/10 px-3.5 py-3 text-sm font-medium text-status-success"
+        >
+          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          <span>¡Pago acreditado! Tu cupo de cuenta corriente ya fue actualizado.</span>
+        </div>
+      )}
+
+      {(estadoRetornoPago === 'rechazado' || estadoRetornoPago === 'cancelado') && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-[12px] border border-status-error/30 bg-status-error/10 px-3.5 py-3 text-sm font-medium text-status-error"
+        >
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          <span>El pago no fue aprobado. Tu saldo deudor no cambió.</span>
+        </div>
+      )}
+
+      {estadoRetornoPago === 'pendiente' && (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-[12px] border border-brand-ocre bg-brand-ocre/20 px-3.5 py-3 text-sm font-medium text-ink-primary"
+        >
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          <span>Tu pago está pendiente de confirmación en Mercado Pago.</span>
+        </div>
+      )}
+
+      {cc && (
+        <div className="flex flex-col gap-3 rounded-[20px] border border-border-hairline bg-surface-raised p-5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-medium text-ink-secondary">Saldo deudor total</p>
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                cc.estado === 'habilitada'
+                  ? cc.porcentajeUsado >= cc.umbralAvisoPct
+                    ? 'bg-status-warning text-on-status-warning'
+                    : 'bg-status-success text-on-action-primary'
+                  : 'bg-status-error/15 text-status-error'
+              }`}
+            >
+              {cc.estado === 'habilitada'
+                ? 'Habilitada'
+                : cc.estado === 'pausada_vencimiento'
+                  ? 'Pausada por vencimiento'
+                  : 'Pausada'}
+            </span>
+          </div>
+
+          <p className="text-[32px] font-bold leading-none text-ink-primary">
+            {formatArsFromCents(cc.saldoDeudorCentavos)}
+          </p>
+
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-surface-base">
+            <div
+              className={`h-full transition-all ${
+                cc.porcentajeUsado >= 100
+                  ? 'bg-status-error'
+                  : cc.porcentajeUsado >= cc.umbralAvisoPct
+                    ? 'bg-status-warning'
+                    : 'bg-status-success'
+              }`}
+              style={{ width: `${Math.min(100, Math.max(0, cc.porcentajeUsado))}%` }}
+            />
+          </div>
+
+          <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-ink-secondary">
+            <span>Tope: {formatArsFromCents(cc.topeCentavos)}</span>
+            <span>Disponible: {formatArsFromCents(cc.disponibleCentavos)}</span>
+            <span>Uso: {cc.porcentajeUsado}%</span>
+          </div>
+
+          {cc.saldoEnCursoCentavos > 0 && (
+            <p className="text-xs text-ink-secondary">
+              Incluye {formatArsFromCents(cc.saldoEnCursoCentavos)} ({cc.enviosEnCurso}{' '}
+              {cc.enviosEnCurso === 1 ? 'envío en curso' : 'envíos en curso'}).
+            </p>
+          )}
+
+          {cc.saldoAFavorCentavos > 0 && (
+            <p
+              role="status"
+              className="rounded-[12px] border border-status-success/30 bg-status-success/10 px-3 py-2 text-xs font-medium text-status-success"
+            >
+              Tenés un saldo a favor de {formatArsFromCents(cc.saldoAFavorCentavos)}. Se descuenta
+              automáticamente de tus próximos envíos.
+            </p>
+          )}
+
+          {cc.estado !== 'habilitada' && cc.motivo && (
+            <p className="rounded-[12px] bg-surface-base px-3 py-2 text-xs text-ink-secondary">
+              {cc.motivo}
+            </p>
+          )}
+        </div>
+      )}
+
+      {cc && cc.saldoDeudorCentavos > 0 && (
+        <PagarCuentaPanel
+          saldoDeudorCentavos={cc.saldoDeudorCentavos}
+          saldoCerradoPendienteCentavos={cc.saldoCerradoPendienteCentavos}
+        />
+      )}
 
       <div className="flex flex-col gap-3 rounded-[20px] border border-border-hairline bg-surface-raised p-5">
         <div className="flex items-center justify-between gap-2">
@@ -104,7 +258,7 @@ export default async function ClienteGastoPage() {
           </span>
         </div>
 
-        <p className="text-[32px] font-bold leading-none text-ink-primary">
+        <p className="text-[28px] font-bold leading-none text-ink-primary">
           {formatArsFromCents(data.mesActualCentavos)}
         </p>
 
@@ -143,20 +297,32 @@ export default async function ClienteGastoPage() {
             <ul className="flex flex-col gap-3">
               {mesesAnteriores.map((mes) => {
                 const badge = ESTADO_CUENTA_BADGE[mes.estado];
+                const pagadoParcial =
+                  typeof mes.pagadoCentavos === 'number' &&
+                  mes.pagadoCentavos > 0 &&
+                  typeof mes.pendienteCentavos === 'number' &&
+                  mes.pendienteCentavos > 0;
                 return (
                   <li
                     key={mes.mesInicio}
                     className="flex flex-col gap-2 rounded-[12px] border border-border-hairline bg-surface-raised p-4"
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-sm font-semibold text-ink-primary">
                         {formatMesLabel(mes.mesInicio)}
                       </span>
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-semibold ${badge.className}`}
-                      >
-                        {badge.label}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {mes.vencido && (
+                          <span className="rounded-full bg-status-error/15 px-2.5 py-1 text-xs font-semibold text-status-error">
+                            Vencido
+                          </span>
+                        )}
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-semibold ${badge.className}`}
+                        >
+                          {badge.label}
+                        </span>
+                      </div>
                     </div>
 
                     <div className="flex items-baseline justify-between gap-2">
@@ -170,8 +336,20 @@ export default async function ClienteGastoPage() {
                       </span>
                     </div>
 
-                    {(mes.facturadoEn || mes.pagadoEn || mes.referencia) && (
+                    {pagadoParcial && (
+                      <p className="text-xs font-medium text-ink-secondary">
+                        Pagado: {formatArsFromCents(mes.pagadoCentavos!)} · Pendiente:{' '}
+                        <strong className="text-ink-primary">
+                          {formatArsFromCents(mes.pendienteCentavos!)}
+                        </strong>
+                      </p>
+                    )}
+
+                    {(mes.fechaVencimiento || mes.facturadoEn || mes.pagadoEn || mes.referencia) && (
                       <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-border-hairline pt-2 text-xs text-ink-secondary">
+                        {mes.fechaVencimiento && mes.estado !== 'pagado' && (
+                          <span>Vence: {formatFechaCorta(mes.fechaVencimiento)}</span>
+                        )}
                         {mes.facturadoEn && (
                           <span>Facturado: {formatDateTimeAr(mes.facturadoEn)} hs</span>
                         )}
@@ -185,6 +363,37 @@ export default async function ClienteGastoPage() {
                 );
               })}
             </ul>
+          )}
+
+          {pagosRecientes.length > 0 && (
+            <div className="mt-2 flex flex-col gap-2">
+              <h2 className="text-base font-bold text-ink-primary">Pagos recientes</h2>
+              <ul className="flex flex-col gap-2">
+                {pagosRecientes.map((pago) => {
+                  const pBadge = ESTADO_PAGO_CC_BADGE[pago.estado];
+                  return (
+                    <li
+                      key={pago.id}
+                      className="flex items-center justify-between gap-2 rounded-[12px] border border-border-hairline bg-surface-raised px-3.5 py-3 text-sm"
+                    >
+                      <div>
+                        <p className="font-semibold text-ink-primary">
+                          {formatArsFromCents(pago.montoCentavos)}
+                        </p>
+                        <p className="text-xs text-ink-secondary">
+                          {formatDateTimeAr(pago.acreditadoEn ?? pago.creadoEn)} hs
+                        </p>
+                      </div>
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${pBadge.className}`}
+                      >
+                        {pBadge.label}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           )}
 
           <Link

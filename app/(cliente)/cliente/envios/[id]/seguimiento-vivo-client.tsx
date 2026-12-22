@@ -779,7 +779,7 @@ export function SeguimientoVivoClient({
               <div>
                 <h1 className="text-[20px] font-bold leading-tight text-ink-primary">
                   {esExpiradoBuscando
-                    ? initialEnvio.tipoCliente === 'particular'
+                    ? initialEnvio.tipoCliente === 'particular' || Boolean(reembolsoEstado)
                       ? reembolsoEstado === 'aprobado'
                         ? 'No encontramos moto. Te devolvimos la plata.'
                         : reembolsoEstado === 'fallido' || reembolsoEstado === 'rechazado'
@@ -796,10 +796,10 @@ export function SeguimientoVivoClient({
                   <p className="mt-1 text-sm text-ink-secondary">
                     {esCanceladoConCargo
                       ? `Se aplicó un cargo de cancelación de ${formatArsFromCents(cargoCancelacionCentavos)}.${
-                          initialEnvio.tipoCliente === 'particular' &&
+                          (initialEnvio.tipoCliente === 'particular' || Boolean(reembolsoEstado)) &&
                           (reembolsoEstado === 'fallido' || reembolsoEstado === 'rechazado')
                             ? ' Tuvimos una demora con la devolución; nuestro equipo la está revisando.'
-                            : initialEnvio.tipoCliente === 'particular' &&
+                            : (initialEnvio.tipoCliente === 'particular' || Boolean(reembolsoEstado)) &&
                                 typeof reembolsoMontoCentavos === 'number' &&
                                 reembolsoMontoCentavos > 0
                               ? reembolsoEstado === 'aprobado'
@@ -807,7 +807,7 @@ export function SeguimientoVivoClient({
                                 : ` Te devolvemos ${formatArsFromCents(reembolsoMontoCentavos)}.`
                               : ''
                         }`
-                      : initialEnvio.tipoCliente === 'particular' &&
+                      : (initialEnvio.tipoCliente === 'particular' || Boolean(reembolsoEstado)) &&
                           reembolsoMotivo === 'cancelacion_buscando'
                         ? reembolsoEstado === 'aprobado'
                           ? 'Te devolvimos la plata.'

@@ -5,23 +5,44 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, ArrowLeft, CheckCircle2, XCircle } from 'lucide-react';
 import { formatArsFromCents } from '@/lib/format';
+import type { PagoCcSandboxLocal } from '@/modules/cuenta-corriente/types';
 import type { EnvioSandboxLocal } from '@/modules/pagos/types';
-import { simularPagoSandboxAction } from './actions';
+import { simularPagoCcSandboxAction, simularPagoSandboxAction } from './actions';
 
-export function SandboxLocalClient({ envio }: { envio: EnvioSandboxLocal }) {
+export function SandboxLocalClient({
+  envio,
+  pagoCc,
+}: {
+  envio?: EnvioSandboxLocal;
+  pagoCc?: PagoCcSandboxLocal;
+}) {
   const router = useRouter();
   const [pending, setPending] = useState<'approved' | 'rejected' | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const esCuentaCorriente = Boolean(pagoCc);
+  const montoCentavos = pagoCc ? pagoCc.montoCentavos : (envio?.precioCentavos ?? 0);
+  const yaNoPendiente = pagoCc
+    ? pagoCc.estado !== 'pendiente'
+    : envio?.estado !== 'pendiente_pago';
+  const backHref = pagoCc
+    ? `/cliente/gasto?pago=retorno&pagoCcId=${encodeURIComponent(pagoCc.id)}`
+    : `/cliente/envios/${envio?.id ?? ''}?pago=retorno`;
 
   async function handleSimular(resultado: 'approved' | 'rejected') {
     if (pending) return;
     setPending(resultado);
     setErrorMsg(null);
     try {
-      const res = await simularPagoSandboxAction({
-        envioId: envio.id,
-        resultado,
-      });
+      const res = pagoCc
+        ? await simularPagoCcSandboxAction({
+            pagoCcId: pagoCc.id,
+            resultado,
+          })
+        : await simularPagoSandboxAction({
+            envioId: envio!.id,
+            resultado,
+          });
       if (!res.ok) {
         setErrorMsg(res.error.message);
         return;
@@ -41,7 +62,7 @@ export function SandboxLocalClient({ envio }: { envio: EnvioSandboxLocal }) {
           Simulador local · Mercado Pago
         </span>
         <h1 className="text-[24px] font-bold leading-tight text-ink-primary">
-          Confirmar pago del envío
+          {esCuentaCorriente ? 'Confirmar pago de cuenta corriente' : 'Confirmar pago del envío'}
         </h1>
         <p className="text-sm text-ink-secondary">
           Elegí cómo responder al pago para probar el retorno y el webhook en tu entorno local.
@@ -49,18 +70,22 @@ export function SandboxLocalClient({ envio }: { envio: EnvioSandboxLocal }) {
       </div>
 
       <div className="flex flex-col gap-2 rounded-[12px] border border-border-hairline bg-surface-raised p-4">
-        <span className="text-xs font-semibold text-ink-secondary">Total congelado</span>
+        <span className="text-xs font-semibold text-ink-secondary">
+          {esCuentaCorriente ? 'Monto a acreditar' : 'Total congelado'}
+        </span>
         <span className="text-[32px] font-bold leading-[1.1] text-ink-primary">
-          {formatArsFromCents(envio.precioCentavos)}
+          {formatArsFromCents(montoCentavos)}
         </span>
       </div>
 
-      {envio.estado !== 'pendiente_pago' && (
+      {yaNoPendiente && (
         <div
           role="status"
           className="rounded-[12px] border border-border-hairline bg-surface-raised p-3 text-sm text-ink-primary"
         >
-          Este envío ya no está pendiente de pago. Podés volver al seguimiento para ver su estado.
+          {esCuentaCorriente
+            ? 'Este pago ya no está pendiente. Podés volver a Gasto para ver tu saldo.'
+            : 'Este envío ya no está pendiente de pago. Podés volver al seguimiento para ver su estado.'}
         </div>
       )}
 
@@ -96,7 +121,7 @@ export function SandboxLocalClient({ envio }: { envio: EnvioSandboxLocal }) {
         </button>
 
         <Link
-          href={`/cliente/envios/${envio.id}?pago=retorno`}
+          href={backHref}
           className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[12px] bg-surface-raised px-4 text-base font-semibold text-ink-primary transition-colors hover:bg-border-hairline/40"
         >
           <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />

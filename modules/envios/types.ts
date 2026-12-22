@@ -55,9 +55,20 @@ export type CotizacionEnvio = {
   expiraEn: string;
 };
 
+export type ModalidadPagoEnvio = 'cuenta_corriente' | 'mercado_pago';
+export type MotivoPagoEnvio =
+  | 'cuenta_pausada_manual'
+  | 'cuenta_pausada_vencimiento'
+  | 'tope_excedido'
+  | null;
+
 export type EnvioCreado = {
   envioId: string;
   estado: EstadoEnvio;
+  modalidadPago?: ModalidadPagoEnvio;
+  motivoPagoEnvio?: MotivoPagoEnvio;
+  saldoDeudorCentavos?: number | null;
+  topeCentavos?: number | null;
   pinVisible: string | null;
   precioCentavos: number;
   recargoCentavos: number;

@@ -309,6 +309,11 @@ test.describe('F-16 E2E: Pagos a motociclistas, datos de cobro, conciliación y 
           })
         ).data.ok
       ).toBe(true);
+      // F-17 (P-03): habilitar CC para fixture F-16.
+      await admin
+        .from('comercios')
+        .update({ cuenta_corriente_estado: 'habilitada' })
+        .eq('perfil_id', comAuth.id);
 
       expect(
         (

@@ -202,6 +202,11 @@ async function run() {
     ).data.ok,
     true
   );
+  // F-17 (P-03): habilitar CC para fixture F-08.
+  await adminService
+    .from('comercios')
+    .update({ cuenta_corriente_estado: 'habilitada' })
+    .eq('perfil_id', comUser.id);
 
   assert.equal(
     (

@@ -81,12 +81,12 @@ export async function obtenerEnvioParaSandboxLocal(
 
   const { data, error } = await supabase
     .from('envios')
-    .select('id, estado, precio_centavos, mp_preference_id, tipo_cliente')
+    .select('id, estado, precio_centavos, mp_preference_id, tipo_cliente, modalidad_pago')
     .eq('id', envioId)
     .eq('cliente_id', user.id)
     .maybeSingle();
 
-  if (error || !data || data.tipo_cliente !== 'particular') {
+  if (error || !data || data.modalidad_pago !== 'mercado_pago') {
     return null;
   }
 

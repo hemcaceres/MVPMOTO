@@ -1486,6 +1486,11 @@ async function run() {
     p_cuit: '20111222334',
     p_condicion_iva: 'Monotributo',
   });
+  // F-17 (P-03): habilitar CC para fixture RLS F-07.
+  await adminService
+    .from('comercios')
+    .update({ cuenta_corriente_estado: 'habilitada' })
+    .eq('perfil_id', uComF07.user!.id);
   await motoF07Client.rpc('registrar_motociclista', {
     p_nombre: 'RLS F07 Moto',
     p_telefono: '3757411112',

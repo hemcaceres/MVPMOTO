@@ -312,6 +312,11 @@ test.describe('F-08 E2E: Panel de Administrador completo (AC-001..AC-008)', () =
           })
         ).data.ok
       ).toBe(true);
+      // F-17 (P-03): habilitar CC para fixture F-08.
+      await admin
+        .from('comercios')
+        .update({ cuenta_corriente_estado: 'habilitada' })
+        .eq('perfil_id', comId);
 
       expect(
         (

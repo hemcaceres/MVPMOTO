@@ -63,14 +63,15 @@ begin
     (v_moto2_id, 'motociclista', 'Motociclista Prueba 2', '+5493757000005')
   on conflict (id) do nothing;
 
-  insert into public.comercios (perfil_id, nombre_comercio, direccion, origen_punto, cuit, condicion_iva)
+  insert into public.comercios (perfil_id, nombre_comercio, direccion, origen_punto, cuit, condicion_iva, cuenta_corriente_estado)
   values (
     v_comercio_id,
     'Farmacia Iguazú Prueba',
     'Av. Victoria Aguirre 100, Puerto Iguazú',
     extensions.ST_GeogFromText('SRID=4326;POINT(-54.5735 -25.5991)'),
     '20000000001',
-    'Responsable Inscripto'
+    'Responsable Inscripto',
+    'habilitada'
   )
   on conflict (perfil_id) do nothing;
 
