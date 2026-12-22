@@ -199,6 +199,8 @@ async function crearEnvioViaRpc(
   envioId: string;
   pinVisible: string | null;
   precioCentavos: number;
+  precioBaseCentavos: number;
+  recargoCentavos: number;
   comisionCentavos: number;
   gananciaCentavos: number;
   cargoCancelacionCentavos: number;
@@ -229,7 +231,9 @@ async function crearEnvioViaRpc(
 
   const { data: envRow } = await admin
     .from('envios')
-    .select('precio_centavos, comision_centavos, ganancia_motociclista_centavos, cargo_cancelacion_centavos')
+    .select(
+      'precio_centavos, precio_base_centavos, recargo_centavos, comision_centavos, ganancia_motociclista_centavos, cargo_cancelacion_centavos'
+    )
     .eq('id', env.data.envio_id)
     .single();
 
@@ -237,6 +241,8 @@ async function crearEnvioViaRpc(
     envioId: env.data.envio_id as string,
     pinVisible: (env.data.pin_visible as string | null) ?? null,
     precioCentavos: Number(envRow!.precio_centavos),
+    precioBaseCentavos: Number(envRow!.precio_base_centavos),
+    recargoCentavos: Number(envRow!.recargo_centavos),
     comisionCentavos: Number(envRow!.comision_centavos),
     gananciaCentavos: Number(envRow!.ganancia_motociclista_centavos),
     cargoCancelacionCentavos: Number(envRow!.cargo_cancelacion_centavos),
@@ -444,24 +450,30 @@ test.describe('F-16 E2E: Pagos a motociclistas, datos de cobro, conciliación y 
       );
       await motoAAuth.client.rpc('aceptar_envio', { p_envio_id: envComAyer.envioId });
       await motoAAuth.client.rpc('retirar_envio', { p_envio_id: envComAyer.envioId });
-      await admin
+      // De noche (franja crítica) `crear_envio` ya aplica un recargo: el Plus de
+      // $500 se calcula sobre el precio base para respetar
+      // envios_precio_total_valido (precio = base + recargo) a cualquier hora.
+      const precioComAyer = envComAyer.precioBaseCentavos + 50_000;
+      const gananciaComAyer = envComAyer.gananciaCentavos - envComAyer.recargoCentavos + 50_000;
+      const { error: envComAyerUpdErr } = await admin
         .from('envios')
         .update({
           en_franja_critica: true,
           recargo_centavos: 50_000,
-          precio_centavos: envComAyer.precioCentavos + 50_000,
-          ganancia_motociclista_centavos: envComAyer.gananciaCentavos + 50_000,
+          precio_centavos: precioComAyer,
+          ganancia_motociclista_centavos: gananciaComAyer,
           estado: 'entregado',
           finalizado_en: ayerBaIso,
         })
         .eq('id', envComAyer.envioId);
+      expect(envComAyerUpdErr).toBeNull();
       const { error: movComAyerErr } = await admin.from('movimientos').insert([
         {
           envio_id: envComAyer.envioId,
           perfil_id: motoAAuth.id,
           tipo: 'ganancia_motociclista',
           sentido: 'haber',
-          monto_centavos: envComAyer.gananciaCentavos + 50_000,
+          monto_centavos: gananciaComAyer,
           nota: 'Ganancia Comercio ayer con Plus F16 E2E',
           creado_en: ayerBaIso,
         },
@@ -470,7 +482,7 @@ test.describe('F-16 E2E: Pagos a motociclistas, datos de cobro, conciliación y 
           perfil_id: comAuth.id,
           tipo: 'cargo_cuenta_corriente',
           sentido: 'debe',
-          monto_centavos: envComAyer.precioCentavos + 50_000,
+          monto_centavos: precioComAyer,
           nota: 'Cargo CC Comercio ayer F16 E2E',
           creado_en: ayerBaIso,
         },
