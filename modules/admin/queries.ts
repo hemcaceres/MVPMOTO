@@ -557,6 +557,9 @@ export async function obtenerConfigAdmin(): Promise<Result<ConfigAdminData>> {
     usarGoogleMaps: Boolean(d.usar_google_maps),
     respaldoAlLimiteGratis: d.respaldo_al_limite_gratis !== false,
     costoMpPorcentaje: Number(d.costo_mp_porcentaje ?? 0),
+    ccTopeGeneralCentavos: Number(d.cc_tope_general_centavos ?? 5000000),
+    ccDiaVencimiento: Number(d.cc_dia_vencimiento ?? 10),
+    ccUmbralAvisoPct: Number(d.cc_umbral_aviso_pct ?? 80),
     actualizadoEn: String(d.actualizado_en ?? ''),
   });
 }

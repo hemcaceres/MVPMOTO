@@ -178,6 +178,11 @@ test.describe('F-02 E2E: Mapa Leaflet/OSM, zona, origen fijo/eventual, cotizaci�
 
     // Obtener perfil_id del comercio recién creado
     const comercioId = await getUserIdByEmail(admin, emailComercio);
+    // F-17 (P-03): habilitar CC para fixture F-02.
+    await admin
+      .from('comercios')
+      .update({ cuenta_corriente_estado: 'habilitada' })
+      .eq('perfil_id', comercioId);
 
     // ------------------------------------------------------------------
     // AC-002: Fuera de zona + simulación error ORS sin códigos técnicos

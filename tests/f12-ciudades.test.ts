@@ -166,6 +166,11 @@ async function run() {
     ).data.ok,
     true
   );
+  // F-17 (P-03): habilitar CC para fixture F-12.
+  await adminService
+    .from('comercios')
+    .update({ cuenta_corriente_estado: 'habilitada' })
+    .eq('perfil_id', com.id);
 
   const motos: Array<{ id: string; client: SupabaseClient }> = [];
   for (const label of ['a', 'b']) {

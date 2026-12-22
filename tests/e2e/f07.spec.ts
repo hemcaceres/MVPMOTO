@@ -365,6 +365,11 @@ test.describe('F-07 E2E: Mis envíos, comprobante no fiscal, gasto Comercio, gan
         p_condicion_iva: 'Monotributista',
       });
       expect(regComErr).toBeNull();
+      // F-17 (P-03): habilitar CC para fixture F-07.
+      await admin
+        .from('comercios')
+        .update({ cuenta_corriente_estado: 'habilitada' })
+        .eq('perfil_id', comAuth.id);
 
       const { error: regPartErr } = await partAuth.client.rpc('registrar_particular', {
         p_nombre: 'Bruno Particular F07',

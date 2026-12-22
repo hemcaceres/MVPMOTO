@@ -356,6 +356,9 @@ export type ConfigAdminData = {
   usarGoogleMaps: boolean;
   respaldoAlLimiteGratis: boolean;
   costoMpPorcentaje: number;
+  ccTopeGeneralCentavos: number;
+  ccDiaVencimiento: number;
+  ccUmbralAvisoPct: number;
   actualizadoEn: string;
 };
 

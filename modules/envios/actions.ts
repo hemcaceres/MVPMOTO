@@ -218,13 +218,26 @@ export async function crearEnvioAction(input: {
   const d = parsed.data;
   revalidatePath('/cliente');
 
-  if (d.estado === 'buscando') {
+  if (d.estado === 'buscando' || d.motivo_pago_envio === 'tope_excedido') {
     dispararDespachoInmediato('crear_envio');
   }
 
   return ok({
     envioId: String(d.envio_id),
     estado: d.estado as EstadoEnvio,
+    modalidadPago:
+      d.modalidad_pago === 'mercado_pago' || d.modalidad_pago === 'cuenta_corriente'
+        ? d.modalidad_pago
+        : undefined,
+    motivoPagoEnvio:
+      d.motivo_pago_envio === 'cuenta_pausada_manual' ||
+      d.motivo_pago_envio === 'cuenta_pausada_vencimiento' ||
+      d.motivo_pago_envio === 'tope_excedido'
+        ? d.motivo_pago_envio
+        : null,
+    saldoDeudorCentavos:
+      typeof d.saldo_deudor_centavos === 'number' ? d.saldo_deudor_centavos : null,
+    topeCentavos: typeof d.tope_centavos === 'number' ? d.tope_centavos : null,
     pinVisible: typeof d.pin_visible === 'string' ? d.pin_visible : null,
     precioCentavos: Number(d.precio_centavos ?? 0),
     recargoCentavos: Number(d.recargo_centavos ?? 0),

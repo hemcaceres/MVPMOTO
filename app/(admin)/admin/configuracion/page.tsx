@@ -5,6 +5,7 @@ import { obtenerConfigAdmin, obtenerUsoGoogleMapsAdmin } from '@/modules/admin/q
 import { obtenerEstadoPushUsuarioAction } from '@/modules/notificaciones/actions';
 import { ConfigForm } from './config-form';
 import { CostoMpForm } from './costo-mp-form';
+import { CuentaCorrienteConfigForm } from './cuenta-corriente-config-form';
 import { UsoGoogleMapsPanel } from './uso-google-maps-panel';
 
 export const dynamic = 'force-dynamic';
@@ -36,6 +37,11 @@ export default async function AdminConfiguracionPage() {
       ) : (
         <>
           <ConfigForm initialConfig={res.data} />
+          <CuentaCorrienteConfigForm
+            initialTopeGeneralCentavos={res.data.ccTopeGeneralCentavos}
+            initialDiaVencimiento={res.data.ccDiaVencimiento}
+            initialUmbralAvisoPct={res.data.ccUmbralAvisoPct}
+          />
           <CostoMpForm initialPorcentaje={res.data.costoMpPorcentaje} />
         </>
       )}

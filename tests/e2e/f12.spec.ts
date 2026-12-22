@@ -265,7 +265,7 @@ test.describe('F-12 E2E: varias ciudades (AC-002, AC-003, AC-005 y filtro del pa
       // -------------------------------------------------------------------
       // AC-003 y AC-005: Comercio en 390x844, fuera de zona y Destino en otra ciudad
       // -------------------------------------------------------------------
-      const { client: comClient } = await crearUsuarioAutenticado(admin, emailComercio);
+      const { id: comId, client: comClient } = await crearUsuarioAutenticado(admin, emailComercio);
       expect(
         (
           await comClient.rpc('registrar_comercio', {
@@ -278,6 +278,11 @@ test.describe('F-12 E2E: varias ciudades (AC-002, AC-003, AC-005 y filtro del pa
           })
         ).data.ok
       ).toBe(true);
+      // F-17 (P-03): habilitar CC para fixture F-12.
+      await admin
+        .from('comercios')
+        .update({ cuenta_corriente_estado: 'habilitada' })
+        .eq('perfil_id', comId);
 
       const pageCom = await contextCom.newPage();
       await mockOsmTiles(pageCom);

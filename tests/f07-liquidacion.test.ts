@@ -162,6 +162,11 @@ async function run() {
   });
   assert.ifError(regComErr);
   assert.equal(regCom.ok, true);
+  // F-17 (P-03): comercios nuevos arrancan pausados; habilitar CC para fixture F-07.
+  await adminService
+    .from('comercios')
+    .update({ cuenta_corriente_estado: 'habilitada' })
+    .eq('perfil_id', comUser.id);
 
   const { data: regPart, error: regPartErr } = await partUser.client.rpc('registrar_particular', {
     p_nombre: 'Particular F07',
@@ -520,6 +525,11 @@ async function run() {
     p_cuit: '20987654321',
     p_condicion_iva: 'Monotributo',
   });
+  // F-17 (P-03): habilitar CC para fixture F-07.
+  await adminService
+    .from('comercios')
+    .update({ cuenta_corriente_estado: 'habilitada' })
+    .eq('perfil_id', bordeCom.id);
   await bordeMoto.client.rpc('registrar_motociclista', {
     p_nombre: 'Borde Moto',
     p_telefono: '3757400011',

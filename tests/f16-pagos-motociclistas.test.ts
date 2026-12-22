@@ -238,6 +238,11 @@ async function runIntegrationTests() {
     p_condicion_iva: 'Monotributo',
   });
   assert.ifError(rc);
+  // F-17 (P-03): habilitar CC para fixture F-16.
+  await adminSvc
+    .from('comercios')
+    .update({ cuenta_corriente_estado: 'habilitada' })
+    .eq('perfil_id', comercio.id);
 
   // AC-001: sin titular no se puede cerrar pago
   const { data: sinDatosRes } = await adminUser.client.rpc('admin_cerrar_pago_motociclista', {

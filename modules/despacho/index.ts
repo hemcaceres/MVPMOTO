@@ -427,6 +427,131 @@ async function procesarPush(
   resumen.completadas += 1;
 }
 
+async function procesarAvisoCuentaCorriente(
+  admin: ReturnType<typeof createAdminClient>,
+  tarea: TareaSalienteRow,
+  resumen: DespachoResumen
+): Promise<void> {
+  if (!tarea.destinatario_id) {
+    await admin.rpc('completar_tarea_saliente', { p_tarea_id: tarea.id });
+    resumen.completadas += 1;
+    return;
+  }
+
+  const rawPayload =
+    tarea.payload && typeof tarea.payload === 'object' && !Array.isArray(tarea.payload)
+      ? (tarea.payload as Record<string, unknown>)
+      : {};
+  const canalRaw = typeof rawPayload.canal === 'string' ? rawPayload.canal : 'push_y_email';
+  const enviarPush = canalRaw !== 'email';
+  const enviarEmail = canalRaw !== 'push';
+  const pushYaEnviado = rawPayload.push_enviado === true;
+  const emailYaEnviado = rawPayload.email_enviado === true;
+  const payload = sanitizePushPayload(tarea.payload);
+  const emailAsunto =
+    typeof rawPayload.email_asunto === 'string' && rawPayload.email_asunto.trim().length > 0
+      ? rawPayload.email_asunto.trim()
+      : `${payload.titulo} — ${MARCA}`;
+
+  let pushTransientError = false;
+  let emailTransientError = false;
+  let lastError = '';
+
+  if (enviarPush && !pushYaEnviado) {
+    const { data: suscripciones, error: subErr } = await admin
+      .from('suscripciones_push')
+      .select('id, endpoint, p256dh, auth')
+      .eq('perfil_id', tarea.destinatario_id)
+      .eq('activa', true);
+
+    if (subErr) {
+      pushTransientError = true;
+      lastError = 'Error al consultar suscripciones push.';
+    } else if (suscripciones && suscripciones.length > 0) {
+      const enviadasOk: string[] = [];
+      for (const sub of suscripciones) {
+        try {
+          await enviarWebPush(sub, payload, WEBPUSH_TIMEOUT_MS);
+          enviadasOk.push(sub.id);
+        } catch (error) {
+          if (error instanceof WebPushError && error.gone) {
+            await admin.rpc('invalidar_suscripcion_push', { p_suscripcion_id: sub.id });
+            continue;
+          }
+          if (error instanceof WebPushError && error.transient) {
+            pushTransientError = true;
+            lastError = error.message;
+          }
+        }
+      }
+      if (enviadasOk.length > 0) {
+        await admin
+          .from('suscripciones_push')
+          .update({ ultimo_envio_en: new Date().toISOString() })
+          .in('id', enviadasOk)
+          .then(
+            () => undefined,
+            () => undefined
+          );
+      }
+    }
+  }
+
+  if (enviarEmail && !emailYaEnviado) {
+    const { data: emails, error: emailErr } = await admin.rpc('obtener_email_perfil', {
+      p_perfil_id: tarea.destinatario_id,
+    });
+    const dest = !emailErr && Array.isArray(emails) && emails.length > 0 ? emails[0] : null;
+    if (dest && typeof dest.email === 'string' && dest.email.trim().length > 0) {
+      const mailRes = await enviarEmailTransaccional({
+        to: [{ email: dest.email.trim(), name: String(dest.nombre ?? 'Comercio') }],
+        subject: emailAsunto,
+        textContent: `${payload.cuerpo}\n\nPodés ver el estado de tu cuenta corriente en ${MARCA}.`,
+        htmlContent: `<div style="font-family:sans-serif;line-height:1.5;color:#111827;"><h2 style="margin:0 0 8px;">${escapeHtml(payload.titulo)}</h2><p>${escapeHtml(payload.cuerpo)}</p><p style="color:#4b5563;font-size:13px;">Podés consultar el detalle en tu panel de <strong>${escapeHtml(MARCA)}</strong>.</p></div>`,
+      });
+      if (!mailRes.ok && mailRes.transient) {
+        emailTransientError = true;
+        lastError = mailRes.motivo ?? 'Error transitorio al enviar mail de cuenta corriente.';
+      }
+    }
+  }
+
+  if (pushTransientError || emailTransientError) {
+    const pushCompletadoAhora = enviarPush && !pushYaEnviado && !pushTransientError;
+    const emailCompletadoAhora = enviarEmail && !emailYaEnviado && !emailTransientError;
+    if (pushCompletadoAhora || emailCompletadoAhora) {
+      const nuevoPayload = {
+        ...rawPayload,
+        ...(pushCompletadoAhora ? { push_enviado: true } : {}),
+        ...(emailCompletadoAhora ? { email_enviado: true } : {}),
+      };
+      await admin
+        .from('tareas_salientes')
+        .update({ payload: nuevoPayload })
+        .eq('id', tarea.id);
+    }
+
+    const { data: failRes } = await admin.rpc('fallar_tarea_saliente', {
+      p_tarea_id: tarea.id,
+      p_error: lastError || 'Error transitorio en aviso de cuenta corriente.',
+      p_reintentable: true,
+    });
+    const estado =
+      failRes && typeof failRes === 'object' && 'estado' in failRes
+        ? String((failRes as { estado?: unknown }).estado)
+        : 'pendiente';
+    if (estado === 'fallida') {
+      resumen.fallidas += 1;
+    } else {
+      resumen.reintentadas += 1;
+    }
+    return;
+  }
+
+  await admin.rpc('completar_tarea_saliente', { p_tarea_id: tarea.id });
+  resumen.completadas += 1;
+}
+
 export async function despacharOutbox(
   options?: DespacharOutboxOptions
 ): Promise<DespachoResumen> {
@@ -472,6 +597,8 @@ export async function despacharOutbox(
     const tarea = lote[i];
     if (tarea.tipo === 'reembolso') {
       await procesarReembolso(admin, tarea, resumen, options);
+    } else if (tarea.tipo === 'aviso_cuenta_corriente') {
+      await procesarAvisoCuentaCorriente(admin, tarea, resumen);
     } else {
       await procesarPush(admin, tarea, resumen);
     }

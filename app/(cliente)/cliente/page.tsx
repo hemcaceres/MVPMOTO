@@ -1,4 +1,5 @@
 import { obtenerEstadoCuenta } from '@/modules/cuentas/queries';
+import { obtenerResumenCuentaCorrienteComercio } from '@/modules/cuenta-corriente/queries';
 import {
   listarEnviosActivosCliente,
   obtenerDestinosRecientes,
@@ -15,12 +16,14 @@ export default async function ClienteInicioPage() {
 
   const rol = estado.perfil.rol === 'comercio' ? 'comercio' : 'particular';
 
-  const [comercio, destinosRecientes, enviosActivos, ciudades] = await Promise.all([
-    rol === 'comercio' ? obtenerOrigenComercio() : Promise.resolve(null),
-    obtenerDestinosRecientes(5),
-    listarEnviosActivosCliente(),
-    listarCiudadesActivas(),
-  ]);
+  const [comercio, destinosRecientes, enviosActivos, ciudades, cuentaCorrienteRes] =
+    await Promise.all([
+      rol === 'comercio' ? obtenerOrigenComercio() : Promise.resolve(null),
+      obtenerDestinosRecientes(5),
+      listarEnviosActivosCliente(),
+      listarCiudadesActivas(),
+      rol === 'comercio' ? obtenerResumenCuentaCorrienteComercio() : Promise.resolve(null),
+    ]);
 
   return (
     <ClientePedidoFlow
@@ -31,6 +34,7 @@ export default async function ClienteInicioPage() {
       destinosRecientes={destinosRecientes}
       enviosActivos={enviosActivos}
       ciudades={ciudades}
+      cuentaCorriente={cuentaCorrienteRes?.ok ? cuentaCorrienteRes.data : null}
     />
   );
 }
