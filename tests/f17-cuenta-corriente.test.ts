@@ -1009,9 +1009,7 @@ async function run() {
   assert.ok(avisoVencCom2, 'El aviso cc_vencida de $5.000 debe mostrar "$ 5.000"');
 
   // REV-F17-07b: retry por fallo transitorio de email NO reenvía Web Push ya entregado
-  // Vaciar tareas pendientes previas (p. ej. cc_habilitada_admin de com5) para aislar el mock de Brevo
-  await despacharOutbox({ limite: 50 });
-
+  // Fijar disponible_en antiguo y limite: 1 para aislar tareaRetry en DB compartida tras f02..f16
   const subEndpoint = `https://push.f17.test/${suffix}`;
   const { data: subRow, error: subInsErr } = await adminSvc
     .from('suscripciones_push')
@@ -1043,6 +1041,7 @@ async function run() {
       },
       clave_idempotencia: claveRetry,
       max_intentos: 5,
+      disponible_en: '2000-01-01T00:00:00.000Z',
     })
     .select('id')
     .single();
@@ -1072,7 +1071,7 @@ async function run() {
 
   try {
     // Intento 1: push OK, Brevo 503 -> tarea queda pendiente con push_enviado: true
-    await despacharOutbox({ limite: 50 });
+    await despacharOutbox({ limite: 1 });
     const { data: subAfter1 } = await adminSvc
       .from('suscripciones_push')
       .select('ultimo_envio_en')
@@ -1095,11 +1094,11 @@ async function run() {
       .eq('id', subRow!.id);
     await adminSvc
       .from('tareas_salientes')
-      .update({ disponible_en: new Date(Date.now() - 1000).toISOString() })
+      .update({ disponible_en: '2000-01-01T00:00:00.000Z' })
       .eq('id', tareaRetry!.id);
 
     // Intento 2: Brevo 200 -> tarea hecha y push NO reenviado
-    await despacharOutbox({ limite: 50 });
+    await despacharOutbox({ limite: 1 });
     const { data: subAfter2 } = await adminSvc
       .from('suscripciones_push')
       .select('ultimo_envio_en')
