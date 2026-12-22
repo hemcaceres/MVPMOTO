@@ -2,9 +2,9 @@
 
 import { useEffect } from 'react';
 import {
-  activarAvisosPush,
   obtenerPermisoNotificaciones,
   obtenerSuscripcionActual,
+  reRegistrarSuscripcionExistente,
   soportaWebPush,
 } from '@/lib/notificaciones/push-client';
 import {
@@ -15,7 +15,8 @@ import {
 
 /**
  * Montado en los layouts autenticados. No pide permiso ni crea suscripciones:
- * sólo reasigna a la cuenta actual la suscripción que el navegador ya tiene.
+ * sólo reasigna a la cuenta actual la suscripción que el navegador ya tiene,
+ * cuando cambia la cuenta de esta pestaña (o es la primera carga).
  */
 export function SincronizarPushSesion({ perfilId }: { perfilId: string }) {
   useEffect(() => {
@@ -28,6 +29,7 @@ export function SincronizarPushSesion({ perfilId }: { perfilId: string }) {
       const sub = await obtenerSuscripcionActual();
       if (
         cancelado ||
+        !sub ||
         !debeSincronizarPush({
           soporta,
           permiso,
@@ -37,8 +39,8 @@ export function SincronizarPushSesion({ perfilId }: { perfilId: string }) {
       ) {
         return;
       }
-      const res = await activarAvisosPush({ solicitarPermiso: false });
-      if (res.ok) marcarSincronizado(perfilId);
+      const ok = await reRegistrarSuscripcionExistente(sub);
+      if (ok) marcarSincronizado(perfilId);
     }
     void sincronizar().catch(() => undefined);
     return () => {

@@ -182,3 +182,16 @@ Agente revisor que no implementó los cambios, sobre `2f002f9`: «Cambios requer
 ### Seguimiento `REV-F16-P78-02` (2026-12-21)
 
 Corregido en el PR siguiente: `SincronizarPushSesion` en los layouts de Admin, Cliente y Motociclista vuelve a registrar, una vez por sesión y por cuenta, la suscripción que el navegador ya tiene (sólo con permiso concedido; nunca pide permiso ni crea suscripciones). Cerrar sesión limpia esa marca. Pruebas: `tests/f06-sincronizacion-push.test.ts` (unitaria, en `pr-checks`) y la E2E «Reasignación de la suscripción push al cambiar de cuenta en el mismo navegador» en `f06.spec.ts`, que falla sin la corrección (la suscripción queda a nombre de la cuenta anterior) y pasa con ella. Local: `typecheck`, `eslint`, las 14 E2E y `f06` + `f01` tras agregar la nueva en verde.
+
+### Revisión independiente `P-06` del PR #79 y correcciones (2026-12-21)
+
+Agente revisor que no implementó los cambios, sobre `c406431`: **Aprobable — sin bloqueantes**, con `REV-F06-P79-01` (Menor, reproducido: en una misma pestaña A → B → A sin «Salir», A no volvía a sincronizar porque la marca era por cuenta), `REV-F06-P79-02` (Menor, sólo leído: la sincronización podía crear una suscripción nueva si se tocaba «Desactivar» o «Salir» en el medio) y `REV-F06-P79-03` (Sugerencia: la E2E no comprobaba que no se pidiera permiso ni se creara suscripción). Corregidos en el PR siguiente: se guarda sólo la última cuenta sincronizada de la pestaña; `reRegistrarSuscripcionExistente` re-registra la suscripción existente sin `register`/`subscribe` (también en la tarjeta de Cuenta); la E2E cuenta `requestPermission` y `subscribe` (0) y cubre A → B → A. La E2E falla con el código de `aa8dee4` (al volver A la suscripción sigue a nombre de B) y pasa con la corrección (3/3); suite E2E completa 15/15 en local.
+
+### Revisión independiente `P-06` del PR #80 y correcciones (2026-12-21)
+
+Agente revisor que no implementó los cambios, sobre `ecdfc43`: **Aprobable — sin bloqueantes**. P79-01 resuelto, P79-02 resuelto en lo esencial, P79-03 resuelto en parte. Dejó dos sugerencias, corregidas en el mismo PR:
+
+- `REV-F06-P80-01`: los contadores de la E2E volvían a 0 en cada navegación. Ahora se acumulan en `sessionStorage` para toda la pestaña. Además, la E2E comprueba que «Activar avisos» suma 1 permiso y 1 `subscribe`. Agrega un resguardo: después de «Desactivar», recorrer pantallas no crea otra suscripción ni re-activa la fila. Este resguardo no falla con el código anterior: es una protección contra regresiones.
+- `REV-F06-P80-02`: carrera entre el re-registro y «Desactivar»/«Salir». La corrige `controlBajasPush` en `sincronizacion-push.ts`. Las bajas marcan su inicio y su fin. El re-registro no arranca si hay una baja en curso, confirma que el navegador sigue teniendo el mismo endpoint y, si una baja empezó mientras viajaba el registro, la compensa con `eliminarSuscripcionPushAction`, salvo que el navegador vuelva a tener ese endpoint. La lógica del control está cubierta por la unitaria. La carrera en un navegador real no se reprodujo.
+
+Pruebas locales: unitaria, `typecheck` y `eslint` en verde. E2E «Reasignación…» 3/3 y suite E2E completa 15/15.
