@@ -163,12 +163,11 @@ Hora: 12:50 a 12:51 UTC. Se trabajó sobre el servicio `routes`, mes `2026-12`.
 
 **Mail por Brevo:** lo manda el servidor de Amplify y no deja registro en la base. Lo confirma `@hemcaceres` en su casilla (asunto «[motoEnvios] Límite gratis de Google Maps alcanzado (Rutas (Routes API))», alrededor de las 09:50 hora de Argentina), junto con el push en sus dispositivos de Administrador.
 
-**Resultado: cumplido** en contador, aviso único, push despachado, panel y cambio al respaldo. Falta que `@hemcaceres` confirme que recibió el mail y el push.
+**Resultado: cumplido.** El 2026-12-22 `@hemcaceres` confirmó que le llegaron los dos: el mail de Brevo y el push de Administrador.
 
 ### Estado tras esta ronda
 
-- **Cumplidos:** `R01`, `R02` y `R04`.
-- **`R05`:** cumplido, falta que `@hemcaceres` confirme la recepción del mail y del push.
+- **Cumplidos:** `R01`, `R02`, `R04` y `R05` (mail y push confirmados por `@hemcaceres`).
 - **`R03`:** pendiente; necesita las capturas de Google Cloud sin claves.
 - **`REV-F15-O01`:** resuelto. Las capturas anteriores se movieron de `artifacts/f15/` a `specs/F-15/artifacts/` y las nuevas siguen el patrón `ac00N-*-390.png`.
 - **`REV-F15-O06`:** resuelto; se actualizó el estado de `T-001`..`T-005` en [tasks.md](tasks.md).
