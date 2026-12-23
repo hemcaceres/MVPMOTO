@@ -175,6 +175,31 @@ Hora: 12:50 a 12:51 UTC. Se trabajó sobre el servicio `routes`, mes `2026-12`.
 
 `F-15` sigue **En verificación** hasta que el revisor confirme el cierre (`T-009`).
 
+## Confirmación final del revisor (`T-009`), 2026-12-23
+
+| Fecha | Etapa | Rol SDD | Agente responsable | Salida real |
+|---|---|---|---|---|
+| 2026-12-20 y 2026-12-23 | Verificación final (`P-06`), cierre de pendientes | Verifier | Agente revisor de `@hemcaceres` (Claude Code, hilo «Revisar de forma independiente F-15»), que no implementó ni desplegó `F-15` | Cerró `R03` en el Chrome de `@hemcaceres` (Claude in Chrome, sólo lectura, sin mostrar claves); repitió `R02` y `R05` el 2026-12-20 (con permiso de `@hemcaceres` para `R05`); revisó la evidencia de `R01`, `R04` y `R05` del 2026-12-22 y comprobó en Supabase remoto el Envío de `R01`. Dictamen final: **Aprobado**. Sin cambios de código. |
+
+**Dictamen final: Aprobado.** `REV-F15-R01`..`R05` cerradas sobre el resultado vigente; `AC-001`..`AC-007` satisfechos. Las observaciones abiertas no impiden aceptar. `F-15` pasa a Verificada y cierra `ERR-F02-05`.
+
+### Cierre de pendientes
+
+- **`R01` y `R04` (2026-12-22):** revisadas las capturas y los datos de la ronda del 2026-12-22. En remoto, el Envío `a276bbff…` está `entregado` (`finalizado_en` 11:41:17 UTC), con `origen_place_id` y `ruta_geojson` guardados y `destino_place_id` nulo por el pin arrastrado, como dice la evidencia. **Cerradas.**
+- **`R02` (además, 2026-12-20 ≈15:05 UTC):** `@hemcaceres` apagó «Usar Google Maps» y el editor de zonas de Posadas cargó con OpenStreetMap y el mismo polígono (38,80 km² guardados): [ac003-respaldo-osm-editor-zonas.png](artifacts/ac003-respaldo-osm-editor-zonas.png); lo volvió a encender (≈15:08 UTC, comprobado en `config`). Junto con la ronda del 2026-12-22: **cerrada.**
+- **`R03` (AC-006), 2026-12-20 ≈15:15 UTC**, consola de Google Cloud, proyecto `motoenvios` (`motoenvios-518218`):
+  - APIs de Maps habilitadas: sólo Places API (New), Maps JavaScript API y Routes API: [ac006-apis-habilitadas.jpg](artifacts/ac006-apis-habilitadas.jpg). Las otras 23 de la lista son las que Google activa por defecto en todo proyecto nuevo (ver `O08`).
+  - Claves con la clave oculta: `servidor_motoenvios` restringida a 2 APIs y `navegador_motoenvios` por URL de referencia y a 1 API: [ac006-claves-restringidas.jpg](artifacts/ac006-claves-restringidas.jpg). La del navegador sólo admite `https://app.motoenvios.com.ar/*` y Maps JavaScript API: [ac006-clave-navegador-dominio.jpg](artifacts/ac006-clave-navegador-dominio.jpg).
+  - Presupuesto `AL_motoenvios`: mensual, US$1, alertas al 50, 90 y 100 %, gasto US$0, sin límite de inversión: [ac006-presupuesto-alerta.jpg](artifacts/ac006-presupuesto-alerta.jpg).
+  - Contraste del contador: Google registró en 24 h Places 11, Maps JavaScript 8 y Routes 1; la app, `autocomplete` 9 + `place_details` 2, `maps_js` 7 y `routes` 1 (ver `O09`). **Cerrada.**
+- **`R05` (además, 2026-12-20 15:17–15:21 UTC, servicio `maps_js`):** con el umbral en 9, una carga del editor de zonas marcó el aviso (15:18:09 UTC), la `push_admin` quedó `hecha` y llegó el mail «[motoEnvios] Límite gratis de Google Maps alcanzado (Mapas (Maps JavaScript))»: [ac004-limite-mail.png](artifacts/ac004-limite-mail.png). La siguiente carga usó OpenStreetMap ([ac004-limite-mapa-respaldo.jpg](artifacts/ac004-limite-mapa-respaldo.jpg)) y el panel mostró «En respaldo OSM» sólo para Mapas ([ac004-limite-panel-admin.jpg](artifacts/ac004-limite-panel-admin.jpg)). Restaurado `umbral = 9500` y `aviso_enviado_at = null`; volvió Google. Junto con la ronda del 2026-12-22 sobre `routes`: **cerrada.**
+
+### Observaciones que quedan abiertas (no bloquean)
+
+- **`REV-F15-O02`** límite por usuario en `POST /api/google-maps/uso` antes de producción; **`O03`** mes de Google en hora del Pacífico (cubierto por el margen); **`O04`** coordenadas del origen fijo de Comercio; **`O05`** clave de Brevo que vence sin uso a los 90 días; **`O07`** WebSocket de Realtime visto sólo en el navegador del agente.
+- **`REV-F15-O08` — APIs por defecto de Google Cloud.** Además de las 3 de Maps hay 23 que Google activa en todo proyecto (BigQuery, Cloud Storage, etc.), sin uso, sin costo y sin clave que las alcance. Se pueden desactivar si se quiere cumplir «sólo las necesarias» al pie de la letra.
+- **`REV-F15-O09` — El contador de mapas cuenta un poco menos que Google** (7 contra 8 en 24 h; una carga sin informar). El margen de 500 lo cubre; vigilar si crece el uso.
+
 ## Lecciones registradas
 
 - 2026-12-15: Georef se propuso e implementó sin comprobar antes que tuviera numeración en Misiones, y Google se recomendó sin leer antes sus condiciones de uso con otros mapas. Regla acordada con `@hemcaceres`: antes de proponer un proveedor, probar su cobertura en las principales ciudades y leer sus condiciones (mapa, guardado, cupo y tarjeta).
