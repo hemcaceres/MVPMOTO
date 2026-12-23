@@ -199,3 +199,26 @@ Pruebas locales: unitaria, `typecheck` y `eslint` en verde. E2E «Reasignación�
 ## Repetición en producción de la carga de datos de cobro (2026-12-22)
 
 Amplify, implementación 21 (`main` `db09393`, con las correcciones `ERR-F16-T07-01`/`02`/`03`). En la cuenta Motociclista de prueba de `@hemcaceres`, guardar los datos de cobro **solo con alias** (sin CBU/CVU) y **solo con CVU** (sin alias), siempre con el titular, responde las dos veces «Datos de cobro actualizados» y queda registrado en el historial. **PASS.** Al final se dejaron cargados los dos datos, el CVU ficticio y el alias `moto.prueba`, como estaban antes.
+
+## Revisión independiente final `P-06` (`T-008`), 2026-12-23
+
+| Fecha | Etapa | Rol SDD | Agente responsable | Salida real |
+|---|---|---|---|---|
+| 2026-12-23 | Verificación final (`P-06`) | Verifier | Agente revisor de `@hemcaceres` (Claude Code, hilo «Revisar de forma independiente F-16 y F-17»), que no implementó, corrigió ni desplegó `F-16` | Contrastó [spec.md](spec.md) con el código vigente en `main` `2cd5cf8` (PR #77, #78, #79, #80, #81 y la redefinición de RPCs de `F-16` en `0034`), la CI, esta evidencia (incluida la del PR #86) y el estado de Supabase remoto con consultas de sólo lectura. No abrió la app (su contenedor no llega a `app.motoenvios.com.ar`). Dictamen: **Aprobado con observaciones** (ninguna bloqueante). Sin cambios de código. |
+
+**Dictamen: Aprobado con observaciones.** Todos los AC están cumplidos con la comprobación que prevé la spec. Las observaciones no bloquean y quedan para antes de producción o como seguimiento.
+
+### Qué se revisó
+
+- **Código en remoto igual al repositorio:** las 42 funciones que crean o redefinen `0033`, `0034` y `0035` tienen en Supabase remoto el mismo `md5` del cuerpo que la última definición del repositorio (comparación hecha el 2026-12-23 contra `pg_proc`). Incluye `admin_saldos_motociclistas` y `admin_detalle_saldo_motociclista` en su versión de `0034` (`REV-F17-04`).
+- **Despliegue:** la evidencia dice implementación 22 = `main` `2cd5cf8`. El revisor no vio la consola de Amplify, pero «Pagar mi cuenta» funciona en producción después del arreglo del PR #85 (ver evidencia de `F-17`), lo que sólo pasa con un build que incluye `7c6c8c3`; en `main` no hay nada posterior a `2cd5cf8`.
+- **Sin doble pago (AC-003):** `pagos_motociclista_movimientos` tiene índice único parcial `uq_pagos_moto_mov_activo (movimiento_id) where activo`, así que un asiento no puede estar en dos pagos no anulados aunque haya dos clics simultáneos; la anulación pone `activo = false`. `pagos_motociclista_pagado_check` exige número de operación para `pagado`. `MONTO_CAMBIO` (`ERR-F16-R03`) evita congelar un monto distinto del que vio el Admin.
+- **Datos de cobro y permisos (AC-001, AC-006):** `motociclistas_privado` no tiene política de `UPDATE` para `authenticated` (sólo `SELECT` propio o Admin), así que el único camino para cambiar CBU/CVU/alias es `actualizar_datos_cobro`, que valida y deja el historial; el historial es append-only (triggers de `UPDATE`, `DELETE` y `TRUNCATE`). `pagos_motociclista` y su enlace sólo se leen por el dueño o el Admin. El CSV (`/api/admin/pagos-motociclistas/csv`) exige rol Admin en la ruta y en el RPC, y no lleva DNI.
+- **P-06 en la interfaz:** `obtener_ofertas_cercanas`, `obtener_envio_activo_motociclista`, `obtener_ganancias_motociclista` y `obtener_pagos_motociclista` no devuelven `precio_centavos` ni `comision_centavos` (comprobado en remoto). Ver `REV-F16-O01`.
+- **AC-007:** CI `pr-checks` en verde sobre `main` `2cd5cf8` ([run 51226530422](https://github.com/hemcaceres/MVPMOTO/actions/runs/51226530422)), que corre `tests/f16-pagos-motociclistas.test.ts`, `test:rls` y las E2E (incluida `f16.spec.ts`). **Cumplido.**
+- **Producción (`T-007`):** AC-001 (solo alias y solo CVU, repetido el 2026-12-22), AC-002, AC-003, AC-004 (reembolso parcial) y AC-006 (push «Te pagamos…» recibido en el celular) comprobados con cuentas de prueba (§12 y repetición). AC-005 y el filtro «hasta el fin de ayer» tienen la prueba técnica que pide la spec. Sin tareas `pago_motociclista_confirmado` fallidas en `tareas_salientes`.
+
+### Observaciones (no bloquean)
+
+- **REV-F16-O01 — Precio y comisión visibles por la API para el motociclista asignado.** La política de `envios` deja leer la fila al motociclista mientras el envío está `aceptado` o `retirado`, y `authenticated` tiene `SELECT` sobre `precio_centavos` y `comision_centavos` (permisos de `F-03`/`F-07`, anteriores a `F-16`). La app no los muestra, pero alguien que use la API con su sesión los ve después de aceptar. No permite elegir viajes por comisión (las ofertas no los exponen). Antes de producción, conviene quitar esas columnas al motociclista (por ejemplo, una vista o RPC para él) sin romper la vista del cliente.
+- **REV-F16-O02 — Seguimiento de catálogo y tareas.** `specs/index.md` todavía dice «pendientes push/CI en PR #77…» y `tasks.md` tiene `T-006` y `T-008` «En progreso» aunque la CI está en verde y `T-007` se repitió. Actualizarlos al marcar `Verificada` (el revisor no toca el catálogo).
