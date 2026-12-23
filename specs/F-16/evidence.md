@@ -195,3 +195,7 @@ Agente revisor que no implementó los cambios, sobre `ecdfc43`: **Aprobable — 
 - `REV-F06-P80-02`: carrera entre el re-registro y «Desactivar»/«Salir». La corrige `controlBajasPush` en `sincronizacion-push.ts`. Las bajas marcan su inicio y su fin. El re-registro no arranca si hay una baja en curso, confirma que el navegador sigue teniendo el mismo endpoint y, si una baja empezó mientras viajaba el registro, la compensa con `eliminarSuscripcionPushAction`, salvo que el navegador vuelva a tener ese endpoint. La lógica del control está cubierta por la unitaria. La carrera en un navegador real no se reprodujo.
 
 Pruebas locales: unitaria, `typecheck` y `eslint` en verde. E2E «Reasignación…» 3/3 y suite E2E completa 15/15.
+
+## Repetición en producción de la carga de datos de cobro (2026-12-22)
+
+Amplify, implementación 21 (`main` `db09393`, con las correcciones `ERR-F16-T07-01`/`02`/`03`). En la cuenta Motociclista de prueba de `@hemcaceres`, guardar los datos de cobro **solo con alias** (sin CBU/CVU) y **solo con CVU** (sin alias), siempre con el titular, responde las dos veces «Datos de cobro actualizados» y queda registrado en el historial. **PASS.** Al final se dejaron cargados los dos datos, el CVU ficticio y el alias `moto.prueba`, como estaban antes.
