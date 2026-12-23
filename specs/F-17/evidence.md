@@ -126,9 +126,24 @@ Registro de actividades, comprobaciones técnicas, aceptación funcional, eviden
 | Admin: tope propio de $ 5.000 y «Habilitar» con motivo (`AC-006`) | PASS |
 | Dos envíos a cuenta: el saldo cuenta los envíos en curso y llega al 100% (`AC-001`) | PASS |
 | Aviso del 100% por mail (Brevo) al Comercio y al Admin (`AC-004`) | PASS (sin errores en `tareas_salientes`; mails recibidos). El 80% no se disparó porque el saldo pasó del 50% al 100% en un paso; queda cubierto por la suite. |
-| Push del aviso | Enviado a la suscripción del navegador de escritorio; no se vio. Repetir con el celular. |
-| «Pagar mi cuenta» $ 2.000 (`AC-003`) | **FAIL**: «No pudimos iniciar el pago con Mercado Pago»; el intento quedó `cancelado` / `error_creacion_order`. |
+| Push del aviso | Primera vez: se envió a la suscripción del navegador de escritorio y nadie lo vio. Repetido el 2026-12-23 (ver abajo): PASS en el celular. |
+| «Pagar mi cuenta» $ 2.000 (`AC-003`) | **FAIL** el 2026-12-22: «No pudimos iniciar el pago con Mercado Pago»; el intento quedó `cancelado` / `error_creacion_order`. Corregido (`ERR-F17-T07-01`, PR #85) y PASS el 2026-12-23 (ver abajo). |
 
 ### Hallazgo `ERR-F17-T07-01` (Bloqueante para «Pagar mi cuenta»)
 
-La Order se creaba con `external_reference = "cc:<uuid>"` y la API de Orders la rechaza: `property_value` — `'$.external_reference' - does not match pattern`. Comprobado contra la API con la cuenta vendedora de prueba: con `cc:` falla y con `cc_` crea la Order. Las pruebas locales no lo detectaban porque usan el stub. **Corrección:** el prefijo pasa a `cc_` en un único lugar (`integrations/mercadopago/referencia.ts`), y lo usan la acción, el webhook, el stub y el sandbox local. `tests/f13-mp-orders.test.ts` comprueba que la referencia cumpla el patrón de Orders. Falta: desplegar y repetir «Pagar mi cuenta» y el push en producción.
+La Order se creaba con `external_reference = "cc:<uuid>"` y la API de Orders la rechaza: `property_value` — `'$.external_reference' - does not match pattern`. Comprobado contra la API con la cuenta vendedora de prueba: con `cc:` falla y con `cc_` crea la Order. Las pruebas locales no lo detectaban porque usan el stub. **Corrección:** el prefijo pasa a `cc_` en un único lugar (`integrations/mercadopago/referencia.ts`), y lo usan la acción, el webhook, el stub y el sandbox local. `tests/f13-mp-orders.test.ts` comprueba que la referencia cumpla el patrón de Orders. Desplegado en la implementación 22 (`main` `2cd5cf8`).
+
+### Repetición tras `ERR-F17-T07-01` (2026-12-23, implementación 22, `main` `2cd5cf8`)
+
+Mismo Comercio de prueba. Los dos envíos a cuenta del día anterior se habían cancelado solos porque no apareció ninguna moto, así que el saldo arrancó en $ 0.
+
+| Comprobación | Resultado |
+|---|---|
+| Envío a cuenta de $ 3.300 (con recargo nocturno): saldo $ 3.300 (66%) | PASS |
+| «Pagar mi cuenta» $ 2.000: se abre el checkout de Mercado Pago y, después de pagar con el comprador de prueba, la app muestra «¡Pago acreditado!», saldo $ 1.300, disponible $ 3.700 y uso del 26% (`AC-003`) | PASS |
+| Pagar la cuenta no manda aviso (la spec no lo pide) | Conforme |
+| Después del pago, otro envío a cuenta de $ 3.300 deja el saldo en $ 4.600 (92%): sale el aviso del 80% (`cc_alerta_80`), lo que confirma que el aviso se vuelve a habilitar al bajar el saldo (`AC-004`) | PASS |
+| Mail del 80% al Comercio («92,0%, $ 4.600 de $ 5.000») | PASS (lo recibió `@hemcaceres`) |
+| Push del 80% al celular Android con la sesión del Comercio: «Usaste el 92.0% de tu cuenta corriente» | PASS (lo recibió `@hemcaceres`) |
+
+**Datos que quedan en producción:** Comercio de prueba «Wilson Mandados», con tope propio de $ 5.000, cuenta habilitada, un pago de cuenta corriente acreditado de $ 2.000 y envíos de prueba (los que no encuentren moto se cancelan solos). Hay que decidir qué hacer con su saldo antes del 10/01, cuando vence el mes.
