@@ -282,3 +282,7 @@ Historia de actividades, cambios, errores, ejecuciones y revisiones de `F-02` (C
 ### Próxima solución de `ERR-F02-05` (2026-12-15)
 
 - Tras comparar proveedores (tabla en [F-15/spec.md](../F-15/spec.md)), `@hemcaceres` eligió Google para el piloto. Como suma un proveedor y cambia el mapa, se especifica como feature nueva `F-15` (`DEC-25`). `ERR-F02-05` se cierra cuando `F-15` quede Verificada.
+
+### Cierre de `ERR-F02-05` (2026-12-23)
+
+- La corrección vigente es `F-15` (Google Places con altura, `DEC-25`), desplegada y probada en producción: «Ruiz de Montoya 963» y «Avenida Lavalle 5200» salen primeras con su altura, más 6 ciudades (ver [F-15/evidence.md](../F-15/evidence.md)). Su revisión independiente final (`F-15` `T-009`, agente que no implementó) dio «Aprobado» el 2026-12-23 y cubre `T-015`. Con Google apagado o en respaldo vale el límite conocido de OpenRouteService (sin alturas en Posadas). `ERR-F02-05` queda **cerrado** y `F-02` recupera Verificada.
