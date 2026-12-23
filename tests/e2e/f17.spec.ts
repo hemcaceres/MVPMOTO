@@ -292,7 +292,7 @@ test.describe('F-17 E2E: Cuenta corriente de Comercios, pago por envío, Pagar m
       await admin
         .from('pagos_cuenta_corriente')
         .update({
-          mp_order_id: `stub_pay__cc:${pagoSsrId}__approved__150000__ssr${Date.now()}`,
+          mp_order_id: `stub_pay__cc_${pagoSsrId}__approved__150000__ssr${Date.now()}`,
         })
         .eq('id', pagoSsrId);
       await pageCom.goto(`/cliente/gasto?pago=retorno&pagoCcId=${pagoSsrId}`);

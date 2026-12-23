@@ -10,6 +10,7 @@ import { err, ok, type Result } from '@/lib/result';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { mapearCodigoErrorPago } from '@/modules/pagos/errors';
+import { referenciaPagoCuentaCorriente } from '@/integrations/mercadopago/referencia';
 import {
   conciliarPagoCuentaCorrienteEnServidor,
   parsearResumenCuentaCorriente,
@@ -79,7 +80,7 @@ export async function iniciarPagoCuentaCorrienteAction(
     const baseUrl = resolveAppBaseUrl();
     const retornoUrl = `${baseUrl}/cliente/gasto?pago=retorno&pagoCcId=${encodeURIComponent(pagoCcId)}`;
     const cobro = await crearCobroMp({
-      envioId: `cc:${pagoCcId}`,
+      envioId: referenciaPagoCuentaCorriente(pagoCcId),
       titulo: `${MARCA} — Pago de cuenta corriente`.slice(0, 120),
       precioCentavos: monto,
       payerEmail: user.email ?? undefined,

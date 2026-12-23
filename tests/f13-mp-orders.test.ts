@@ -12,6 +12,10 @@ import {
   obtenerCobroMpLive,
   pagoDesdeOrderMp,
 } from '../integrations/mercadopago/client';
+import {
+  pagoCcIdDesdeReferencia,
+  referenciaPagoCuentaCorriente,
+} from '../integrations/mercadopago/referencia';
 import { MpError } from '../integrations/mercadopago/types';
 
 // F-13 (T-002): cobro con la API de Orders de Mercado Pago. Pruebas técnicas sin red: las funciones
@@ -209,6 +213,21 @@ async function run() {
   } finally {
     Object.assign(proto, original);
   }
+
+  // ERR-F17-T07-01: la API de Orders rechaza `external_reference` con caracteres fuera de
+  // letras, números, `-` y `_` (`cc:<uuid>` fallaba en producción con «does not match pattern»).
+  const PATRON_REFERENCIA_MP = /^[A-Za-z0-9_-]{1,64}$/;
+  const refCc = referenciaPagoCuentaCorriente(ENVIO);
+  assert.equal(refCc, `cc_${ENVIO}`);
+  assert.match(refCc, PATRON_REFERENCIA_MP, 'la referencia de pago de cuenta corriente es válida para Orders');
+  assert.match(
+    String(construirCuerpoOrderMp({ ...input, envioId: refCc }).external_reference),
+    PATRON_REFERENCIA_MP
+  );
+  assert.equal(pagoCcIdDesdeReferencia(refCc), ENVIO);
+  assert.equal(pagoCcIdDesdeReferencia(ENVIO), null, 'un envío no se confunde con un pago de cuenta corriente');
+  assert.equal(pagoCcIdDesdeReferencia(`cc:${ENVIO}`), null);
+  assert.equal(pagoCcIdDesdeReferencia(null), null);
 
   console.log('OK: F-13 cobro, consulta y reembolsos con la API de Orders.');
 }

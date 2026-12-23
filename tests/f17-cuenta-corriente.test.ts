@@ -581,7 +581,7 @@ async function run() {
   assert.equal(com1VePagoCom2?.length ?? 0, 0, 'Un comercio no debe ver pagos de otro');
 
   // Pago rechazado no cambia saldo ni estado
-  const whRech = await simularWebhookOrder(`cc:${pagoRechId}`, 'rejected', 200000);
+  const whRech = await simularWebhookOrder(`cc_${pagoRechId}`, 'rejected', 200000);
   assert.equal(whRech.res.status, 200);
   assert.equal(whRech.res.data?.resultado, 'pago_no_aprobado');
   const { data: resTrasRech } = await com2.client.rpc('obtener_resumen_cuenta_corriente_comercio');
@@ -593,7 +593,7 @@ async function run() {
     p_monto_centavos: 200000,
   });
   const pagoParcId = intParc.data.pago_cc_id as string;
-  const whParc = await simularWebhookOrder(`cc:${pagoParcId}`, 'approved', 200000);
+  const whParc = await simularWebhookOrder(`cc_${pagoParcId}`, 'approved', 200000);
   assert.equal(whParc.res.status, 200);
   assert.equal(whParc.res.data?.resultado, 'acreditado');
 
@@ -630,7 +630,7 @@ async function run() {
     p_monto_centavos: 300000,
   });
   const pagoRestoId = intResto.data.pago_cc_id as string;
-  const whResto = await simularWebhookOrder(`cc:${pagoRestoId}`, 'approved', 300000);
+  const whResto = await simularWebhookOrder(`cc_${pagoRestoId}`, 'approved', 300000);
   assert.equal(whResto.res.status, 200);
   assert.equal(whResto.res.data?.resultado, 'acreditado');
 
@@ -739,7 +739,7 @@ async function run() {
     p_monto_centavos: precioEnvio * 2,
   });
   assert.equal(intReset.ok, true);
-  await simularWebhookOrder(`cc:${intReset.data.pago_cc_id}`, 'approved', precioEnvio * 2);
+  await simularWebhookOrder(`cc_${intReset.data.pago_cc_id}`, 'approved', precioEnvio * 2);
   const { data: com3PostPago } = await adminSvc
     .from('comercios')
     .select('cc_alerta_80_enviada')
@@ -958,7 +958,7 @@ async function run() {
     p_monto_centavos: 200000,
   });
   assert.equal(intFavor.ok, true);
-  const whFavor = await simularWebhookOrder(`cc:${intFavor.data.pago_cc_id}`, 'approved', 200000);
+  const whFavor = await simularWebhookOrder(`cc_${intFavor.data.pago_cc_id}`, 'approved', 200000);
   assert.equal(whFavor.res.status, 200);
   assert.equal(whFavor.res.data?.resultado, 'acreditado');
 
