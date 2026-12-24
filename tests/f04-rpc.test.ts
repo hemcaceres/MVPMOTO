@@ -305,6 +305,9 @@ async function run() {
     assert.equal(ent2.data.estado, 'entregado');
     assert.ok(ent2.data.finalizado_en);
     assert.ok(ent2.data.ganancia_motociclista_centavos > 0);
+    // ERR-F16-04 / REV-ERR-F16-04-R01 (0037): el Motociclista no recibe el precio del cliente ni la comisión.
+    assert.equal('precio_centavos' in ent2.data, false, 'entregar_envio no debe devolver precio_centavos');
+    assert.equal('comision_centavos' in ent2.data, false, 'entregar_envio no debe devolver comision_centavos');
 
     // F-07: entregar_envio liquida 3 asientos (ganancia_motociclista, comision, cargo_cuenta_corriente)
     const { data: movsEnt2 } = await adminService
