@@ -353,7 +353,6 @@ export async function entregarEnvioAction(input: {
     finalizadoEn: String(d.finalizado_en ?? ''),
     gananciaMotociclistaCentavos: Number(d.ganancia_motociclista_centavos ?? 0),
     recargoCentavos: Number(d.recargo_centavos ?? 0),
-    precioCentavos: Number(d.precio_centavos ?? 0),
     enFranjaCritica: Boolean(d.en_franja_critica),
     origenDireccion: String(d.origen_direccion ?? ''),
     destinoDireccion: String(d.destino_direccion ?? ''),
