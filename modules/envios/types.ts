@@ -157,7 +157,6 @@ export type EntregaEnvioResultado = {
   finalizadoEn: string;
   gananciaMotociclistaCentavos: number;
   recargoCentavos: number;
-  precioCentavos: number;
   enFranjaCritica: boolean;
   origenDireccion: string;
   destinoDireccion: string;
