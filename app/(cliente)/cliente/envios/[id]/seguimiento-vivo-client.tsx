@@ -797,10 +797,10 @@ export function SeguimientoVivoClient({
                       : 'No encontramos moto. No se cobró nada.'
                     : esPagoTardio
                       ? reembolsoEstado === 'aprobado'
-                        ? 'Pagaste después de que venció el tiempo. Te devolvimos la plata.'
+                        ? 'Tu pago llegó cuando el envío ya estaba cancelado. Te devolvimos la plata.'
                         : reembolsoEstado === 'fallido' || reembolsoEstado === 'rechazado'
-                          ? 'Pagaste después de que venció el tiempo. Tuvimos una demora con la devolución; nuestro equipo la está revisando.'
-                          : 'Pagaste después de que venció el tiempo. Te vamos a devolver la plata.'
+                          ? 'Tu pago llegó cuando el envío ya estaba cancelado. Tuvimos una demora con la devolución; nuestro equipo la está revisando.'
+                          : 'Tu pago llegó cuando el envío ya estaba cancelado. Te vamos a devolver la plata.'
                     : esExpiradoPendientePago
                       ? 'El tiempo para pagar venció. No se cobró nada.'
                       : esCanceladoConCargo
