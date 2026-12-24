@@ -121,3 +121,23 @@ Observaciones para la revisión:
 - **Cambio:** si el último reembolso tiene `motivo = 'pago_tardio'`, el título dice «Pagaste después de que venció el tiempo.» seguido de «Te devolvimos la plata.» (`aprobado`), «Te vamos a devolver la plata.» (`pendiente`) o «Tuvimos una demora con la devolución; nuestro equipo la está revisando.» (`fallido`/`rechazado`). Después de conciliar un Envío cancelado se refresca el seguimiento. Sin pago tardío, el texto «No se cobró nada.» queda igual.
 - **Comprobación local (autocontrol):** `tsc --noEmit` y `eslint` limpios. Falta la prueba en producción con un pago tardío de prueba y la revisión independiente (`T-010`).
 - **Remoto (2026-12-24):** publicado en Amplify implementación 23 (`main` en `449973d`, PR #89). Falta la prueba en producción con un pago tardío de prueba (necesita que `@hemcaceres` pague con el comprador de prueba) y la revisión independiente `T-010`.
+
+### Revisión independiente `T-010` de `ERR-F13-01` (2026-12-24)
+
+| Fecha | Etapa | Rol SDD | Agente responsable | Salida real |
+|---|---|---|---|---|
+| 2026-12-24 | Verificación (`P-06`) de `ERR-F13-01` | Verifier | Agente revisor de `@hemcaceres` (Claude Code, hilo «Revisar arreglos de precio y pago tardío»), que no implementó, corrigió ni desplegó el arreglo | Revisó el diff de `seguimiento-vivo-client.tsx` en `f28cb6d` (PR #89, `main` `449973d`), la CI del merge y en Supabase remoto (sólo lectura) el `CHECK` de `reembolsos.motivo`, `obtener_envio_cliente` y `procesar_pago_mercadopago`. No abrió la app. Dictamen: **Aprobado en código; falta la prueba en producción.** Sin cambios de código. |
+
+**Comprobado:**
+
+- `pago_tardio` es un valor válido de `reembolsos.motivo` en remoto, y `procesar_pago_mercadopago` crea ese reembolso (estado `pendiente`) cuando el pago aprobado llega con el Envío ya `cancelado`.
+- `obtener_envio_cliente` devuelve `reembolso_motivo` y `reembolso_estado` del último reembolso; `refrescarSeguimiento` los actualiza en el estado de la pantalla.
+- La condición `esPagoTardio` se evalúa antes que «El tiempo para pagar venció. No se cobró nada.», queda fuera de `esCanceladoConCargo` y oculta la línea de cargo. Los tres textos (`aprobado`, `fallido`/`rechazado`, resto) cubren todos los estados posibles del reembolso. Sin pago tardío, el texto anterior no cambia.
+- Al abrir un Envío `cancelado` se concilia la Order y después se vuelve a leer el seguimiento (`.then(() => refrescarSeguimiento())`); el error se sigue ignorando como antes. Dependencias del `useEffect` correctas.
+- CI del merge `449973d` en verde.
+
+**Pendiente para cerrar `T-009`/`T-010`:** la prueba en producción con un pago tardío del comprador de prueba (la coordina el hilo «Ocultar precios y corregir pagos tardíos»). El revisor confirma el cierre cuando esté transcripta acá.
+
+**Observación (no bloquea):**
+
+- **REV-ERR-F13-01-O01 — Texto cuando el Cliente canceló antes de pagar.** `procesar_pago_mercadopago` marca como tardío cualquier pago que llega con el Envío `cancelado`, también si el Particular canceló él mismo en `pendiente_pago` y después terminó el pago en Mercado Pago. En ese caso la pantalla dirá «Pagaste después de que venció el tiempo», que no es exacto (el comentario del código ya lo reconoce). Opcional: usar `cancelacionMotivo` para decir «Pagaste después de cancelar el envío. …».
