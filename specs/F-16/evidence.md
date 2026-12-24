@@ -233,3 +233,41 @@ Amplify, implementación 21 (`main` `db09393`, con las correcciones `ERR-F16-T07
 - **Remoto (2026-12-24, Developer, agente del hilo «Ocultar precios y corregir pagos tardíos»):** PR #89 mergeado (`449973d`) por pedido de `@hemcaceres`; Amplify implementación 23 con `main` en `449973d` (lanzada por `@hemcaceres`); después se aplicó `0036` en Supabase (`apply_migration`). Comprobación en remoto: `has_column_privilege('authenticated', …)` deja sin `SELECT` sólo `comision_centavos`, `destinatario_telefono`, `precio_base_centavos`, `precio_centavos` y `recargo_centavos`; con el rol `authenticated` y la sesión del motociclista del último envío asignado, `select precio_centavos` da `insufficient_privilege`; con la sesión de su cliente, `obtener_envio_cliente` devuelve `precio_centavos > 0` (bloque sin cambios de datos). Cierra `T-010`; falta la revisión independiente `T-011`.
 - **`REV-ERR-F16-04-R01` (revisión independiente, PR #91):** `entregar_envio` (SECURITY DEFINER, la llama el Motociclista) seguía devolviendo `precio_centavos`, y `entregarEnvioAction` lo pasaba al navegador. **Corrección (2026-12-24):** migración `0037_entregar_envio_sin_precio.sql` redefine la función igual que en `0020` (cuerpo idéntico al remoto, comprobado por md5) sin ese campo; `precioCentavos` sale de `EntregaEnvioResultado` y de la acción; `tests/f04-rpc.test.ts` exige que la respuesta no tenga `precio_centavos` ni `comision_centavos`. Revisión de las demás RPCs con `execute` para `authenticated`: las que devuelven precio (`cotizar_envio`, `crear_envio`, `obtener_envio_cliente`, `obtener_historial_cliente`, `obtener_comprobante_envio`) son del Cliente y filtran por `cliente_id`/rol; `no_entregar_envio`, `retirar_envio`, `cancelar_envio_motociclista` y `obtener_estado_motociclista` no lo devuelven. Autocontrol: `tsc` y `eslint` limpios; suites con base en CI.
 - **Remoto `R01` (2026-12-24 14:3x UTC):** PR #92 mergeado (`2eaf2ad`) por pedido de `@hemcaceres`; `0037` aplicada en Supabase. Comprobado en remoto: el cuerpo de `entregar_envio` ya no contiene `precio_centavos`; `execute` sigue para `authenticated` y no para `anon`. Falta publicar en Amplify (implementación 24) para que la acción deje de leer el campo (sin efecto visible: la respuesta ya no lo trae) y la confirmación del revisor.
+
+### Revisión independiente `T-011` de `ERR-F16-04` (2026-12-24)
+
+| Fecha | Etapa | Rol SDD | Agente responsable | Salida real |
+|---|---|---|---|---|
+| 2026-12-24 | Verificación (`P-06`) de `ERR-F16-04` | Verifier | Agente revisor de `@hemcaceres` (Claude Code, hilo «Revisar arreglos de precio y pago tardío»), que no implementó, corrigió ni desplegó el arreglo | Contrastó la decisión `P-06` y `REV-F16-O01` con el diff de `f28cb6d` (PR #89, `main` `449973d`), la CI del merge y Supabase remoto con consultas de sólo lectura. No abrió la app. Dictamen: **Observado** (1 hallazgo que impide aceptar). Sin cambios de código. |
+
+**Dictamen: Observado.** La migración `0036` está aplicada y cierra la lectura directa de la tabla, pero queda una vía por la que el Motociclista recibe el precio del envío (`REV-ERR-F16-04-R01`).
+
+**Comprobado:**
+
+- **`0036` en remoto:** `has_column_privilege('authenticated', 'public.envios', …, 'SELECT')` es `false` para `precio_base_centavos`, `recargo_centavos`, `precio_centavos`, `comision_centavos` (y `destinatario_telefono`), y `true` para `ganancia_motociclista_centavos` y `cargo_cancelacion_centavos`. `anon` no tiene `SELECT` en ninguna. **Coincide con el repositorio.**
+- **Realtime:** `supabase_realtime` publica `ubicaciones`, `envios` y `ofertas`; `realtime.apply_rls` filtra columnas con `has_column_privilege`, así que los cambios de `envios` ya no llevan precio ni comisión al Motociclista.
+- **Otras tablas:** `cotizaciones` (con precio y comisión) sólo la lee el dueño o el Admin; `pagos` y `reembolsos` sólo el Cliente dueño; `movimientos`, `liquidaciones` y `pagos_motociclista` sólo las filas propias.
+- **Lecturas del Cliente movidas al servidor:** `listarEnviosActivosCliente`, `crearCobroPagoEnvioAction` y `obtenerEnvioParaSandboxLocal` usan el cliente de servicio **siempre** con `.eq('cliente_id', user.id)` después de `auth.getUser()`. Correcto.
+- **RPCs del Cliente** (`obtener_envio_cliente`, `obtener_historial_cliente`, `obtener_comprobante_envio`) filtran por `cliente_id = auth.uid()` y las dos últimas exigen rol `comercio`/`particular`.
+- **CI** del merge `449973d`: «Tipos, lint y build» y «Supabase local, RPC/RLS y E2E» en verde (incluye el `tests/rls.test.ts` nuevo).
+
+**Hallazgo que impide aceptar:**
+
+- **REV-ERR-F16-04-R01 — `entregar_envio` le devuelve el precio al Motociclista.** La RPC `public.entregar_envio` (`SECURITY DEFINER`, ejecutable por `authenticated`, sólo para rol `motociclista` y el envío asignado) termina con `'precio_centavos', v_envio.precio_centavos` en el JSON de respuesta (definición vigente en remoto; en el repositorio, `0010_entrega_y_seguimiento_rpcs.sql` línea 267 y sus redefiniciones en `0018`/`0020`). El `REVOKE` de `0036` no la alcanza porque corre como dueño. Además, `entregarEnvioAction` (`modules/envios/actions.ts`, `'use server'`) copia ese valor en `precioCentavos` del resultado, que viaja al navegador del Motociclista aunque la pantalla no lo muestre. Es justo lo que `P-06` prohíbe. La evidencia de `ERR-F16-04` («RPCs del Motociclista… no devuelven precio ni comisión») no incluyó esta RPC.
+  **Corrección propuesta (Developer):** migración nueva que redefina `entregar_envio` sin `precio_centavos` en la respuesta, quitar `precioCentavos` de `EntregaEnvioResultado` y de `entregarEnvioAction`, y un caso en `tests/rls.test.ts` (o en el de entrega) que compruebe que la respuesta no trae `precio_centavos`. Aplicar en remoto y pedir confirmación al revisor.
+
+**Observación (no bloquea; decide `@hemcaceres`):**
+
+- **REV-ERR-F16-04-O01 — El precio se puede deducir de la tarifa pública.** `ciudades` (activas) y `config` son legibles por cualquier usuario con sesión, incluidas `porcentaje_comision`, `tarifa_por_km_centavos`, `precio_minimo_centavos` y `recargo_franja_centavos`. Como `calcular_precio_ciudad` usa `ganancia = precio_base − round(precio_base × porcentaje / 100) + recargo`, un Motociclista que use la API puede calcular el precio y la comisión a partir de su ganancia (que sí ve). La app no lo muestra y no le da información para elegir viajes que no tenga ya (ve su ganancia en la oferta). Si se quiere ocultar también el porcentaje, habría que quitar esas columnas a `authenticated` y servirlas por RPC sólo al Admin y al cotizador.
+
+
+### Confirmación del revisor: `REV-ERR-F16-04-R01` cerrado (2026-12-24)
+
+El mismo revisor de `T-011` comprobó en Supabase remoto (sólo lectura, 14:3x UTC), después del merge del PR #92 (`2eaf2ad`):
+
+- `public.entregar_envio` ya no contiene `precio_centavos` ni `comision_centavos`; sigue `SECURITY DEFINER`, con `execute` para `authenticated` y sin `anon`.
+- El cuerpo de `0037` es el de `0020` sin la línea de `precio_centavos` (`diff` de los dos cuerpos: sólo esa línea).
+- Las únicas funciones ejecutables por `authenticated` que mencionan precio o comisión y no exigen Admin son `crear_envio`, `obtener_envio_cliente`, `obtener_historial_cliente` y `obtener_comprobante_envio`, todas del Cliente y filtradas por `cliente_id`/rol.
+- Código del PR #92: `precioCentavos` sale de `EntregaEnvioResultado` y de `entregarEnvioAction`; `tests/f04-rpc.test.ts` exige que la respuesta no traiga `precio_centavos` ni `comision_centavos`.
+
+**Dictamen final de `ERR-F16-04`: Aprobado.** `REV-ERR-F16-04-O01` (precio deducible de la tarifa) queda como observación para que decida `@hemcaceres`. La implementación 24 de Amplify sólo quita la lectura de un campo que la RPC ya no devuelve; no cambia el dictamen.
