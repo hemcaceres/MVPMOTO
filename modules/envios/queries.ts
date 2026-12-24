@@ -1,4 +1,5 @@
 import type { Json } from '@/lib/database.types';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { necesitaRefrescoCoords } from './ors-actions-core';
 import type {
@@ -232,7 +233,9 @@ export async function listarEnviosActivosCliente(): Promise<EnvioClienteResumen[
 
   if (!user) return [];
 
-  const { data, error } = await supabase
+  // ERR-F16-04: el precio ya no es legible con la sesión del usuario (0036); se lee en el
+  // servidor y sólo para los Envíos propios (filtro por cliente_id).
+  const { data, error } = await createAdminClient()
     .from('envios')
     .select(
       'id, tipo_cliente, estado, origen_direccion, destino_direccion, distancia_m, duracion_seg, descripcion_paquete, destinatario_nombre, precio_base_centavos, recargo_centavos, precio_centavos, cargo_cancelacion_centavos, en_franja_critica, buscando_desde, creado_en, envio_pines(pin_visible)'

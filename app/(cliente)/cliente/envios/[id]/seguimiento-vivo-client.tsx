@@ -272,7 +272,11 @@ export function SeguimientoVivoClient({
   const esCancelado = estado === 'cancelado';
   useEffect(() => {
     if (esCancelado) {
-      void conciliarPagoEnvioAction(initialEnvio.id).catch(() => undefined);
+      // ERR-F13-01: después de conciliar, volver a leer el reembolso para no mostrar
+      // «No se cobró nada» cuando el pago entró tarde y se devuelve.
+      void conciliarPagoEnvioAction(initialEnvio.id)
+        .then(() => refrescarSeguimiento())
+        .catch(() => undefined);
       return;
     }
     if (!esPendientePago) {
@@ -436,10 +440,15 @@ export function SeguimientoVivoClient({
       cancelacionMotivo === 'Expiración automática sin motociclista');
   const esExpiradoPendientePago =
     estado === 'cancelado' && cancelacionMotivo === 'Expiración automática de pago pendiente';
+  // ERR-F13-01 (REV-F13-O01): el pago entró después de que venció el tiempo (o de que el
+  // Cliente canceló) y se devuelve completo. No decir «No se cobró nada».
+  const esPagoTardio =
+    estado === 'cancelado' && !esExpiradoBuscando && reembolsoMotivo === 'pago_tardio';
   const esCanceladoConCargo =
     estado === 'cancelado' &&
     !esExpiradoBuscando &&
     !esExpiradoPendientePago &&
+    !esPagoTardio &&
     (reembolsoMotivo === 'cancelacion_aceptado' ||
       cancelacionEstadoAnterior === 'aceptado' ||
       Boolean(motociclistaNombre));
@@ -786,13 +795,19 @@ export function SeguimientoVivoClient({
                           ? 'No encontramos moto. Tuvimos una demora con la devolución; nuestro equipo la está revisando.'
                           : 'No encontramos moto. Te vamos a devolver la plata.'
                       : 'No encontramos moto. No se cobró nada.'
+                    : esPagoTardio
+                      ? reembolsoEstado === 'aprobado'
+                        ? 'Pagaste después de que venció el tiempo. Te devolvimos la plata.'
+                        : reembolsoEstado === 'fallido' || reembolsoEstado === 'rechazado'
+                          ? 'Pagaste después de que venció el tiempo. Tuvimos una demora con la devolución; nuestro equipo la está revisando.'
+                          : 'Pagaste después de que venció el tiempo. Te vamos a devolver la plata.'
                     : esExpiradoPendientePago
                       ? 'El tiempo para pagar venció. No se cobró nada.'
                       : esCanceladoConCargo
                         ? 'Cancelaste el envío'
                         : 'Cancelaste el envío sin cargo'}
                 </h1>
-                {!esExpiradoBuscando && !esExpiradoPendientePago && (
+                {!esExpiradoBuscando && !esExpiradoPendientePago && !esPagoTardio && (
                   <p className="mt-1 text-sm text-ink-secondary">
                     {esCanceladoConCargo
                       ? `Se aplicó un cargo de cancelación de ${formatArsFromCents(cargoCancelacionCentavos)}.${

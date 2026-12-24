@@ -1,3 +1,4 @@
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import type {
   EnvioSandboxLocal,
@@ -79,7 +80,8 @@ export async function obtenerEnvioParaSandboxLocal(
 
   if (!user) return null;
 
-  const { data, error } = await supabase
+  // ERR-F16-04: precio leído en el servidor, sólo del Envío propio (filtro por cliente_id).
+  const { data, error } = await createAdminClient()
     .from('envios')
     .select('id, estado, precio_centavos, mp_preference_id, tipo_cliente, modalidad_pago')
     .eq('id', envioId)

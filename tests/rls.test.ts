@@ -940,10 +940,17 @@ async function run() {
         AND NOT has_column_privilege('authenticated', c.oid, a.attname, 'SELECT')
       ORDER BY a.attname;
     `);
+    // ERR-F16-04 (0036): precio y comisión tampoco son legibles con la sesión del usuario.
     assert.equal(
       enviosColPrivs,
-      'destinatario_telefono',
-      `Todas las columnas de public.envios excepto destinatario_telefono deben tener SELECT para authenticated (sin permiso: ${enviosColPrivs || 'ninguna'})`
+      [
+        'comision_centavos',
+        'destinatario_telefono',
+        'precio_base_centavos',
+        'precio_centavos',
+        'recargo_centavos',
+      ].join('\n'),
+      `Sólo destinatario_telefono, precio y comisión deben quedar sin SELECT para authenticated (sin permiso: ${enviosColPrivs || 'ninguna'})`
     );
 
     const enviosAnonCols = psql(`
@@ -982,6 +989,12 @@ async function run() {
 
       const { error: selAllErr } = await client.from('envios').select('*').eq('id', envF04Id);
       assertPermissionDenied(selAllErr, `${label}.envios.select(*) [aceptado]`);
+
+      // ERR-F16-04: el Motociclista asignado (y nadie con su sesión) lee precio ni comisión.
+      for (const col of ['precio_centavos', 'comision_centavos', 'precio_base_centavos', 'recargo_centavos']) {
+        const { error: selPrecioErr } = await client.from('envios').select(col).eq('id', envF04Id);
+        assertPermissionDenied(selPrecioErr, `${label}.envios.select(${col}) [aceptado]`);
+      }
     }
 
     const { data: envCliRpc, error: envCliRpcErr } = await comercio.rpc('obtener_envio_cliente', {
@@ -992,6 +1005,10 @@ async function run() {
       (envCliRpc as { destinatario_telefono?: string } | null)?.destinatario_telefono,
       '+5493757000099',
       'obtener_envio_cliente debe seguir devolviendo destinatario_telefono al cliente'
+    );
+    assert.ok(
+      Number((envCliRpc as { precio_centavos?: number } | null)?.precio_centavos ?? 0) > 0,
+      'ERR-F16-04: obtener_envio_cliente debe seguir devolviendo el precio al cliente'
     );
     const { data: pinMotoAceptado } = await moto1
       .from('envio_pines')
