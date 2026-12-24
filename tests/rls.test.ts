@@ -85,10 +85,34 @@ async function run() {
   const moto2 = await signInAs('moto2@motomandado.test');
 
   console.log('1. Verificando tabla config y permisos de actualización...');
-  const { data: cfg, error: cfgErr } = await comercio.from('config').select('*').eq('id', 1).single();
+  const { data: cfg, error: cfgErr } = await comercio.from('config').select('radio_inicial_m').eq('id', 1).single();
   assert.ifError(cfgErr);
-  assert.equal(cfg.porcentaje_comision, 15);
   assert.equal(cfg.radio_inicial_m, 2000);
+
+  // ERR-F16-04 / REV-ERR-F16-04-O01 (0038): tarifas, comisión y costo MP no son legibles con sesión de usuario.
+  const columnasTarifa = [
+    'tarifa_por_km_centavos',
+    'precio_minimo_centavos',
+    'porcentaje_comision',
+    'recargo_franja_centavos',
+    'cargo_cancelacion_centavos',
+  ];
+  for (const [label, client] of [
+    ['moto1', moto1],
+    ['comercio', comercio],
+    ['particular', particular],
+  ] as const) {
+    for (const col of [...columnasTarifa, 'costo_mp_porcentaje']) {
+      const { error: e } = await client.from('config').select(col).eq('id', 1);
+      assert.ok(e && (e.code === '42501' || /permission denied/i.test(e.message ?? '')), `${label}.config.select(${col}) debe fallar por permisos: ${e?.code} ${e?.message}`);
+    }
+    for (const col of columnasTarifa) {
+      const { error: e } = await client.from('ciudades').select(col).limit(1);
+      assert.ok(e && (e.code === '42501' || /permission denied/i.test(e.message ?? '')), `${label}.ciudades.select(${col}) debe fallar por permisos: ${e?.code} ${e?.message}`);
+    }
+    const { error: selCiudadErr } = await client.from('ciudades').select('id, codigo, nombre').limit(1);
+    assert.ifError(selCiudadErr);
+  }
 
   const { data: cfgUpdNonAdmin } = await comercio
     .from('config')
