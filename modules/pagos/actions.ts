@@ -34,7 +34,9 @@ export async function crearCobroPagoEnvioAction(
     return err('NO_AUTENTICADO', 'Tenés que ingresar para pagar el envío.');
   }
 
-  const { data: envio, error: envioErr } = await supabase
+  // ERR-F16-04: el precio ya no es legible con la sesión del usuario (0036); se lee en el
+  // servidor y sólo para el Envío propio (filtro por cliente_id).
+  const { data: envio, error: envioErr } = await createAdminClient()
     .from('envios')
     .select('id, cliente_id, tipo_cliente, modalidad_pago, estado, precio_centavos, creado_en, descripcion_paquete')
     .eq('id', id)

@@ -113,3 +113,10 @@ Observaciones para la revisión:
 ### Cierre de la revisión (2026-12-15)
 
 `REV-F13-R01` aceptada por `@hemcaceres` y `REV-F13-R02` corregida en el PR #66 (`98ea784`). **Dictamen final: Aprobado.** Las observaciones `REV-F13-O01`..`O07` quedan como seguimiento fuera de `F-13`; antes de cobrar de verdad conviene resolver `O01` (texto tras pago tardío) y `O03` (conciliación del lado del servidor), junto con la comprobación del aviso de `R01`. El estado Verificada en el catálogo lo marca el hilo que construyó.
+
+## `ERR-F13-01` — «No se cobró nada» después de un pago tardío (2026-12-24)
+
+- **Origen:** `O-T007-01` / `REV-F13-O01`; pedido de `@hemcaceres` del 2026-12-24.
+- **Síntoma:** en [seguimiento-vivo-client.tsx](../../app/(cliente)/cliente/envios/[id]/seguimiento-vivo-client.tsx), un Envío vencido en `pendiente_pago` mostraba «El tiempo para pagar venció. No se cobró nada.» aunque el pago había entrado tarde y se devolvía. Además, al abrir el Envío cancelado se conciliaba la Order pero no se volvía a leer el reembolso.
+- **Cambio:** si el último reembolso tiene `motivo = 'pago_tardio'`, el título dice «Pagaste después de que venció el tiempo.» seguido de «Te devolvimos la plata.» (`aprobado`), «Te vamos a devolver la plata.» (`pendiente`) o «Tuvimos una demora con la devolución; nuestro equipo la está revisando.» (`fallido`/`rechazado`). Después de conciliar un Envío cancelado se refresca el seguimiento. Sin pago tardío, el texto «No se cobró nada.» queda igual.
+- **Comprobación local (autocontrol):** `tsc --noEmit` y `eslint` limpios. Falta la prueba en producción con un pago tardío de prueba y la revisión independiente (`T-010`).
