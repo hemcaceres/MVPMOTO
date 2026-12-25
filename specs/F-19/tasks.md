@@ -10,5 +10,6 @@ Descomposición de la [spec](spec.md). El estado global y la siguiente acción s
 | T-004 | CI `pr-checks` en verde. | AC-006 | Enlace al run. | Hecha 2026-12-25: PR #106 `341b441` en verde |
 | T-005 | Migración en remoto, despliegue en Amplify y prueba en sandbox con devolución desde el panel de Mercado Pago. | AC-004 | `evidence.md`. | Hecha 2026-12-25: migración en remoto, Amplify impl. 27, revisión diaria real (7 pagos, 0 errores) y prueba simulada revertida; aviso real pendiente de la cuenta definitiva |
 | T-006 | Revisión independiente por otro agente. | AC-001..AC-006 | Dictamen en `evidence.md`. | Hecha 2026-12-25: «Aprobado» (PR #108) |
+| T-007 | Corregir `REV-F19-O01`: un reembolso de la app descuenta lo que Mercado Pago ya devolvió por fuera (migración `0041`). | AC-002, AC-003 | Prueba técnica + CI + remoto. | En curso 2026-12-25 (pedido por `@hemcaceres`) |
 
 Dependencias: T-001 condiciona todo; T-002 condiciona T-003; T-002..T-004 condicionan T-005; T-005 condiciona T-006.

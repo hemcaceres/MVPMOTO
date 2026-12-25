@@ -369,6 +369,85 @@ async function run() {
   assert.ifError(propioErr);
   assert.equal(propio!.monto_devuelto_externo_centavos, 300000);
 
+  console.log(
+    "8. REV-F19-O01: cancelar en «Buscando» tras una devolución parcial pide solo el resto...",
+  );
+  const e8 = await envioPagado("buscando", `f19-p8-${suffix}`);
+  assert.equal(
+    (await aviso(e8.envioId, `f19-p8-${suffix}`, "approved", 100000)).resultado,
+    "devuelto",
+  );
+  const { data: c8, error: c8Err } = await part.client.rpc(
+    "cancelar_envio_cliente",
+    { p_envio_id: e8.envioId, p_aceptar_cargo: false },
+  );
+  assert.ifError(c8Err);
+  assert.equal(c8.ok, true, JSON.stringify(c8));
+  const { data: r8 } = await adminSvc
+    .from("reembolsos")
+    .select("monto_centavos")
+    .eq("envio_id", e8.envioId);
+  assert.equal(r8?.length, 1);
+  assert.equal(r8![0].monto_centavos, 200000, "devuelve $2.000, no $3.000");
+
+  console.log(
+    "9. REV-F19-O01: el Admin cancela con reembolso un envío con devolución parcial...",
+  );
+  const e9 = await envioPagado("aceptado", `f19-p9-${suffix}`);
+  await aviso(e9.envioId, `f19-p9-${suffix}`, "approved", 250000);
+  const { data: f9, error: f9Err } = await adminUser.client.rpc(
+    "forzar_estado_admin",
+    {
+      p_envio_id: e9.envioId,
+      p_estado_destino: "cancelado",
+      p_motivo: "Prueba F-19 O01",
+      p_liquidar: false,
+      p_reembolsar: true,
+    },
+  );
+  assert.ifError(f9Err);
+  assert.equal(f9.ok, true, JSON.stringify(f9));
+  const { data: r9 } = await adminSvc
+    .from("reembolsos")
+    .select("monto_centavos")
+    .eq("envio_id", e9.envioId);
+  assert.equal(r9?.length, 1);
+  assert.equal(r9![0].monto_centavos, 50000);
+
+  console.log(
+    "10. REV-F19-O01: si Mercado Pago ya devolvió todo, el Admin recibe una explicación...",
+  );
+  const e10 = await envioPagado("aceptado", `f19-p10-${suffix}`);
+  await aviso(e10.envioId, `f19-p10-${suffix}`, "refunded", 300000);
+  const { error: f10Err } = await adminUser.client.rpc("forzar_estado_admin", {
+    p_envio_id: e10.envioId,
+    p_estado_destino: "cancelado",
+    p_motivo: "Prueba F-19 O01 total",
+    p_liquidar: false,
+    p_reembolsar: true,
+  });
+  assert.ok(f10Err, "debe rechazar el reembolso");
+  assert.ok(
+    String(f10Err!.message).includes("no queda nada para devolver"),
+    f10Err!.message,
+  );
+  const env10 = (
+    await adminSvc.from("envios").select("estado").eq("id", e10.envioId).single()
+  ).data!;
+  assert.equal(env10.estado, "aceptado", "no cambia nada");
+  const { data: f10b, error: f10bErr } = await adminUser.client.rpc(
+    "forzar_estado_admin",
+    {
+      p_envio_id: e10.envioId,
+      p_estado_destino: "cancelado",
+      p_motivo: "Prueba F-19 O01 sin reembolso",
+      p_liquidar: false,
+      p_reembolsar: false,
+    },
+  );
+  assert.ifError(f10bErr);
+  assert.equal(f10b.ok, true, JSON.stringify(f10b));
+
   console.log("OK: todas las comprobaciones F-19 pasaron.");
 }
 
