@@ -188,10 +188,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: TEMPORAL F-19 captura en base64
-        if: success()
-        run: echo "B64START" && base64 -w0 specs/F-19/artifacts/ac005-pagos-recientes-390.png && echo && echo "B64END"
-
       - name: Logs de Supabase ante fallo
         if: failure()
         run: docker ps -a && docker logs supabase_db_MVPMOTO --tail 200 || true
