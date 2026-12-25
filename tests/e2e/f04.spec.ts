@@ -527,7 +527,9 @@ test.describe('F-04 E2E: Seguimiento en vivo, retiro, PIN, llamada tel:, entrega
       await pageMoto.getByRole('button', { name: 'Entregar', exact: true }).click();
 
       await expect(pageMoto.getByText('Entregado', { exact: true })).toBeVisible();
-      await expect(pageMoto.getByText(/Entregado a las \d{2}:\d{2}/)).toBeVisible();
+      await expect(
+        pageMoto.getByRole('heading', { name: /Entregado a las \d{2}:\d{2}/ })
+      ).toBeVisible();
       await expect(
         pageMoto.getByRole('img', { name: 'Coatí festejando la entrega' })
       ).toBeVisible();
