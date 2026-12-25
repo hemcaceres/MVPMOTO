@@ -231,6 +231,17 @@ export default async function ClienteGastoPage({
             </p>
           )}
 
+          {cc.devueltoCentavos > 0 && cc.ultimaDevolucionEn && (
+            <p
+              role="status"
+              data-testid="aviso-devolucion-cc"
+              className="rounded-[12px] border border-status-warning/40 bg-status-warning/10 px-3 py-2 text-xs font-medium text-ink-primary"
+            >
+              Mercado Pago devolvió {formatArsFromCents(cc.devueltoCentavos)} de tus pagos (el
+              último, el {formatDateTimeAr(cc.ultimaDevolucionEn)}). Ese monto volvió a tu deuda.
+            </p>
+          )}
+
           {cc.estado !== 'habilitada' && cc.motivo && (
             <p className="rounded-[12px] bg-surface-base px-3 py-2 text-xs text-ink-secondary">
               {cc.motivo}
@@ -241,8 +252,9 @@ export default async function ClienteGastoPage({
 
       {cc && cc.saldoDeudorCentavos > 0 && (
         <PagarCuentaPanel
-          saldoDeudorCentavos={cc.saldoDeudorCentavos}
+          saldoPagableCentavos={cc.saldoMovimientosCentavos}
           saldoCerradoPendienteCentavos={cc.saldoCerradoPendienteCentavos}
+          saldoEnCursoCentavos={cc.saldoEnCursoCentavos}
         />
       )}
 

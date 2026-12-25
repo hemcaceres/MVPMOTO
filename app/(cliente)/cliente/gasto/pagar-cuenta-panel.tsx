@@ -7,24 +7,37 @@ import { ErrorBanner } from '@/components/error-banner';
 import { formatArsFromCents } from '@/lib/format';
 import { iniciarPagoCuentaCorrienteAction } from '@/modules/cuenta-corriente/actions';
 
+/**
+ * F-18 (REV-F17-O03): sólo se paga lo ya terminado; los envíos en curso se pagan cuando terminan.
+ */
 export function PagarCuentaPanel({
-  saldoDeudorCentavos,
+  saldoPagableCentavos,
   saldoCerradoPendienteCentavos,
+  saldoEnCursoCentavos,
 }: {
-  saldoDeudorCentavos: number;
+  saldoPagableCentavos: number;
   saldoCerradoPendienteCentavos: number;
+  saldoEnCursoCentavos: number;
 }) {
   const router = useRouter();
   const sugeridoCentavos =
-    saldoCerradoPendienteCentavos > 0 ? saldoCerradoPendienteCentavos : saldoDeudorCentavos;
+    saldoCerradoPendienteCentavos > 0 ? saldoCerradoPendienteCentavos : saldoPagableCentavos;
   const [montoTexto, setMontoTexto] = useState<string>(
     sugeridoCentavos > 0 ? String((sugeridoCentavos / 100).toFixed(2)).replace(/\.00$/, '') : ''
   );
   const [pending, setPending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  if (saldoDeudorCentavos <= 0) {
-    return null;
+  if (saldoPagableCentavos <= 0) {
+    if (saldoEnCursoCentavos <= 0) return null;
+    return (
+      <div className="rounded-[16px] border border-border-hairline bg-surface-raised p-4">
+        <h2 className="text-base font-bold text-ink-primary">Pagar mi cuenta</h2>
+        <p className="mt-0.5 text-xs text-ink-secondary">
+          Por ahora sólo tenés envíos en curso. Los vas a poder pagar cuando terminen.
+        </p>
+      </div>
+    );
   }
 
   function parsearMontoACentavos(raw: string): number {
@@ -42,9 +55,9 @@ export function PagarCuentaPanel({
       setErrorMsg('Ingresá un monto válido mayor a cero.');
       return;
     }
-    if (centavos > saldoDeudorCentavos) {
+    if (centavos > saldoPagableCentavos) {
       setErrorMsg(
-        `El monto no puede superar tu saldo deudor (${formatArsFromCents(saldoDeudorCentavos)}).`
+        `El monto no puede superar lo que debés por envíos terminados (${formatArsFromCents(saldoPagableCentavos)}).`
       );
       return;
     }
@@ -81,6 +94,12 @@ export function PagarCuentaPanel({
         <p className="mt-0.5 text-xs text-ink-secondary">
           Pagá el total o el monto que elijas con Mercado Pago para liberar cupo en el momento.
         </p>
+        {saldoEnCursoCentavos > 0 && (
+          <p className="mt-1 text-xs text-ink-secondary">
+            Los envíos en curso ({formatArsFromCents(saldoEnCursoCentavos)}) se pagan cuando
+            terminan.
+          </p>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -100,11 +119,11 @@ export function PagarCuentaPanel({
         <button
           type="button"
           onClick={() =>
-            setMontoTexto(String((saldoDeudorCentavos / 100).toFixed(2)).replace(/\.00$/, ''))
+            setMontoTexto(String((saldoPagableCentavos / 100).toFixed(2)).replace(/\.00$/, ''))
           }
           className="min-h-[40px] rounded-full border border-border-hairline bg-surface-base px-3 text-xs font-semibold text-ink-primary hover:border-ink-secondary"
         >
-          Saldo total ({formatArsFromCents(saldoDeudorCentavos)})
+          Envíos terminados ({formatArsFromCents(saldoPagableCentavos)})
         </button>
       </div>
 

@@ -186,6 +186,8 @@ export async function procesarOrderMp(dataId: string): Promise<ProcesarWebhookMp
       p_monto_centavos: pago.montoCentavos,
       p_moneda: pago.moneda,
       p_payload_resumen: pago.payloadResumen as Json,
+      p_monto_devuelto_centavos: pago.montoDevueltoCentavos ?? 0,
+      p_contracargo: pago.contracargo ?? false,
     });
 
     if (rpcErr) {
@@ -214,7 +216,10 @@ export async function procesarOrderMp(dataId: string): Promise<ProcesarWebhookMp
     const d = parsed.data;
     const idempotente = Boolean(d.idempotente);
     const resultado = String(d.resultado ?? '');
-    if (!idempotente && resultado === 'acreditado') {
+    if (
+      !idempotente &&
+      (resultado === 'acreditado' || resultado === 'devuelto' || resultado === 'contracargo')
+    ) {
       dispararDespachoInmediato('webhook-mercadopago-cc');
     }
 

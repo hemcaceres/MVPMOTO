@@ -56,6 +56,10 @@ export type PagoMpDetalle = {
   estadoDetalle: string | null;
   montoCentavos: number;
   moneda: string;
+  /** F-18: total ya devuelto al pagador (reembolsos acreditados de esta transacción). */
+  montoDevueltoCentavos?: number;
+  /** F-18: la Order o la transacción está en contracargo (`charged_back`). */
+  contracargo?: boolean;
   payloadResumen: Record<string, unknown>;
 };
 

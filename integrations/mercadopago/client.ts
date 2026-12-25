@@ -125,12 +125,16 @@ export function pagoDesdeOrderMp(
   if (!pago?.id) return null;
 
   const orderId = String(order.id ?? orderIdPedido);
+  // F-18: tras una devolución `paid_amount` puede venir en 0; se usa el primer monto positivo.
   const montoCentavos =
-    montoMpACentavos(pago.paid_amount) ??
-    montoMpACentavos(pago.amount) ??
-    montoMpACentavos(order.total_amount) ??
-    0;
+    [pago.paid_amount, pago.amount, order.total_amount]
+      .map((v) => montoMpACentavos(v))
+      .find((v): v is number => v !== null && v > 0) ?? 0;
   const estado = normalizarEstadoPagoOrderMp(pago.status ?? order.status);
+  const montoDevueltoCentavos = montoDevueltoDesdeOrderMp(order, String(pago.id), estado, montoCentavos);
+  const contracargo =
+    String(order.status ?? '').trim().toLowerCase() === 'charged_back' ||
+    String(pago.status ?? '').trim().toLowerCase() === 'charged_back';
 
   return {
     mpPaymentId: String(pago.id),
@@ -140,6 +144,8 @@ export function pagoDesdeOrderMp(
     estadoDetalle: pago.status_detail ?? order.status_detail ?? null,
     montoCentavos,
     moneda: String(order.currency ?? 'ARS').toUpperCase(),
+    montoDevueltoCentavos,
+    contracargo,
     payloadResumen: {
       // `mp_order_id` lo copia a la columna pagos.mp_order_id un trigger (migración 0025).
       mp_order_id: orderId,
@@ -152,8 +158,31 @@ export function pagoDesdeOrderMp(
       total_amount: order.total_amount ?? null,
       paid_amount: pago.paid_amount ?? null,
       currency: order.currency ?? null,
+      refunded_amount_centavos: montoDevueltoCentavos,
+      charged_back: contracargo,
     },
   };
+}
+
+/**
+ * F-18: total devuelto de la transacción, sumando los reembolsos acreditados de la Order.
+ * Si la Order figura `refunded` y no trae el detalle de los reembolsos, se toma todo lo pagado.
+ */
+export function montoDevueltoDesdeOrderMp(
+  order: Omit<OrderResponse, 'api_response'>,
+  mpPaymentId: string,
+  estado: string,
+  montoPagadoCentavos: number
+): number {
+  const refunds = order.transactions?.refunds ?? [];
+  let total = 0;
+  for (const r of refunds) {
+    if (r.transaction_id && r.transaction_id !== mpPaymentId) continue;
+    if (normalizarEstadoReembolsoMp(r.status) !== 'approved') continue;
+    total += montoMpACentavos(r.amount) ?? 0;
+  }
+  if (estado === 'refunded' && total <= 0) total = montoPagadoCentavos;
+  return Math.max(0, Math.min(total, montoPagadoCentavos));
 }
 
 function errorMp(error: unknown, mensaje: string): MpError {

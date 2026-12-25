@@ -117,6 +117,9 @@ export type ResumenCuentaCorrienteComercio = {
   tieneVencido: boolean;
   primerMesVencido: string | null;
   ultimoPagoEn: string | null;
+  /** F-18: total que Mercado Pago devolvió o contracargó de pagos de la cuenta corriente. */
+  devueltoCentavos: number;
+  ultimaDevolucionEn: string | null;
 };
 
 export type PagoCuentaCorrienteItem = {
