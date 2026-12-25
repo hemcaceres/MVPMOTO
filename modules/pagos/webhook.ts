@@ -177,7 +177,7 @@ export async function procesarOrderMp(dataId: string): Promise<ProcesarWebhookMp
   const pagoCcId = pagoCcIdDesdeReferencia(pago.envioId);
   if (pagoCcId) {
     const admin = createAdminClient();
-    const { data: rpcRes, error: rpcErr } = await admin.rpc('procesar_pago_cuenta_corriente_mp', {
+    const argsCc = {
       p_pago_cc_id: pagoCcId,
       p_mp_payment_id: pago.mpPaymentId,
       p_mp_order_id: pago.mpOrderId,
@@ -188,7 +188,20 @@ export async function procesarOrderMp(dataId: string): Promise<ProcesarWebhookMp
       p_payload_resumen: pago.payloadResumen as Json,
       p_monto_devuelto_centavos: pago.montoDevueltoCentavos ?? 0,
       p_contracargo: pago.contracargo ?? false,
-    });
+    };
+    let { data: rpcRes, error: rpcErr } = await admin.rpc('procesar_pago_cuenta_corriente_mp', argsCc);
+
+    // REV-F18-O01: si el primer aviso que llega ya trae una devolución parcial, el pago se
+    // acredita y en la misma pasada se registra la devolución (la segunda llamada la toma).
+    const resPrimera = rpcRes as { ok?: boolean; data?: { resultado?: string } } | null;
+    if (
+      !rpcErr &&
+      resPrimera?.ok &&
+      resPrimera.data?.resultado === 'acreditado' &&
+      (pago.montoDevueltoCentavos ?? 0) > 0
+    ) {
+      ({ data: rpcRes, error: rpcErr } = await admin.rpc('procesar_pago_cuenta_corriente_mp', argsCc));
+    }
 
     if (rpcErr) {
       return {

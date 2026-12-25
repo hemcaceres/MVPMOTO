@@ -176,6 +176,15 @@ jobs:
             playwright-report/
           retention-days: 7
 
+      - name: Subir capturas de evidencia
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-evidencia
+          path: specs/*/artifacts/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Logs de Supabase ante fallo
         if: failure()
         run: docker ps -a && docker logs supabase_db_MVPMOTO --tail 200 || true

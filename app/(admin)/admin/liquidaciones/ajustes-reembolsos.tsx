@@ -17,6 +17,17 @@ import type {
 } from '@/modules/admin/types';
 import { EstadoReembolsoBadge } from '../_components/admin-badges';
 
+/** REV-F18-O03: nombres legibles de los tipos de asiento del libro. */
+const ETIQUETA_TIPO_MOVIMIENTO: Record<string, string> = {
+  ganancia_motociclista: 'Ganancia del motociclista',
+  comision: 'Comisión',
+  cargo_cuenta_corriente: 'Cargo de cuenta corriente',
+  cargo_cancelacion: 'Cargo por cancelación',
+  pago_cuenta_corriente: 'Pago de cuenta corriente',
+  devolucion_pago_cuenta_corriente: 'Devolución de pago',
+  ajuste: 'Ajuste',
+};
+
 export type CuentaAjusteOption = {
   perfilId: string;
   label: string;
@@ -237,7 +248,7 @@ export function AjustesMovimientosPanel({
                       {m.perfilRol ? ` (${m.perfilRol})` : ''}
                     </td>
                     <td className="px-3 py-2.5 text-xs text-ink-primary">
-                      {m.tipo} · <strong>{m.sentido}</strong>
+                      {ETIQUETA_TIPO_MOVIMIENTO[m.tipo] ?? m.tipo} · <strong>{m.sentido}</strong>
                     </td>
                     <td className="px-3 py-2.5 text-xs text-ink-secondary">{m.nota ?? '—'}</td>
                     <td className="px-3 py-2.5 text-right font-semibold text-ink-primary">
