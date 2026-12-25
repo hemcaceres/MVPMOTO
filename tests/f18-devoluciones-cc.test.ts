@@ -297,6 +297,26 @@ async function run() {
   const r4 = await resumen(com.client);
   assert.equal(r4.saldo_movimientos_centavos, 500000);
 
+  console.log('7. REV-F18-O01: primer aviso que ya trae una devolución parcial...');
+  const { data: hab3 } = await adminUser.client.rpc('admin_actualizar_estado_cuenta_corriente', {
+    p_perfil_id: com.id,
+    p_estado: 'habilitada',
+    p_motivo: 'Fixture F-18 (reactivar 2)',
+  });
+  assert.equal(hab3.ok, true);
+  const { data: int3 } = await com.client.rpc('crear_intento_pago_cuenta_corriente', {
+    p_monto_centavos: 100000,
+  });
+  assert.equal(int3.ok, true, `intento 3 falló: ${JSON.stringify(int3)}`);
+  const ref3 = `cc_${int3.data.pago_cc_id}`;
+  const wPrimero = await webhookOrder(ref3, 'partially_refunded', 100000, 40000);
+  assert.equal(wPrimero.status, 200);
+  assert.equal(wPrimero.data?.resultado, 'devuelto', JSON.stringify(wPrimero));
+  devs = await devoluciones(com.id);
+  assert.equal(devs[devs.length - 1].monto_centavos, 40000);
+  const r5 = await resumen(com.client);
+  assert.equal(r5.saldo_movimientos_centavos, 440000, 'acredita 1000 y descuenta 400 en el mismo aviso');
+
   console.log('OK: todas las comprobaciones F-18 pasaron.');
 }
 
