@@ -4,7 +4,7 @@ Descomposición de la [spec](spec.md). El estado global y la siguiente acción s
 
 | ID | Resultado de la tarea | Aceptación | Comprobación y evidencia | Estado |
 |---|---|---|---|---|
-| T-001 | Respuestas de `@hemcaceres` a P-01..P-03 registradas y spec aprobada. | Todas | PR de spec aprobado. | Pendiente |
+| T-001 | Respuestas de `@hemcaceres` a P-01..P-03 registradas y spec aprobada. | Todas | PR de spec aprobado. | Hecha 2026-12-25: spec aprobada por `@hemcaceres` (PR #99) |
 | T-002 | Migración `0039`: asientos de devolución y contracargo, total devuelto, webhook que no descarta devoluciones, tope de «Pagar mi cuenta». | AC-001..AC-004 | Pruebas técnicas nuevas en `tests/f18-*.test.ts` + `f17`/`f16` en verde. | Pendiente |
 | T-003 | Lectura de devoluciones y contracargos de la Order, avisos al Admin y al Comercio, textos en «Gasto» y panel. | AC-001..AC-004 | Pruebas unitarias + E2E `390×844` con captura. | Pendiente |
 | T-004 | CI `pr-checks` en verde. | AC-005 | Enlace al run. | Pendiente |

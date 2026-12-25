@@ -63,8 +63,10 @@
 - **Dependencias:** `F-13`, `F-17`.
 - **Despliegue:** migración en Supabase remoto y despliegue manual en Amplify (`DEC-17`), con `@hemcaceres`. La deuda de prueba de «Wilson Mandados» no se toca (se usa en los controles de `F-17` del 28/12, 1/1 y 10/01); la prueba en sandbox usa otro Comercio de prueba.
 
-## Preguntas para `@hemcaceres`
+## Preguntas para `@hemcaceres` (resueltas)
 
-- **P-01 Contracargo:** ¿se descuenta apenas Mercado Pago avisa la disputa (recomendado: la plata ya queda retenida) o recién cuando se resuelve en contra?
-- **P-02 «Pagar mi cuenta»:** ¿limitarlo a lo ya terminado, sin envíos en curso (recomendado, evita el saldo a favor que hoy no se puede devolver)?
-- **P-03 Pagos por envío:** si alguien devuelve desde el panel de Mercado Pago un pago **por envío** (no de cuenta corriente), hoy la app tampoco se entera. ¿Lo dejamos para otra feature (recomendado, y por ahora sólo aviso al Admin) o lo sumamos acá?
+- **P-01 Contracargo — resuelta (2026-12-25):** se descuenta apenas Mercado Pago avisa la disputa; si se resuelve a favor de motoEnvios, el Admin lo corrige con un ajuste.
+- **P-02 «Pagar mi cuenta» — resuelta (2026-12-25):** sólo sobre lo ya terminado, sin envíos en curso.
+- **P-03 Pagos por envío — resuelta (2026-12-25):** quedan para una propuesta aparte, justo después de esta.
+
+Spec aprobada por `@hemcaceres` el 2026-12-25 («Si, aprobado»), con las tres recomendaciones.
