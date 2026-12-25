@@ -176,12 +176,6 @@ jobs:
             playwright-report/
           retention-days: 7
 
-      - name: Imprimir captura F-18 en base64 (temporal)
-        if: success()
-        run: |
-          f=specs/F-18/artifacts/ac004-pagar-terminado-390.png
-          if [ -f "$f" ]; then echo "BEGIN_PNG_B64"; base64 -w0 "$f"; echo; echo "END_PNG_B64"; fi
-
       - name: Subir capturas de evidencia
         if: success()
         uses: actions/upload-artifact@v4
