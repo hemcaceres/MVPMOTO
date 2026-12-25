@@ -142,3 +142,7 @@ Observaciones para la revisión:
 
 - **REV-ERR-F13-01-O01 — Texto cuando el Cliente canceló antes de pagar.** `procesar_pago_mercadopago` marca como tardío cualquier pago que llega con el Envío `cancelado`, también si el Particular canceló él mismo en `pendiente_pago` y después terminó el pago en Mercado Pago. En ese caso la pantalla dirá «Pagaste después de que venció el tiempo», que no es exacto (el comentario del código ya lo reconoce). Opcional: usar `cancelacionMotivo` para decir «Pagaste después de cancelar el envío. …».
 - **`REV-ERR-F13-01-O01` corregida (2026-12-24):** el pago tardío también se registra cuando el Particular canceló en `pendiente_pago` y después terminó de pagar, así que «Pagaste después de que venció el tiempo» no siempre era exacto. El título pasa a «Tu pago llegó cuando el envío ya estaba cancelado.» + el mismo texto según el reembolso, que vale para los dos casos. Autocontrol: `tsc` y `eslint` limpios.
+
+### Confirmación del revisor: `REV-ERR-F13-01-O01` cerrada (2026-12-25)
+
+El revisor de `T-010` revisó el PR #93 (`ffa722e`): los tres textos ahora dicen «Tu pago llegó cuando el envío ya estaba cancelado.» seguido del estado de la devolución, que es correcto tanto si venció el tiempo como si el Particular canceló antes de pagar. **`REV-ERR-F13-01-O01`: cerrada.** Para cerrar `T-009`/`T-010` sólo falta la prueba en producción con un pago tardío del comprador de prueba.

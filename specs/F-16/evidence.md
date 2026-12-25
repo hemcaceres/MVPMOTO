@@ -271,3 +271,14 @@ El mismo revisor de `T-011` comprobó en Supabase remoto (sólo lectura, 14:3x U
 - Código del PR #92: `precioCentavos` sale de `EntregaEnvioResultado` y de `entregarEnvioAction`; `tests/f04-rpc.test.ts` exige que la respuesta no traiga `precio_centavos` ni `comision_centavos`.
 
 **Dictamen final de `ERR-F16-04`: Aprobado.** `REV-ERR-F16-04-O01` (precio deducible de la tarifa) queda como observación para que decida `@hemcaceres`. La implementación 24 de Amplify sólo quita la lectura de un campo que la RPC ya no devuelve; no cambia el dictamen.- **`REV-ERR-F16-04-O01` — tarifas legibles (2026-12-24):** `@hemcaceres` eligió «Ocultarlas ahora». Migración `0038_ocultar_tarifas_a_usuarios.sql`: `public.config` y `public.ciudades` pasan a `SELECT` por columna para `authenticated`, sin `tarifa_por_km_centavos`, `precio_minimo_centavos`, `porcentaje_comision`, `recargo_franja_centavos`, `cargo_cancelacion_centavos` ni (en `config`) `costo_mp_porcentaje`. La app no las lee directo (sólo `modules/pagos/actions.ts` lee `config.expiracion_pendiente_pago_minutos`, que sigue visible); Cliente y Admin usan RPCs SECURITY DEFINER. `tests/rls.test.ts` exige permiso denegado para Motociclista, Comercio y Particular. Autocontrol: `tsc` y `eslint` limpios; suites con base en CI.
+
+### Confirmación del revisor: `REV-ERR-F16-04-O01` cerrada (2026-12-25)
+
+`@hemcaceres` eligió ocultar las tarifas. El revisor de `T-011` revisó el PR #94 (migración `0038`, pruebas en `tests/rls.test.ts`) y comprobó en Supabase remoto (sólo lectura), después del merge (`0c24b9f`) y de aplicar `0038`:
+
+- `authenticated` ya no tiene `SELECT` de tabla sobre `config` ni sobre `ciudades`. Por columna le faltan sólo `tarifa_por_km_centavos`, `precio_minimo_centavos`, `porcentaje_comision`, `recargo_franja_centavos` y `cargo_cancelacion_centavos` en las dos tablas, más `costo_mp_porcentaje` en `config`.
+- Antes de aplicar `0038` comprobó que nada que corra con la sesión del usuario lee esas columnas: no hay funciones `SECURITY INVOKER`, políticas, vistas ni triggers que dependan de ellas; la app sólo lee `config.expiracion_pendiente_pago_minutos` (sigue legible); `_ciudad_json` sólo se usa dentro de RPCs `SECURITY DEFINER`; los tests que leen tarifas usan el cliente de servicio.
+
+**`REV-ERR-F16-04-O01`: cerrada.** Queda una nota menor que no bloquea: `anon` todavía tiene `SELECT` de tabla sobre `config`, pero la única política de `SELECT` es para `authenticated` y RLS está activo, así que `anon` no ve filas. Si se quiere, se puede quitar ese permiso en una migración futura como defensa adicional.
+
+**`ERR-F16-04`: Aprobado, sin pendientes del revisor.**
