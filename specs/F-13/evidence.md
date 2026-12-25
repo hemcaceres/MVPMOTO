@@ -146,3 +146,11 @@ Observaciones para la revisión:
 ### Confirmación del revisor: `REV-ERR-F13-01-O01` cerrada (2026-12-25)
 
 El revisor de `T-010` revisó el PR #93 (`ffa722e`): los tres textos ahora dicen «Tu pago llegó cuando el envío ya estaba cancelado.» seguido del estado de la devolución, que es correcto tanto si venció el tiempo como si el Particular canceló antes de pagar. **`REV-ERR-F13-01-O01`: cerrada.** Para cerrar `T-009`/`T-010` sólo falta la prueba en producción con un pago tardío del comprador de prueba.
+
+### `ERR-F13-01` — Prueba en producción (2026-12-25, Developer, agente del hilo «Ocultar precios y corregir pagos tardíos»)
+
+- **Entorno:** `https://app.motoenvios.com.ar`, Amplify implementación 24 (`main` con PR #89, #92, #93, #94), cuenta Particular de prueba de `@hemcaceres`, app MP de prueba «motoEnvios».
+- **Escenario:** el agente creó desde el Chrome de `@hemcaceres` un Envío Particular en Posadas ($ 2.500, `65732e78-…`) y llegó a la pantalla de Mercado Pago sin pagar. Para no esperar 30 minutos, adelantó `creado_en` 31 minutos sólo en ese Envío y ejecutó `expirar_envios()` → `cancelado` («Expiración automática de pago pendiente»). Después `@hemcaceres` pagó en incógnito como invitado con la tarjeta de prueba (la Order seguía vigente).
+- **Resultado en base:** `pagos` = `approved` 250000; `reembolsos` = `pago_tardio` 250000, `aprobado`.
+- **Resultado en pantalla (escritorio, recorte sin datos personales):** al abrir el Envío, «Tu pago llegó cuando el envío ya estaba cancelado. Te vamos a devolver la plata.» ([err-f13-01-prod-reembolso-pendiente.jpg](artifacts/err-f13-01-prod-reembolso-pendiente.jpg)); al recargar con el reembolso aprobado, «… Te devolvimos la plata.» ([err-f13-01-prod-reembolso-aprobado.jpg](artifacts/err-f13-01-prod-reembolso-aprobado.jpg)). Ya no aparece «No se cobró nada.». **OK.**
+- **Nota:** un primer intento (`f62d78ca-…`) no cobró: el pago se hizo en la ventana normal de Chrome, con una cuenta real de Mercado Pago, y Mercado Pago lo rechaza contra un vendedor de prueba («Una de las partes … es de prueba»). Ese Envío queda `cancelado` sin pago; su pantalla dice correctamente «No se cobró nada.».
