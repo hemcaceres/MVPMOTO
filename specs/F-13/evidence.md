@@ -154,3 +154,13 @@ El revisor de `T-010` revisó el PR #93 (`ffa722e`): los tres textos ahora dicen
 - **Resultado en base:** `pagos` = `approved` 250000; `reembolsos` = `pago_tardio` 250000, `aprobado`.
 - **Resultado en pantalla (escritorio, recorte sin datos personales):** al abrir el Envío, «Tu pago llegó cuando el envío ya estaba cancelado. Te vamos a devolver la plata.» ([err-f13-01-prod-reembolso-pendiente.jpg](artifacts/err-f13-01-prod-reembolso-pendiente.jpg)); al recargar con el reembolso aprobado, «… Te devolvimos la plata.» ([err-f13-01-prod-reembolso-aprobado.jpg](artifacts/err-f13-01-prod-reembolso-aprobado.jpg)). Ya no aparece «No se cobró nada.». **OK.**
 - **Nota:** un primer intento (`f62d78ca-…`) no cobró: el pago se hizo en la ventana normal de Chrome, con una cuenta real de Mercado Pago, y Mercado Pago lo rechaza contra un vendedor de prueba («Una de las partes … es de prueba»). Ese Envío queda `cancelado` sin pago; su pantalla dice correctamente «No se cobró nada.».
+
+### Revisión independiente `T-010`: dictamen final (2026-12-25)
+
+El revisor de `T-010` (agente del hilo «Revisar arreglos de precio y pago tardío», que no implementó el arreglo) comprobó la prueba en producción:
+
+- **Base remota (sólo lectura):** el Envío `65732e78-fe7a-49a6-99f2-8d9ec8ce17d3` está `cancelado`, Particular, $ 2.500. Tiene un pago `approved` de 250000 con `es_tardio = true` y un reembolso `pago_tardio` `aprobado` de 250000. Coincide con lo registrado arriba.
+- **Capturas:** [err-f13-01-prod-reembolso-pendiente.jpg](artifacts/err-f13-01-prod-reembolso-pendiente.jpg) muestra «Tu pago llegó cuando el envío ya estaba cancelado. Te vamos a devolver la plata.» y [err-f13-01-prod-reembolso-aprobado.jpg](artifacts/err-f13-01-prod-reembolso-aprobado.jpg), «… Te devolvimos la plata.». No aparece «No se cobró nada» ni la línea de cargo. Es el texto del PR #93.
+- Adelantar `creado_en` en un único Envío de prueba para forzar el vencimiento es aceptable: la ruta que se probó (pago tardío, reembolso y pantalla) es la real.
+
+**Dictamen final de `ERR-F13-01`: Aprobado.** `REV-ERR-F13-01-O01` ya estaba cerrada. Sin pendientes del revisor.
