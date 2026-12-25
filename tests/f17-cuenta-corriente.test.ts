@@ -954,18 +954,28 @@ async function run() {
     .single();
   assert.ifError(efErr);
 
+  // F-18 (REV-F17-O03): «Pagar mi cuenta» ya no acepta pagar envíos en curso.
   const { data: intFavor } = await com5.client.rpc('crear_intento_pago_cuenta_corriente', {
     p_monto_centavos: 200000,
   });
-  assert.equal(intFavor.ok, true);
-  const whFavor = await simularWebhookOrder(`cc_${intFavor.data.pago_cc_id}`, 'approved', 200000);
-  assert.equal(whFavor.res.status, 200);
-  assert.equal(whFavor.res.data?.resultado, 'acreditado');
+  assert.equal(intFavor.ok, false, 'Un envío en curso no se puede pagar con «Pagar mi cuenta» (F-18)');
+  assert.equal(intFavor.error.code, 'SIN_SALDO_DEUDOR');
 
   const { data: cancelFavor } = await com5.client.rpc('cancelar_envio_cliente', {
     p_envio_id: envFavor!.id,
   });
   assert.equal(cancelFavor.ok, true);
+
+  // El saldo a favor sigue visible cuando existe (por ejemplo, por un ajuste del Admin).
+  const { error: ajFavorErr } = await adminSvc.from('movimientos').insert({
+    envio_id: null,
+    perfil_id: com5.id,
+    tipo: 'ajuste',
+    sentido: 'haber',
+    monto_centavos: 200000,
+    nota: 'Fixture saldo a favor REV-F17-05',
+  });
+  assert.ifError(ajFavorErr);
 
   const { data: resFavor } = await com5.client.rpc('obtener_resumen_cuenta_corriente_comercio');
   assert.equal(resFavor.ok, true);

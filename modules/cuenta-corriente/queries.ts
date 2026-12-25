@@ -44,6 +44,9 @@ export function parsearResumenCuentaCorriente(
     primerMesVencido:
       typeof obj.primer_mes_vencido === 'string' ? obj.primer_mes_vencido : null,
     ultimoPagoEn: typeof obj.ultimo_pago_en === 'string' ? obj.ultimo_pago_en : null,
+    devueltoCentavos: Number(obj.devuelto_centavos ?? 0),
+    ultimaDevolucionEn:
+      typeof obj.ultima_devolucion_en === 'string' ? obj.ultima_devolucion_en : null,
   };
 }
 

@@ -150,6 +150,9 @@ jobs:
       - name: Suite Cuenta corriente de Comercios F-17
         run: npx tsx tests/f17-cuenta-corriente.test.ts
 
+      - name: Suite Devoluciones y contracargos de cuenta corriente F-18
+        run: npx tsx tests/f18-devoluciones-cc.test.ts
+
       - name: Suite RLS / Storage
         run: |
           supabase db reset

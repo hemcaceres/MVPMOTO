@@ -50,20 +50,42 @@ export function obtenerCobroMpStub(mpPaymentId: string): PagoMpDetalle {
     throw new MpError('MP_ERROR', `Pago stub no reconocido: ${mpPaymentId}`, false);
   }
 
-  const [, envioId, estado, montoRaw] = parts;
+  const [, envioId, estadoStub, montoRaw, , devueltoRaw] = parts;
   const montoCentavos = Number(montoRaw);
-  if (!envioId || !estado || !Number.isFinite(montoCentavos) || montoCentavos <= 0) {
+  if (!envioId || !estadoStub || !Number.isFinite(montoCentavos) || montoCentavos <= 0) {
     throw new MpError('MP_ERROR', `Datos inválidos en pago stub: ${mpPaymentId}`, false);
   }
+
+  // F-18: `partially_refunded` (sexta parte = total devuelto), `refunded` y `charged_back`.
+  const contracargo = estadoStub === 'charged_back';
+  const estado = estadoStub === 'partially_refunded' ? 'approved' : estadoStub;
+  const devuelto = Number(devueltoRaw);
+  const montoDevueltoCentavos =
+    estadoStub === 'refunded'
+      ? Number.isFinite(devuelto) && devuelto > 0
+        ? Math.round(devuelto)
+        : Math.round(montoCentavos)
+      : estadoStub === 'partially_refunded' && Number.isFinite(devuelto)
+        ? Math.round(devuelto)
+        : 0;
 
   return {
     mpPaymentId,
     mpOrderId: mpPaymentId,
     envioId,
     estado,
-    estadoDetalle: estado === 'approved' ? 'accredited' : 'cc_rejected_other_reason',
+    estadoDetalle:
+      estado === 'approved'
+        ? estadoStub === 'partially_refunded'
+          ? 'partially_refunded'
+          : 'accredited'
+        : estado === 'refunded' || contracargo
+          ? estado
+          : 'cc_rejected_other_reason',
     montoCentavos: Math.round(montoCentavos),
     moneda: 'ARS',
+    montoDevueltoCentavos,
+    contracargo,
     payloadResumen: {
       source: 'stub',
       mp_order_id: mpPaymentId,

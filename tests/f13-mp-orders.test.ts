@@ -229,6 +229,62 @@ async function run() {
   assert.equal(pagoCcIdDesdeReferencia(`cc:${ENVIO}`), null);
   assert.equal(pagoCcIdDesdeReferencia(null), null);
 
+  // --- F-18: devoluciones y contracargos leídos de la Order ---
+  assert.equal(pago.montoDevueltoCentavos, 0, 'un pago sin reembolsos no tiene devuelto');
+  assert.equal(pago.contracargo, false);
+
+  const parcial = pagoDesdeOrderMp(
+    {
+      ...orderAprobada,
+      status_detail: 'partially_refunded',
+      transactions: {
+        payments: [{ id: 'PAY01NUEVO', status: 'processed', status_detail: 'partially_refunded', amount: '2500.50', paid_amount: '2500.50' }],
+        refunds: [
+          { id: 'REF1', transaction_id: 'PAY01NUEVO', status: 'processed', amount: '500.00' },
+          { id: 'REF2', transaction_id: 'PAY01NUEVO', status: 'processed', amount: '250.25' },
+          { id: 'REF3', transaction_id: 'PAY01NUEVO', status: 'failed', amount: '100.00' },
+          { id: 'REF4', transaction_id: 'OTRO', status: 'processed', amount: '999.00' },
+        ],
+      },
+    } as unknown as Parameters<typeof pagoDesdeOrderMp>[0],
+    'ORDTST01ABC'
+  );
+  assert.ok(parcial);
+  assert.equal(parcial.estado, 'approved');
+  assert.equal(parcial.montoDevueltoCentavos, 75025, 'suma sólo reembolsos acreditados de esta transacción');
+  assert.equal(parcial.contracargo, false);
+
+  const total = pagoDesdeOrderMp(
+    {
+      ...orderAprobada,
+      status: 'refunded',
+      status_detail: 'refunded',
+      transactions: {
+        payments: [{ id: 'PAY01NUEVO', status: 'refunded', status_detail: 'refunded', amount: '2500.50', paid_amount: '0' }],
+      },
+    } as unknown as Parameters<typeof pagoDesdeOrderMp>[0],
+    'ORDTST01ABC'
+  );
+  assert.ok(total);
+  assert.equal(total.estado, 'refunded');
+  assert.equal(total.montoCentavos, 250050, 'con paid_amount en 0 usa el monto de la transacción');
+  assert.equal(total.montoDevueltoCentavos, 250050, 'refunded sin detalle = todo lo pagado');
+
+  const contracargo = pagoDesdeOrderMp(
+    {
+      ...orderAprobada,
+      status: 'charged_back',
+      status_detail: 'in_process',
+      transactions: {
+        payments: [{ id: 'PAY01NUEVO', status: 'charged_back', status_detail: 'in_process', amount: '2500.50', paid_amount: '2500.50' }],
+      },
+    } as unknown as Parameters<typeof pagoDesdeOrderMp>[0],
+    'ORDTST01ABC'
+  );
+  assert.ok(contracargo);
+  assert.equal(contracargo.contracargo, true);
+  assert.equal(contracargo.estado, 'charged_back');
+
   console.log('OK: F-13 cobro, consulta y reembolsos con la API de Orders.');
 }
 
