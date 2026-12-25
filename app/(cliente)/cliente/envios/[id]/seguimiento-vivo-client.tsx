@@ -61,8 +61,11 @@ const ESTADO_BADGE: Record<EstadoEnvio, { label: string; className: string }> = 
 
 export function SeguimientoVivoClient({
   initialEnvio,
+  devolucionMp = null,
 }: {
   initialEnvio: EnvioClienteResumen;
+  /** F-19: devolución o contracargo hecho por fuera de la app. */
+  devolucionMp?: { montoDevueltoCentavos: number; contracargo: boolean } | null;
 }) {
   const router = useRouter();
   const [estado, setEstado] = useState<EstadoEnvio>(initialEnvio.estado);
@@ -444,11 +447,18 @@ export function SeguimientoVivoClient({
   // Cliente canceló) y se devuelve completo. No decir «No se cobró nada».
   const esPagoTardio =
     estado === 'cancelado' && !esExpiradoBuscando && reembolsoMotivo === 'pago_tardio';
+  // F-19: Mercado Pago devolvió el pago (o hubo contracargo) antes de que lo tomara una moto.
+  const esCanceladoPorDevolucionMp =
+    estado === 'cancelado' &&
+    typeof cancelacionMotivo === 'string' &&
+    cancelacionMotivo.startsWith('Cancelado automáticamente: ') &&
+    cancelacionMotivo.includes('Mercado Pago');
   const esCanceladoConCargo =
     estado === 'cancelado' &&
     !esExpiradoBuscando &&
     !esExpiradoPendientePago &&
     !esPagoTardio &&
+    !esCanceladoPorDevolucionMp &&
     (reembolsoMotivo === 'cancelacion_aceptado' ||
       cancelacionEstadoAnterior === 'aceptado' ||
       Boolean(motociclistaNombre));
@@ -594,6 +604,16 @@ export function SeguimientoVivoClient({
         </div>
 
         <div aria-live="polite" className="flex flex-col gap-4">
+          {devolucionMp && estado !== 'cancelado' && (
+            <p
+              role="status"
+              className="rounded-[12px] border border-status-warning/40 bg-status-warning/10 px-3.5 py-3 text-sm text-ink-primary"
+            >
+              {devolucionMp.contracargo
+                ? 'El pago de este envío fue desconocido con la tarjeta (contracargo).'
+                : `Mercado Pago te devolvió ${formatArsFromCents(devolucionMp.montoDevueltoCentavos)} de este envío.`}
+            </p>
+          )}
           {estado === 'pendiente_pago' && (
             <div className="flex flex-col gap-3 rounded-[12px] bg-surface-raised p-4">
               <div className="flex items-center gap-3">
@@ -801,13 +821,17 @@ export function SeguimientoVivoClient({
                         : reembolsoEstado === 'fallido' || reembolsoEstado === 'rechazado'
                           ? 'Tu pago llegó cuando el envío ya estaba cancelado. Tuvimos una demora con la devolución; nuestro equipo la está revisando.'
                           : 'Tu pago llegó cuando el envío ya estaba cancelado. Te vamos a devolver la plata.'
+                    : esCanceladoPorDevolucionMp
+                      ? devolucionMp?.contracargo
+                        ? 'Cancelamos el envío: el pago fue desconocido con la tarjeta.'
+                        : 'Cancelamos el envío: Mercado Pago te devolvió el pago.'
                     : esExpiradoPendientePago
                       ? 'El tiempo para pagar venció. No se cobró nada.'
                       : esCanceladoConCargo
                         ? 'Cancelaste el envío'
                         : 'Cancelaste el envío sin cargo'}
                 </h1>
-                {!esExpiradoBuscando && !esExpiradoPendientePago && !esPagoTardio && (
+                {!esExpiradoBuscando && !esExpiradoPendientePago && !esPagoTardio && !esCanceladoPorDevolucionMp && (
                   <p className="mt-1 text-sm text-ink-secondary">
                     {esCanceladoConCargo
                       ? `Se aplicó un cargo de cancelación de ${formatArsFromCents(cargoCancelacionCentavos)}.${

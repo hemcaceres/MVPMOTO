@@ -99,3 +99,26 @@ export async function obtenerEnvioParaSandboxLocal(
     mpPreferenceId: data.mp_preference_id,
   };
 }
+
+/**
+ * F-19: lo que Mercado Pago devolvió por fuera de la app de los pagos del envío
+ * (RLS: sólo el dueño del envío o el Admin).
+ */
+export async function obtenerDevolucionMpEnvio(
+  envioId: string
+): Promise<{ montoDevueltoCentavos: number; contracargo: boolean } | null> {
+  if (!envioId) return null;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from('pagos')
+    .select('monto_devuelto_externo_centavos, contracargo_en')
+    .eq('envio_id', envioId)
+    .eq('estado', 'approved');
+  let monto = 0;
+  let contracargo = false;
+  for (const p of data ?? []) {
+    monto += Number(p.monto_devuelto_externo_centavos ?? 0);
+    if (p.contracargo_en) contracargo = true;
+  }
+  return monto > 0 || contracargo ? { montoDevueltoCentavos: monto, contracargo } : null;
+}

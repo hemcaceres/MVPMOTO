@@ -216,7 +216,25 @@ export async function obtenerGastoMensualComercio(): Promise<Result<GastoMensual
       mpOrderId: typeof item.mp_order_id === 'string' ? item.mp_order_id : null,
       acreditadoEn: typeof item.acreditado_en === 'string' ? item.acreditado_en : null,
       creadoEn: String(item.creado_en ?? ''),
+      montoDevueltoCentavos: 0,
+      contracargo: false,
     }));
+
+  // F-19 (REV-F18-O03): devoluciones y contracargos de cada pago reciente (RLS: sólo los propios).
+  const idsPagos = pagosRecientes.map((p) => p.id).filter(Boolean);
+  if (idsPagos.length > 0) {
+    const { data: devs } = await supabase
+      .from('pagos_cuenta_corriente')
+      .select('id, monto_devuelto_centavos, contracargo_en')
+      .in('id', idsPagos);
+    const porId = new Map((devs ?? []).map((d) => [d.id, d]));
+    for (const p of pagosRecientes) {
+      const d = porId.get(p.id);
+      if (!d) continue;
+      p.montoDevueltoCentavos = Number(d.monto_devuelto_centavos ?? 0);
+      p.contracargo = Boolean(d.contracargo_en);
+    }
+  }
 
   return ok({
     mesActualInicio: String(payload.mes_actual_inicio ?? ''),

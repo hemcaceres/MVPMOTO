@@ -382,10 +382,22 @@ export default async function ClienteGastoPage({
               <h2 className="text-base font-bold text-ink-primary">Pagos recientes</h2>
               <ul className="flex flex-col gap-2">
                 {pagosRecientes.map((pago) => {
-                  const pBadge = ESTADO_PAGO_CC_BADGE[pago.estado];
+                  // F-19 (REV-F18-O03): un pago devuelto o contracargado no figura como acreditado.
+                  const devueltoEntero =
+                    pago.estado === 'aprobado' &&
+                    pago.montoDevueltoCentavos >= pago.montoCentavos;
+                  const devueltoParcial =
+                    pago.estado === 'aprobado' && !devueltoEntero && pago.montoDevueltoCentavos > 0;
+                  const pBadge =
+                    pago.estado === 'aprobado' && pago.contracargo
+                      ? { label: 'Contracargo', className: 'bg-status-error/15 text-status-error' }
+                      : devueltoEntero
+                        ? { label: 'Devuelto', className: 'bg-status-warning text-on-status-warning' }
+                        : ESTADO_PAGO_CC_BADGE[pago.estado];
                   return (
                     <li
                       key={pago.id}
+                      data-testid="pago-reciente"
                       className="flex items-center justify-between gap-2 rounded-[12px] border border-border-hairline bg-surface-raised px-3.5 py-3 text-sm"
                     >
                       <div>
@@ -395,6 +407,11 @@ export default async function ClienteGastoPage({
                         <p className="text-xs text-ink-secondary">
                           {formatDateTimeAr(pago.acreditadoEn ?? pago.creadoEn)} hs
                         </p>
+                        {devueltoParcial && !pago.contracargo && (
+                          <p className="text-xs font-semibold text-ink-primary">
+                            Devuelto {formatArsFromCents(pago.montoDevueltoCentavos)}
+                          </p>
+                        )}
                       </div>
                       <span
                         className={`rounded-full px-2.5 py-1 text-xs font-semibold ${pBadge.className}`}

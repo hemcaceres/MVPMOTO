@@ -20,6 +20,7 @@ import {
   ReembolsosPanel,
   type CuentaAjusteOption,
 } from './ajustes-reembolsos';
+import { RevisarPagosMpPanel } from '../_components/volver-a-consultar-mp';
 import { CuentasCorrientesEstadoPanel } from './cuentas-corrientes-estado-panel';
 import {
   CuentasCorrientesComerciosPanel,
@@ -346,6 +347,7 @@ export default async function AdminLiquidacionesPage({
 
       {tab === 'reembolsos' && (
         <div className="flex flex-col gap-4">
+          <RevisarPagosMpPanel />
           <form
             method="get"
             action="/admin/liquidaciones"

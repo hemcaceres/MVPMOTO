@@ -4,6 +4,11 @@ import { revalidatePath } from 'next/cache';
 import { dispararDespachoInmediato } from '@/lib/despacho/trigger';
 import { err, ok, type Result } from '@/lib/result';
 import { createClient } from '@/lib/supabase/server';
+import {
+  consultarYRegistrar,
+  revisarPagosRecientesMp,
+  type RevisionPagosResumen,
+} from '@/modules/pagos/revision';
 import { parseAdminRpcPayload } from './errors';
 import { parsearCiudadAdmin } from './queries';
 import type {
@@ -523,4 +528,59 @@ export async function verificarPuntoZonaAdminAction(
   if (!parsed.ok) return parsed;
 
   return ok({ enZona: Boolean(parsed.data.en_zona) });
+}
+
+async function esAdminActual(): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('es_admin');
+  return !error && data === true;
+}
+
+/**
+ * F-19: «Volver a consultar en Mercado Pago» un pago (cualquier fecha). Registra devoluciones
+ * y contracargos que se hayan perdido, igual que el aviso.
+ */
+export async function volverAConsultarPagoMpAction(input: {
+  mpOrderId: string;
+  envioId?: string | null;
+}): Promise<Result<{ registrado: boolean; resultado: string | null }>> {
+  const mpOrderId = input.mpOrderId.trim();
+  if (!mpOrderId || mpOrderId.length > 200) {
+    return err('ORDER_INVALIDA', 'Falta el número de la Order de Mercado Pago.');
+  }
+  if (!(await esAdminActual())) {
+    return err('NO_AUTORIZADO', 'Solo un administrador puede hacer esto.');
+  }
+
+  const res = await consultarYRegistrar(mpOrderId);
+  if (!res.ok) {
+    return err('MP_ERROR', res.message || 'No pudimos consultar el pago en Mercado Pago.');
+  }
+  if (res.registrado) {
+    dispararDespachoInmediato('admin-volver-a-consultar-mp');
+  }
+  if (input.envioId) revalidatePath(`/admin/envios/${input.envioId}`);
+  revalidatePath('/admin/liquidaciones');
+  return ok({ registrado: res.registrado, resultado: res.resultado });
+}
+
+/** F-19: corre ahora la misma revisión diaria (pagos aprobados de los últimos 90 días). */
+export async function revisarPagosMpAhoraAction(): Promise<Result<RevisionPagosResumen>> {
+  if (!(await esAdminActual())) {
+    return err('NO_AUTORIZADO', 'Solo un administrador puede hacer esto.');
+  }
+  try {
+    const resumen = await revisarPagosRecientesMp();
+    if (resumen.registrados > 0) {
+      dispararDespachoInmediato('admin-revisar-pagos-mp');
+    }
+    revalidatePath('/admin');
+    revalidatePath('/admin/liquidaciones');
+    return ok(resumen);
+  } catch (error) {
+    return err(
+      'REVISION_ERROR',
+      error instanceof Error ? error.message : 'No pudimos revisar los pagos.'
+    );
+  }
 }

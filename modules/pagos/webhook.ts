@@ -268,6 +268,9 @@ export async function procesarOrderMp(dataId: string): Promise<ProcesarWebhookMp
     p_monto_centavos: pago.montoCentavos,
     p_moneda: pago.moneda,
     p_payload_resumen: pago.payloadResumen as Json,
+    // F-19: devoluciones y contracargos hechos por fuera de la app
+    p_monto_devuelto_centavos: pago.montoDevueltoCentavos ?? 0,
+    p_contracargo: pago.contracargo ?? false,
   });
 
   if (rpcErr) {
@@ -296,7 +299,13 @@ export async function procesarOrderMp(dataId: string): Promise<ProcesarWebhookMp
   const resultado = String(d.resultado ?? '');
   const reembolsoId = typeof d.reembolso_id === 'string' ? d.reembolso_id : null;
 
-  if (!idempotente && (resultado === 'confirmado' || reembolsoId !== null)) {
+  if (
+    !idempotente &&
+    (resultado === 'confirmado' ||
+      resultado === 'devuelto' ||
+      resultado === 'contracargo' ||
+      reembolsoId !== null)
+  ) {
     dispararDespachoInmediato('webhook-mercadopago');
   }
 

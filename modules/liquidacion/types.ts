@@ -130,6 +130,9 @@ export type PagoCuentaCorrienteItem = {
   mpOrderId: string | null;
   acreditadoEn: string | null;
   creadoEn: string;
+  /** F-19 (REV-F18-O03): lo que Mercado Pago devolvió de este pago, y si fue contracargo. */
+  montoDevueltoCentavos: number;
+  contracargo: boolean;
 };
 
 export type GastoMensualComercioData = {

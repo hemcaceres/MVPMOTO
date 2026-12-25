@@ -153,6 +153,9 @@ jobs:
       - name: Suite Devoluciones y contracargos de cuenta corriente F-18
         run: npx tsx tests/f18-devoluciones-cc.test.ts
 
+      - name: Suite Devoluciones de envíos sueltos y revisión de pagos F-19
+        run: npx tsx tests/f19-devoluciones-envios.test.ts
+
       - name: Suite RLS / Storage
         run: |
           supabase db reset
