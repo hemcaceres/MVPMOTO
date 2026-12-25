@@ -137,6 +137,14 @@ test.describe('F-18 E2E: devolución de un pago de cuenta corriente y «Pagar mi
     const suffix = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const emailCom = `e2e-f18-com-${suffix}@motoenvios.test`;
     const comAuth = await crearUsuarioAutenticado(admin, emailCom);
+    const motoAuth = await crearUsuarioAutenticado(admin, `e2e-f18-moto-${suffix}@motoenvios.test`);
+    await motoAuth.client.rpc('registrar_motociclista', {
+      p_nombre: 'Moto E2E F18',
+      p_telefono: '+54 3757 481802',
+      p_dni_numero: '34555618',
+      p_dni_foto_path: `${motoAuth.id}/dni.png`,
+      p_cvu_cbu: '0000003100000000000018',
+    });
     await comAuth.client.rpc('registrar_comercio', {
       p_nombre: 'Comercio E2E F18',
       p_telefono: '+54 3757 481801',
@@ -170,6 +178,7 @@ test.describe('F-18 E2E: devolución de un pago de cuenta corriente y «Pagar mi
       .insert({
         ...base,
         estado: 'entregado',
+        motociclista_id: motoAuth.id,
         descripcion_paquete: 'Pedido mes cerrado F18',
         precio_base_centavos: 500000,
         precio_centavos: 500000,
@@ -181,7 +190,8 @@ test.describe('F-18 E2E: devolución de un pago de cuenta corriente y «Pagar mi
       .select('id')
       .single();
     expect(e1).toBeNull();
-    await admin.rpc('liquidar_envio', { p_envio_id: envCerr!.id });
+    const { data: liq } = await admin.rpc('liquidar_envio', { p_envio_id: envCerr!.id });
+    expect(liq.ok, JSON.stringify(liq)).toBe(true);
     const { error: e2 } = await admin.from('envios').insert({
       ...base,
       estado: 'buscando',
@@ -198,7 +208,7 @@ test.describe('F-18 E2E: devolución de un pago de cuenta corriente y «Pagar mi
     const { data: intento } = await comAuth.client.rpc('crear_intento_pago_cuenta_corriente', {
       p_monto_centavos: 500000,
     });
-    expect(intento.ok).toBe(true);
+    expect(intento.ok, JSON.stringify(intento)).toBe(true);
     const pagoCcId = intento.data.pago_cc_id as string;
     const { data: acred } = await admin.rpc('procesar_pago_cuenta_corriente_mp', {
       p_pago_cc_id: pagoCcId,
