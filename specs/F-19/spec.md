@@ -73,7 +73,9 @@
 - **Dependencias:** `F-06`, `F-13`, `F-16`, `F-18`.
 - **Despliegue:** migración en Supabase remoto y despliegue manual en Amplify (`DEC-17`), con `@hemcaceres`. La deuda de prueba de «Wilson Mandados» no se toca (controles de `F-17` del 28/12, 1/1 y 10/01); la prueba en sandbox usa otro envío de prueba.
 
-## Preguntas para `@hemcaceres`
+## Preguntas para `@hemcaceres` (resueltas)
 
-- **P-01 Envío sin motociclista:** si Mercado Pago devuelve el pago de un envío que todavía está buscando motociclista, ¿se cancela solo? Recomendación: sí; si no, un motociclista lo haría sin que nadie lo haya pagado. Si ya tiene motociclista, no se toca y se avisa al Admin.
-- **P-02 Revisión diaria:** ¿una vez por día, sobre los pagos de los últimos 90 días, más el botón del Admin para pagos más viejos? Recomendación: sí; son pocas consultas en el piloto, entra en lo gratuito y además permite probar en sandbox, donde Mercado Pago no manda avisos.
+- **P-01 Envío sin motociclista — resuelta (2026-12-25):** si Mercado Pago devuelve el pago de un envío que todavía está buscando motociclista, se cancela solo. Si ya tiene motociclista, no se toca y se avisa al Admin.
+- **P-02 Revisión diaria — resuelta (2026-12-25):** una vez por día, sobre los pagos de los últimos 90 días, más el botón del Admin para pagos más viejos.
+
+Spec aprobada por `@hemcaceres` el 2026-12-25 («Si»), con las dos recomendaciones.
