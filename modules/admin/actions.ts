@@ -59,14 +59,25 @@ export async function forzarEstadoAdminAction(input: {
   dispararDespachoInmediato('forzar_estado_admin');
 
   const d = parsed.data;
+  const reembolsoId = typeof d.reembolso_id === 'string' ? d.reembolso_id : null;
+  let montoReembolsoCentavos =
+    typeof d.monto_reembolso_centavos === 'number' ? d.monto_reembolso_centavos : null;
+  if (reembolsoId) {
+    // REV-F19-O01: el monto real puede ser menor si Mercado Pago ya devolvió una parte por fuera.
+    const { data: rem } = await supabase
+      .from('reembolsos')
+      .select('monto_centavos')
+      .eq('id', reembolsoId)
+      .maybeSingle();
+    if (rem && typeof rem.monto_centavos === 'number') montoReembolsoCentavos = rem.monto_centavos;
+  }
   return ok({
     envioId: String(d.envio_id ?? envioId),
     estadoAnterior: d.estado_anterior as EstadoEnvioAdmin,
     estadoNuevo: d.estado_nuevo as EstadoEnvioAdmin,
     liquidado: Boolean(d.liquidado),
-    reembolsoId: typeof d.reembolso_id === 'string' ? d.reembolso_id : null,
-    montoReembolsoCentavos:
-      typeof d.monto_reembolso_centavos === 'number' ? d.monto_reembolso_centavos : null,
+    reembolsoId,
+    montoReembolsoCentavos,
   });
 }
 

@@ -60,3 +60,10 @@
 - Las observaciones `O01`..`O04` siguen abiertas y no bloquean.
 
 **Dictamen final: Aprobado.** No quedan pendientes que impidan marcar `F-19` como `Verificada`, una vez fusionados los PR #107 y #108 (el revisor no modifica el catálogo).
+
+## 2026-12-25 — Corrección de `REV-F19-O01` (`T-007`)
+
+- Rol: Developer (agente del hilo «Completar devoluciones de Mercado Pago»). `@hemcaceres` pidió corregirlo antes de cobrar plata real («arregla el caso raro», 23:21 UTC).
+- Problema: si Mercado Pago ya devolvió una parte del pago por fuera de la app y después se cancela el envío, la app pedía devolver el total (o el total menos el cargo). Mercado Pago lo rechaza por superar lo que queda y el reembolso quedaba fallido.
+- Cambio: migración `0041_f19_reembolso_descuenta_devolucion_externa.sql`, un trigger `BEFORE INSERT` en `reembolsos` que cubre todos los caminos que crean reembolsos (cancelación en «Buscando» o «Aceptado», expiración, pago tardío/duplicado/divergente y el Admin). Monto nuevo = monto pedido − devuelto por fuera, con tope en lo que queda del pago (cobrado − devuelto por fuera − otros reembolsos de la app pendientes, en proceso o aprobados). Con contracargo no queda nada. Si no queda nada, en los caminos automáticos no se crea el reembolso y la cancelación sigue; si lo pide el Admin, recibe «Mercado Pago ya devolvió este pago por fuera de la app y no queda nada para devolver. Cancelá el envío sin reembolso.» El mensaje del Admin al cancelar muestra el monto real del reembolso.
+- Autocontrol: prueba SQL local sobre PostgreSQL 16 con tablas mínimas: devolución externa $1.000 + cancelación en «Buscando» → reembolso $2.000; externa $2.500 + cancelación con cargo $1.000 → sin reembolso; contracargo → sin reembolso; segundo reembolso cuando ya no queda nada → no se crea; Admin con externa $2.500 → $500; Admin sobre pago con contracargo → mensaje; pago sin devolución externa → sin cambios. `tsc` y `eslint` sin errores. Casos 8 a 10 agregados a `tests/f19-devoluciones-envios.test.ts`.
