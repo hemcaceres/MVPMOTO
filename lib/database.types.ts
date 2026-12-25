@@ -349,14 +349,14 @@ isOneToOne: false
                   ]
                 },"pagos": {
                   Row: {
-                    "actualizado_en": string,"creado_en": string,"envio_id": string,"es_duplicado": boolean,"es_monto_divergente": boolean,"es_tardio": boolean,"estado": string,"estado_detalle": string | null,"id": string,"moneda": string,"monto_centavos": number,"mp_order_id": string | null,"mp_payment_id": string,"mp_preference_id": string | null,"payload_resumen": Json | null
+                    "actualizado_en": string,"creado_en": string,"envio_id": string,"es_duplicado": boolean,"es_monto_divergente": boolean,"es_tardio": boolean,"estado": string,"estado_detalle": string | null,"id": string,"moneda": string,"monto_centavos": number,"mp_order_id": string | null,"mp_payment_id": string,"mp_preference_id": string | null,"payload_resumen": Json | null,"contracargo_en": string | null,"devuelto_externo_en": string | null,"monto_devuelto_externo_centavos": number,"revisado_mp_en": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"creado_en"?: string,"envio_id": string,"es_duplicado"?: boolean,"es_monto_divergente"?: boolean,"es_tardio"?: boolean,"estado": string,"estado_detalle"?: string | null,"id"?: string,"moneda"?: string,"monto_centavos": number,"mp_order_id"?: string | null,"mp_payment_id": string,"mp_preference_id"?: string | null,"payload_resumen"?: Json | null
+                    "actualizado_en"?: string,"creado_en"?: string,"envio_id": string,"es_duplicado"?: boolean,"es_monto_divergente"?: boolean,"es_tardio"?: boolean,"estado": string,"estado_detalle"?: string | null,"id"?: string,"moneda"?: string,"monto_centavos": number,"mp_order_id"?: string | null,"mp_payment_id": string,"mp_preference_id"?: string | null,"payload_resumen"?: Json | null,"contracargo_en"?: string | null,"devuelto_externo_en"?: string | null,"monto_devuelto_externo_centavos"?: number,"revisado_mp_en"?: string | null
                   }
                   Update: {
-                    "actualizado_en"?: string,"creado_en"?: string,"envio_id"?: string,"es_duplicado"?: boolean,"es_monto_divergente"?: boolean,"es_tardio"?: boolean,"estado"?: string,"estado_detalle"?: string | null,"id"?: string,"moneda"?: string,"monto_centavos"?: number,"mp_order_id"?: string | null,"mp_payment_id"?: string,"mp_preference_id"?: string | null,"payload_resumen"?: Json | null
+                    "actualizado_en"?: string,"creado_en"?: string,"envio_id"?: string,"es_duplicado"?: boolean,"es_monto_divergente"?: boolean,"es_tardio"?: boolean,"estado"?: string,"estado_detalle"?: string | null,"id"?: string,"moneda"?: string,"monto_centavos"?: number,"mp_order_id"?: string | null,"mp_payment_id"?: string,"mp_preference_id"?: string | null,"payload_resumen"?: Json | null,"contracargo_en"?: string | null,"devuelto_externo_en"?: string | null,"monto_devuelto_externo_centavos"?: number,"revisado_mp_en"?: string | null
                   }
                   Relationships: [
                     {
@@ -369,14 +369,14 @@ isOneToOne: false
                   ]
                 },"pagos_cuenta_corriente": {
                   Row: {
-                    "acreditado_en": string | null,"actualizado_en": string,"contracargo_en": string | null,"creado_en": string,"devuelto_en": string | null,"estado": string,"estado_detalle": string | null,"id": string,"moneda": string,"monto_centavos": number,"monto_devuelto_centavos": number,"mp_order_id": string | null,"mp_payment_id": string | null,"payload_resumen": Json | null,"perfil_id": string
+                    "acreditado_en": string | null,"actualizado_en": string,"contracargo_en": string | null,"creado_en": string,"devuelto_en": string | null,"estado": string,"estado_detalle": string | null,"id": string,"moneda": string,"monto_centavos": number,"monto_devuelto_centavos": number,"mp_order_id": string | null,"mp_payment_id": string | null,"payload_resumen": Json | null,"perfil_id": string,"revisado_mp_en": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "acreditado_en"?: string | null,"actualizado_en"?: string,"contracargo_en"?: string | null,"creado_en"?: string,"devuelto_en"?: string | null,"estado"?: string,"estado_detalle"?: string | null,"id"?: string,"moneda"?: string,"monto_centavos": number,"monto_devuelto_centavos"?: number,"mp_order_id"?: string | null,"mp_payment_id"?: string | null,"payload_resumen"?: Json | null,"perfil_id": string
+                    "acreditado_en"?: string | null,"actualizado_en"?: string,"contracargo_en"?: string | null,"creado_en"?: string,"devuelto_en"?: string | null,"estado"?: string,"estado_detalle"?: string | null,"id"?: string,"moneda"?: string,"monto_centavos": number,"monto_devuelto_centavos"?: number,"mp_order_id"?: string | null,"mp_payment_id"?: string | null,"payload_resumen"?: Json | null,"perfil_id": string,"revisado_mp_en"?: string | null
                   }
                   Update: {
-                    "acreditado_en"?: string | null,"actualizado_en"?: string,"contracargo_en"?: string | null,"creado_en"?: string,"devuelto_en"?: string | null,"estado"?: string,"estado_detalle"?: string | null,"id"?: string,"moneda"?: string,"monto_centavos"?: number,"monto_devuelto_centavos"?: number,"mp_order_id"?: string | null,"mp_payment_id"?: string | null,"payload_resumen"?: Json | null,"perfil_id"?: string
+                    "acreditado_en"?: string | null,"actualizado_en"?: string,"contracargo_en"?: string | null,"creado_en"?: string,"devuelto_en"?: string | null,"estado"?: string,"estado_detalle"?: string | null,"id"?: string,"moneda"?: string,"monto_centavos"?: number,"monto_devuelto_centavos"?: number,"mp_order_id"?: string | null,"mp_payment_id"?: string | null,"payload_resumen"?: Json | null,"perfil_id"?: string,"revisado_mp_en"?: string | null
                   }
                   Relationships: [
                     {
@@ -924,7 +924,7 @@ isOneToOne: true
 { Args: { "p_contracargo"?: boolean,"p_estado": string,"p_estado_detalle": string,"p_moneda"?: string,"p_monto_centavos": number,"p_monto_devuelto_centavos"?: number,"p_mp_order_id": string,"p_mp_payment_id": string,"p_pago_cc_id": string,"p_payload_resumen"?: Json }; Returns: Json
                            },
 "procesar_pago_mercadopago":
-{ Args: { "p_envio_id": string,"p_estado": string,"p_estado_detalle": string,"p_moneda"?: string,"p_monto_centavos": number,"p_mp_payment_id": string,"p_mp_preference_id": string,"p_payload_resumen"?: Json }; Returns: Json
+{ Args: { "p_contracargo"?: boolean,"p_envio_id": string,"p_estado": string,"p_estado_detalle": string,"p_moneda"?: string,"p_monto_centavos": number,"p_monto_devuelto_centavos"?: number,"p_mp_payment_id": string,"p_mp_preference_id": string,"p_payload_resumen"?: Json }; Returns: Json
                            },
 "procesar_vencimientos_cuenta_corriente":
 { Args: { "p_ahora"?: string }; Returns: Json

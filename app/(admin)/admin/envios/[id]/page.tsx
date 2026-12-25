@@ -2,8 +2,9 @@ import Link from 'next/link';
 import { ArrowLeft, Phone, ShieldAlert } from 'lucide-react';
 import { ErrorBanner } from '@/components/error-banner';
 import { formatArsFromCents, formatDateTimeAr, sanitizeTelHref } from '@/lib/format';
-import { obtenerDetalleEnvioAdmin } from '@/modules/admin/queries';
+import { obtenerDetalleEnvioAdmin, obtenerDevolucionesMpPagosEnvio } from '@/modules/admin/queries';
 import { EstadoEnvioBadge, EstadoReembolsoBadge } from '../../_components/admin-badges';
+import { VolverAConsultarMpButton } from '../../_components/volver-a-consultar-mp';
 import { ForzarEstadoForm } from './forzar-estado-form';
 
 export const dynamic = 'force-dynamic';
@@ -14,7 +15,10 @@ export default async function AdminEnvioDetallePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const res = await obtenerDetalleEnvioAdmin(id);
+  const [res, devolucionesMp] = await Promise.all([
+    obtenerDetalleEnvioAdmin(id),
+    obtenerDevolucionesMpPagosEnvio(id),
+  ]);
 
   if (!res.ok) {
     return (
@@ -336,6 +340,23 @@ export default async function AdminEnvioDetallePage({
                     {pg.esDuplicado ? ' · Duplicado' : ''}
                     {pg.esMontoDivergente ? ' · Monto divergente' : ''}
                   </p>
+                  {devolucionesMp[pg.id]?.contracargoEn ? (
+                    <p className="mt-1 text-xs font-semibold text-status-error">
+                      Contracargo en Mercado Pago:{' '}
+                      {formatArsFromCents(devolucionesMp[pg.id].montoDevueltoExternoCentavos)}
+                    </p>
+                  ) : (devolucionesMp[pg.id]?.montoDevueltoExternoCentavos ?? 0) > 0 ? (
+                    <p className="mt-1 text-xs font-semibold text-status-error">
+                      Devuelto por Mercado Pago:{' '}
+                      {formatArsFromCents(devolucionesMp[pg.id].montoDevueltoExternoCentavos)}
+                    </p>
+                  ) : null}
+                  {pg.estado === 'approved' && devolucionesMp[pg.id]?.mpOrderId ? (
+                    <VolverAConsultarMpButton
+                      mpOrderId={devolucionesMp[pg.id].mpOrderId as string}
+                      envioId={envio.id}
+                    />
+                  ) : null}
                 </li>
               ))}
             </ul>

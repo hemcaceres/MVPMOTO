@@ -654,3 +654,31 @@ export async function listarCuentasAjusteAdmin(): Promise<Result<CuentaAjusteAdm
 
   return ok(items);
 }
+
+/** F-19: devoluciones y contracargos hechos por fuera de la app, por pago del envío. */
+export type DevolucionMpPagoAdmin = {
+  mpOrderId: string | null;
+  montoDevueltoExternoCentavos: number;
+  contracargoEn: string | null;
+};
+
+export async function obtenerDevolucionesMpPagosEnvio(
+  envioId: string
+): Promise<Record<string, DevolucionMpPagoAdmin>> {
+  if (!envioId) return {};
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('pagos')
+    .select('id, mp_order_id, monto_devuelto_externo_centavos, contracargo_en')
+    .eq('envio_id', envioId);
+  if (error || !data) return {};
+  const out: Record<string, DevolucionMpPagoAdmin> = {};
+  for (const p of data) {
+    out[p.id] = {
+      mpOrderId: p.mp_order_id,
+      montoDevueltoExternoCentavos: Number(p.monto_devuelto_externo_centavos ?? 0),
+      contracargoEn: p.contracargo_en,
+    };
+  }
+  return out;
+}

@@ -452,6 +452,11 @@ async function procesarAvisoCuentaCorriente(
     typeof rawPayload.email_asunto === 'string' && rawPayload.email_asunto.trim().length > 0
       ? rawPayload.email_asunto.trim()
       : `${payload.titulo} — ${MARCA}`;
+  // F-19: los avisos de envíos usan su propio pie (por defecto, el de cuenta corriente).
+  const emailPie =
+    typeof rawPayload.email_pie === 'string' && rawPayload.email_pie.trim().length > 0
+      ? rawPayload.email_pie.trim()
+      : null;
 
   let pushTransientError = false;
   let emailTransientError = false;
@@ -506,8 +511,8 @@ async function procesarAvisoCuentaCorriente(
       const mailRes = await enviarEmailTransaccional({
         to: [{ email: dest.email.trim(), name: String(dest.nombre ?? 'Comercio') }],
         subject: emailAsunto,
-        textContent: `${payload.cuerpo}\n\nPodés ver el estado de tu cuenta corriente en ${MARCA}.`,
-        htmlContent: `<div style="font-family:sans-serif;line-height:1.5;color:#111827;"><h2 style="margin:0 0 8px;">${escapeHtml(payload.titulo)}</h2><p>${escapeHtml(payload.cuerpo)}</p><p style="color:#4b5563;font-size:13px;">Podés consultar el detalle en tu panel de <strong>${escapeHtml(MARCA)}</strong>.</p></div>`,
+        textContent: `${payload.cuerpo}\n\n${emailPie ?? `Podés ver el estado de tu cuenta corriente en ${MARCA}.`}`,
+        htmlContent: `<div style="font-family:sans-serif;line-height:1.5;color:#111827;"><h2 style="margin:0 0 8px;">${escapeHtml(payload.titulo)}</h2><p>${escapeHtml(payload.cuerpo)}</p><p style="color:#4b5563;font-size:13px;">${emailPie ? escapeHtml(emailPie) : `Podés consultar el detalle en tu panel de <strong>${escapeHtml(MARCA)}</strong>.`}</p></div>`,
       });
       if (!mailRes.ok && mailRes.transient) {
         emailTransientError = true;
