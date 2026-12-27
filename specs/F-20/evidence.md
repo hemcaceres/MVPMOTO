@@ -6,3 +6,8 @@ Historia fechada de la [spec](spec.md). El estado global se consulta en el [cat�
 
 - **Rol:** Leader + Analyst (agente del hilo «Definir puntuación y ranking de motociclistas»).
 - **Salida:** spec y tareas propuestas, con recomendaciones para P-01..P-04. Revisado antes de escribir: las calificaciones estaban excluidas del prototipo (PRD §6, `docs/project.md`) y quedaban como pregunta abierta (PRD §11.6); ninguna spec `F-01`..`F-19` las incluye.
+
+## 2026-12-27 — Respuestas de `@hemcaceres`
+
+- **Rol:** Analyst.
+- **Salida:** P-01 aprobada; P-03 «no por ahora», con la intención de favorecer más adelante al motociclista responsable (queda excluido y anotado para una propuesta posterior); P-04 aviso al Admin más advertencias por mail al motociclista antes de una baja, agregadas como punto 5 del alcance y AC-007. P-02 queda a confirmar por «creo que todos tienen que verlo».
