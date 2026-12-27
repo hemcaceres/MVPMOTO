@@ -12,3 +12,4 @@ Historia fechada de la [spec](spec.md). El estado global se consulta en el [cat�
 - **Rol:** Analyst.
 - **Salida:** P-01 aprobada; P-03 «no por ahora», con la intención de favorecer más adelante al motociclista responsable (queda excluido y anotado para una propuesta posterior); P-04 aviso al Admin más advertencias por mail al motociclista antes de una baja, agregadas como punto 5 del alcance y AC-007. P-02 queda a confirmar por «creo que todos tienen que verlo».
 - **2026-12-27, P-02:** `@hemcaceres` aclaró que el ranking tiene que ser «totalmente transparente para todos»: lo ven todos los usuarios con sesión; quién puntuó y el envío siguen visibles sólo para el Admin. Quién construye: «seguramente Fernando», sin confirmar.
+- **2026-12-27, aprobación:** `@hemcaceres` aprobó la spec completa («ok..avancemos»).

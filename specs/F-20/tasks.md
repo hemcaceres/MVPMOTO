@@ -4,7 +4,7 @@ Descomposición de la [spec](spec.md). El estado global y la siguiente acción s
 
 | ID | Resultado de la tarea | Aceptación | Comprobación y evidencia | Estado |
 |---|---|---|---|---|
-| T-001 | Respuestas de `@hemcaceres` a P-01..P-04, decisión de quién construye y spec aprobada. | Todas | PR de spec aprobado. | En curso: P-01..P-04 respondidas el 2026-12-27; faltan la aprobación y quién construye (probablemente el equipo de Fernando, sin confirmar) |
+| T-001 | Respuestas de `@hemcaceres` a P-01..P-04, decisión de quién construye y spec aprobada. | Todas | PR de spec aprobado. | Hecha 2026-12-27: spec aprobada por `@hemcaceres` (PR #112); quién construye, sin confirmar |
 | T-002 | Migración `0042`: tabla `calificaciones`, RPC para puntuar, RLS, promedio por motociclista, motivos, avisos al Admin y advertencias al motociclista. | AC-001..AC-004, AC-006, AC-007 | Pruebas técnicas `tests/f20-*.test.ts`. | Pendiente |
 | T-003 | Pantallas: puntuar (cliente), promedio del motociclista asignado, pantalla «Ranking» para todos los roles y su versión del Admin. | AC-001, AC-003..AC-005 | E2E `390×844` con capturas en `artifacts/`. | Pendiente |
 | T-004 | CI `pr-checks` en verde. | AC-008 | Enlace al run. | Pendiente |
