@@ -11,14 +11,15 @@
 
 ## Alcance y exclusiones
 
-- **Incluye (P-01, P-03 y P-04 respondidas por `@hemcaceres` el 2026-12-27; P-02 a confirmar):**
+- **Incluye (P-01..P-04 respondidas por `@hemcaceres` el 2026-12-27):**
   1. **Puntuar:** el cliente que pidió el envío (Comercio o Particular) puede puntuar al motociclista con 1 a 5 estrellas y un comentario opcional (hasta 200 caracteres), una sola vez por envío, sólo si el envío quedó **Entregado** y dentro de los 7 días siguientes. Al terminar el envío se le muestra «¿Cómo te fue con [nombre]?»; si lo cierra, puede puntuar después desde el historial. Puede cambiar su puntuación dentro de esos 7 días.
      - Con 1 a 3 estrellas se le pide además, opcional, qué falló: «Llegó tarde», «Mal trato», «Paquete dañado», «No siguió las indicaciones» u «Otro». Sirve para que las advertencias digan qué mejorar.
   2. **Promedio:** cada motociclista tiene su promedio y su cantidad de puntuaciones. El promedio se muestra recién con 5 puntuaciones o más; antes se muestra «Nuevo».
-  3. **Qué ve cada uno (P-02):**
-     - **Cliente:** cuando un motociclista acepta su envío, ve su nombre con el promedio y la cantidad («4,8 ★ · 32 envíos») o «Nuevo».
-     - **Motociclista:** ve su propio promedio, la cantidad y los comentarios, sin saber qué cliente escribió cada uno.
-     - **Administrador:** ve el ranking completo, filtrable por ciudad, con promedio, cantidad, puntuaciones de los últimos 30 días y todos los comentarios con su envío. Puede ocultar un comentario ofensivo (el puntaje se mantiene).
+  3. **Qué ve cada uno (P-02, ranking transparente para todos):**
+     - **Ranking:** una pantalla «Ranking» dentro de la app, para todos los usuarios con sesión (Comercios, Particulares, Motociclistas y Admin), con los motociclistas de cada ciudad ordenados por promedio: nombre y la inicial del apellido, promedio, cantidad de puntuaciones y los comentarios. Los que tienen menos de 5 puntuaciones aparecen como «Nuevo», aparte, para no castigarlos por pocas notas. Los comentarios nunca muestran quién los escribió.
+     - **Cliente:** además, cuando un motociclista acepta su envío, ve su promedio y la cantidad («4,8 ★ · 32») o «Nuevo».
+     - **Motociclista:** ve su puesto, su promedio y sus comentarios.
+     - **Administrador:** además ve quién puntuó, el envío de cada puntuación, los motivos, las puntuaciones de los últimos 30 días y las advertencias enviadas. Puede ocultar un comentario ofensivo (el puntaje se mantiene).
   4. **Aviso al Admin:** push y mail cuando un motociclista recibe una puntuación de 1 o 2 estrellas, y cuando su promedio de los últimos 30 días baja de 3,5 con al menos 5 puntuaciones.
   5. **Advertencias al motociclista antes de una baja (P-04):**
      - **Primera advertencia:** cuando su promedio de los últimos 30 días baja de 3,5 (con al menos 5 puntuaciones), le llega un mail y un aviso en la app: «Tu calificación está bajando, tenés que mejorar», con los motivos más repetidos (por ejemplo, «llegadas tarde») y consejos para cada uno.
@@ -28,7 +29,7 @@
 - **Excluye:**
   - Que el destinatario puntúe (no tiene cuenta en la app) (P-01).
   - Que el motociclista puntúe a los clientes (puede ser otra propuesta más adelante).
-  - Un ranking público entre motociclistas, o mostrar el ranking en la landing (P-02).
+  - Mostrar el ranking en la landing o a gente sin sesión en la app.
   - Que la puntuación cambie a quién se le ofrece un envío o en qué orden (P-03). Las ofertas siguen como en `F-03`. Queda para una propuesta posterior, cuando haya más motociclistas: `@hemcaceres` quiere que entonces el motociclista responsable reciba trabajo por sobre el que no lo es. Esta feature ya guarda los datos necesarios para eso.
   - Suspensión automática por puntuación baja (P-04).
   - Premios, insignias o pagos extra por buen puntaje.
@@ -51,14 +52,14 @@
     - Resultado A: el cliente ve «Nuevo». Resultado B: el cliente ve «4,3 ★ · 6».
 - Comprobación prevista: prueba técnica + E2E con captura `ac003-cliente-ve-promedio-390.png`.
 
-- **AC-004** — Lo que ve el motociclista:
-  - Condición: motociclista con puntuaciones y comentarios.
-    - Resultado: ve su promedio, la cantidad y los comentarios, sin nombre ni datos del cliente ni número de envío; por la API tampoco puede leer quién puntuó.
-- Comprobación prevista: prueba técnica (RLS) + E2E con captura `ac004-motociclista-390.png`.
+- **AC-004** — Ranking para todos:
+  - Condición: varios motociclistas en dos ciudades, uno con 3 puntuaciones.
+    - Resultado: un Particular, un Comercio y un Motociclista ven el mismo ranking por ciudad, ordenado por promedio, con comentarios; el de 3 puntuaciones figura como «Nuevo»; nadie salvo el Admin puede ver, ni por la API, quién escribió cada puntuación ni el envío; sin sesión no se ve.
+- Comprobación prevista: prueba técnica (RLS) + E2E con capturas `ac004-ranking-cliente-390.png` y `ac004-ranking-motociclista-390.png`.
 
-- **AC-005** — Ranking del Admin:
-  - Condición: varios motociclistas en dos ciudades.
-    - Resultado: el Admin ve el ranking ordenado por promedio, filtra por ciudad, abre los comentarios y oculta uno; el comentario oculto deja de verse para el motociclista y el puntaje sigue contando.
+- **AC-005** — Lo que agrega el Admin:
+  - Condición: un comentario ofensivo en el ranking.
+    - Resultado: el Admin ve quién puntuó y el envío, oculta el comentario y este deja de verse para todos; el puntaje sigue contando.
 - Comprobación prevista: E2E con captura `ac005-ranking-admin.png`.
 
 - **AC-006** — Aviso de puntuación baja:
@@ -81,20 +82,20 @@
 
 - **Datos:** migración nueva `0042`, sólo aditiva:
   - tabla `calificaciones` (envío, cliente, motociclista, estrellas 1–5, comentario, oculto, fechas), una por envío;
-  - RPC para puntuar que valida dueño, estado Entregado y plazo de 7 días; RLS: el cliente ve sólo las suyas, el motociclista sus comentarios sin datos del cliente (vista o RPC), el Admin todo;
+  - RPC para puntuar que valida dueño, estado Entregado y plazo de 7 días; RLS: el cliente ve sólo las suyas completas; el ranking y los comentarios se leen por una vista o RPC sin datos del cliente ni del envío, para cualquier usuario con sesión; el Admin ve todo;
   - promedio y cantidad por motociclista calculados en una vista o RPC, sin exponer datos de otros;
   - motivos de la puntuación baja y registro de advertencias enviadas (para no repetirlas);
   - avisos al Admin y advertencias al motociclista por la outbox de `F-06` (mail con Brevo, como hoy); una tarea diaria en `pg_cron` revisa los promedios de 30 días y las segundas advertencias.
-- **Pantallas:** detalle e historial del envío del cliente, tarjeta del motociclista asignado, pantalla del motociclista y una sección «Ranking» en el panel del Admin.
+- **Pantallas:** puntuar desde el detalle e historial del envío, tarjeta del motociclista asignado, pantalla «Ranking» para todos los roles y su versión ampliada en el panel del Admin.
 - **Proveedores:** ninguno nuevo; todo dentro de Supabase y Amplify, en los planes gratis.
 - **Dependencias:** `F-03`, `F-04`, `F-06`, `F-07`, `F-08`, `F-12`.
 - **Despliegue:** migración en Supabase remoto y despliegue manual en Amplify (`DEC-17`), con `@hemcaceres`.
 
 ## Preguntas para `@hemcaceres`
 
-Respuestas de `@hemcaceres` del 2026-12-27 a P-01, P-03 y P-04 (en el chat del proyecto); P-02 sigue abierta en un punto.
+Respuestas de `@hemcaceres` del 2026-12-27 a P-01..P-04, en el chat del proyecto.
 
 - **P-01 Quién puntúa — resuelta (2026-12-27):** aprobada la recomendación. Recomendación original: sólo el cliente que pidió el envío (Comercio o Particular), y sólo envíos entregados. El destinatario no, porque no tiene cuenta.
-- **P-02 Quién ve el ranking — a confirmar:** aprobó la recomendación, pero agregó «creo que todos tienen que verlo»; falta aclarar si el ranking completo lo ven también clientes o motociclistas. Recomendación: el Admin ve el ranking completo; el cliente ve el promedio del motociclista que le tocó; el motociclista ve sólo el suyo. Sin ranking público entre motociclistas, para no desanimar a los nuevos en una ciudad chica (contramétrica `SM-C2`).
+- **P-02 Quién ve el ranking — resuelta (2026-12-27):** «tiene que estar totalmente transparente para todos»: el ranking completo lo ven todos los usuarios de la app, no sólo el Admin (punto 3 del alcance). Recomendación original, descartada: el Admin ve el ranking completo; el cliente ve el promedio del motociclista que le tocó; el motociclista ve sólo el suyo. Sin ranking público entre motociclistas, para no desanimar a los nuevos en una ciudad chica (contramétrica `SM-C2`).
 - **P-03 Si influye en la asignación — resuelta (2026-12-27):** no por ahora, mientras haya pocos motociclistas; más adelante sí debe favorecer al responsable (propuesta posterior). Recomendación original: no por ahora. Con pocos motociclistas, darle menos envíos al de puntaje bajo los deja sin trabajo y alarga la espera (`SM-3`). Se puede revisar cuando haya volumen.
 - **P-04 Puntaje bajo — resuelta (2026-12-27):** aviso al Admin y suspensión manual, pero antes de una baja el motociclista recibe advertencias por mail que le dicen qué mejorar según sus problemas y que se lo puede dar de baja (punto 5 del alcance, AC-007).
