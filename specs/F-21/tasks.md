@@ -4,7 +4,7 @@ Descomposición de la [spec](spec.md). El estado global y la siguiente acción s
 
 | ID | Resultado de la tarea | Aceptación | Comprobación y evidencia | Estado |
 |---|---|---|---|---|
-| T-001 | Respuestas de `@hemcaceres` a P-01..P-05 registradas y spec aprobada. | Todas | PR de spec aprobado. | Pendiente |
+| T-001 | Respuestas de `@hemcaceres` a P-01..P-05 registradas y spec aprobada. | Todas | PR de spec aprobado. | Hecha 2026-12-27: spec aprobada por `@hemcaceres` (PR #113) |
 | T-002 | Migración `0043`: oferta sin datos del viaje, push sin distancia, envío activo sin ganancia, lecturas directas bloqueadas, motivo obligatorio al soltar. | AC-002, AC-003, AC-005 | Pruebas técnicas `tests/f21-*.test.ts` + `f03`/`f04`/`f16` en verde. | Pendiente |
 | T-003 | Pantallas del motociclista (oferta a ciegas, envío activo sin ganancia, aviso y motivos al soltar) y texto de la landing. | AC-001, AC-003..AC-006 | E2E `390×844` con capturas en `artifacts/`. | Pendiente |
 | T-004 | CI `pr-checks` en verde. | AC-007 | Enlace al run. | Pendiente |

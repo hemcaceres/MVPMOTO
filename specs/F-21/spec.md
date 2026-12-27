@@ -82,10 +82,12 @@
 - **Despliegue:** migración en Supabase remoto y despliegue manual en Amplify (`DEC-17`), con `@hemcaceres`; la landing se publica sola al mergear en `main`. Cambio de umbral de suspensión: lo hace el Admin en su panel.
 - **Riesgo aceptado:** al no ver el viaje, algunos motociclistas van a aceptar envíos que después sueltan; lo frenan el motivo obligatorio y la suspensión.
 
-## Preguntas para `@hemcaceres`
+## Preguntas para `@hemcaceres` (resueltas)
 
-- **P-01 Qué ve antes de aceptar.** Recomendación: nada del viaje, sólo que hay un envío y el tiempo para tomarlo. Alternativa: mostrar también la descripción del paquete que escribió el cliente (ayuda a saber si entra en la moto, pero es texto libre y puede dar pistas).
-- **P-02 Botón «Pasar».** Recomendación: dejarlo. Como no ve nada del viaje, pasar no le sirve para elegir; sólo para cuando no puede en ese momento.
-- **P-03 Soltar después de aceptar.** Recomendación: dejarlo para emergencias, con aviso, motivo obligatorio y umbral de suspensión en 2 soltadas en 7 días (hoy 3). Alternativa: no permitir soltar y que sólo el Admin pueda reasignar.
-- **P-04 Ganancia durante el viaje.** Recomendación: no mostrarla hasta entregar, como pediste.
-- **P-05 Texto de la landing.** Recomendación: «Al terminar cada envío ves cuánto ganaste.»
+- **P-01 Qué ve antes de aceptar — resuelta (2026-12-27):** nada del viaje, sólo que hay un envío y el tiempo para tomarlo (tampoco el paquete).
+- **P-02 Botón «Pasar» — resuelta (2026-12-27):** se deja; como no ve nada del viaje, no sirve para elegir.
+- **P-03 Soltar después de aceptar — resuelta (2026-12-27):** permitido sólo para emergencias, con aviso, motivo obligatorio y umbral de suspensión en 2 soltadas en 7 días.
+- **P-04 Ganancia durante el viaje — resuelta (2026-12-27):** no se muestra hasta entregar.
+- **P-05 Texto de la landing — resuelta (2026-12-27):** «Al terminar cada envío ves cuánto ganaste.»
+
+Spec aprobada por `@hemcaceres` el 2026-12-27 («Sí, perfecto, así me gusta»), con las cinco recomendaciones. Construye el equipo de Fernando (pedido en el issue #114, junto con `F-20`).
