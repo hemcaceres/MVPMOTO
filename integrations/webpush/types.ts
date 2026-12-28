@@ -47,7 +47,6 @@ export type PushNotificationPayload = {
   envio_id?: string;
   oferta_id?: string;
   reembolso_id?: string;
-  distancia_al_origen_m?: number;
 };
 
 export type EnviarWebPushResult = {

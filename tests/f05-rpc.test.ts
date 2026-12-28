@@ -735,6 +735,7 @@ async function run() {
     await moto1.rpc('aceptar_envio', { p_envio_id: envMotoCanc.envioId });
     const { data: motoCancRes } = await moto1.rpc('cancelar_envio_motociclista', {
       p_envio_id: envMotoCanc.envioId,
+      p_motivo: 'Se rompió la moto',
     });
     assert.equal(motoCancRes.ok, true);
     assert.equal(motoCancRes.data.estado, 'buscando');
@@ -761,6 +762,7 @@ async function run() {
     await moto2.rpc('retirar_envio', { p_envio_id: envMotoCanc.envioId });
     const { data: cancRetMoto } = await moto2.rpc('cancelar_envio_motociclista', {
       p_envio_id: envMotoCanc.envioId,
+      p_motivo: 'Accidente o problema de salud',
     });
     assert.equal(cancRetMoto.ok, false);
     assert.equal(cancRetMoto.error.code, 'ESTADO_INVALIDO');
@@ -784,6 +786,7 @@ async function run() {
       await moto1.rpc('aceptar_envio', { p_envio_id: envLoop.envioId });
       const { data: resLoop } = await moto1.rpc('cancelar_envio_motociclista', {
         p_envio_id: envLoop.envioId,
+        p_motivo: 'Emergencia de prueba F-05',
       });
       assert.equal(resLoop.ok, true);
       if (i < 3) {
@@ -833,6 +836,7 @@ async function run() {
     await moto1.rpc('aceptar_envio', { p_envio_id: envPostSusp.envioId });
     const { data: resPostSusp } = await moto1.rpc('cancelar_envio_motociclista', {
       p_envio_id: envPostSusp.envioId,
+      p_motivo: 'Emergencia post-suspensión',
     });
     assert.equal(resPostSusp.ok, true);
     assert.equal(resPostSusp.data.suspendido, false);

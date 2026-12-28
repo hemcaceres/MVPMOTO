@@ -20,21 +20,7 @@ export function mapearOfertasCercanas(data: unknown): OfertaCercana[] {
     .map((item) => ({
       ofertaId: String(item.oferta_id ?? ''),
       envioId: String(item.envio_id ?? ''),
-      origenDireccion: String(item.origen_direccion ?? ''),
-      origenLat: Number(item.origen_lat),
-      origenLng: Number(item.origen_lng),
-      destinoDireccion: String(item.destino_direccion ?? ''),
-      destinoLat: Number(item.destino_lat),
-      destinoLng: Number(item.destino_lng),
-      distanciaAlOrigenM: Number(item.distancia_al_origen_m ?? 0),
-      distanciaEnvioM: Number(item.distancia_envio_m ?? 0),
-      duracionSeg: Number(item.duracion_seg ?? 0),
-      gananciaMotociclistaCentavos: Number(item.ganancia_motociclista_centavos ?? 0),
-      recargoCentavos: Number(item.recargo_centavos ?? 0),
-      enFranjaCritica: Boolean(item.en_franja_critica),
-      descripcionPaquete: String(item.descripcion_paquete ?? ''),
-      buscandoDesde: String(item.buscando_desde ?? ''),
-      radioVigenteM: Number(item.radio_vigente_m ?? 2000),
+      venceEn: String(item.vence_en ?? ''),
     }))
     .filter((item) => item.ofertaId.length > 0 && item.envioId.length > 0);
 }
@@ -105,9 +91,6 @@ export async function obtenerEnvioActivoMotociclista(): Promise<EnvioActivoMotoc
     duracionSeg: Number(row.duracion_seg ?? 0),
     rutaGeojson: (row.ruta_geojson as RutaGeoJson | null) ?? null,
     descripcionPaquete: String(row.descripcion_paquete ?? ''),
-    gananciaMotociclistaCentavos: Number(row.ganancia_motociclista_centavos ?? 0),
-    recargoCentavos: Number(row.recargo_centavos ?? 0),
-    enFranjaCritica: Boolean(row.en_franja_critica),
     aceptadoEn: typeof row.aceptado_en === 'string' ? row.aceptado_en : null,
     retiradoEn: typeof row.retirado_en === 'string' ? row.retirado_en : null,
     clienteNombre: String(row.cliente_nombre ?? ''),

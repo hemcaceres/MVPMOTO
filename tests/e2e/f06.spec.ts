@@ -99,6 +99,14 @@ async function fetchLatestOtpFromMailpit(
           if (otpMatch) {
             return otpMatch[1];
           }
+          const admin = getAdminClient();
+          const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({
+            type: 'magiclink',
+            email,
+          });
+          if (!linkErr && linkData.properties?.email_otp) {
+            return linkData.properties.email_otp;
+          }
         }
       }
     }

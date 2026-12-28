@@ -26,6 +26,7 @@ const FORBIDDEN_PAYLOAD_KEYS = new Set([
   'motociclista_telefono',
   'dni_numero',
   'cvu_cbu',
+  'distancia_al_origen_m',
 ]);
 
 function escapeHtml(value: string): string {
@@ -74,8 +75,6 @@ function sanitizePushPayload(raw: unknown): PushNotificationPayload {
     envio_id: typeof clean.envio_id === 'string' ? clean.envio_id : undefined,
     oferta_id: typeof clean.oferta_id === 'string' ? clean.oferta_id : undefined,
     reembolso_id: typeof clean.reembolso_id === 'string' ? clean.reembolso_id : undefined,
-    distancia_al_origen_m:
-      typeof clean.distancia_al_origen_m === 'number' ? clean.distancia_al_origen_m : undefined,
   };
 }
 

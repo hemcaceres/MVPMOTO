@@ -29,21 +29,7 @@ export type DisponibilidadResultado = {
 export type OfertaCercana = {
   ofertaId: string;
   envioId: string;
-  origenDireccion: string;
-  origenLat: number;
-  origenLng: number;
-  destinoDireccion: string;
-  destinoLat: number;
-  destinoLng: number;
-  distanciaAlOrigenM: number;
-  distanciaEnvioM: number;
-  duracionSeg: number;
-  gananciaMotociclistaCentavos: number;
-  recargoCentavos: number;
-  enFranjaCritica: boolean;
-  descripcionPaquete: string;
-  buscandoDesde: string;
-  radioVigenteM: number;
+  venceEn: string;
 };
 
 export type EnvioActivoMotociclista = {
@@ -59,9 +45,6 @@ export type EnvioActivoMotociclista = {
   duracionSeg: number;
   rutaGeojson: RutaGeoJson | null;
   descripcionPaquete: string;
-  gananciaMotociclistaCentavos: number;
-  recargoCentavos: number;
-  enFranjaCritica: boolean;
   aceptadoEn: string | null;
   retiradoEn: string | null;
   clienteNombre: string;

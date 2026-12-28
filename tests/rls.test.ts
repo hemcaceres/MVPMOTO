@@ -964,17 +964,19 @@ async function run() {
         AND NOT has_column_privilege('authenticated', c.oid, a.attname, 'SELECT')
       ORDER BY a.attname;
     `);
-    // ERR-F16-04 (0036): precio y comisión tampoco son legibles con la sesión del usuario.
+    // ERR-F16-04 (0036) y F-21 (0043): precio, comisión, ganancia y en_franja_critica tampoco son legibles con la sesión del usuario.
     assert.equal(
       enviosColPrivs,
       [
         'comision_centavos',
         'destinatario_telefono',
+        'en_franja_critica',
+        'ganancia_motociclista_centavos',
         'precio_base_centavos',
         'precio_centavos',
         'recargo_centavos',
       ].join('\n'),
-      `Sólo destinatario_telefono, precio y comisión deben quedar sin SELECT para authenticated (sin permiso: ${enviosColPrivs || 'ninguna'})`
+      `Sólo destinatario_telefono, precio, comisión, ganancia y en_franja_critica deben quedar sin SELECT para authenticated (sin permiso: ${enviosColPrivs || 'ninguna'})`
     );
 
     const enviosAnonCols = psql(`
