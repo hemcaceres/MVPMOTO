@@ -118,6 +118,11 @@ export function SeguimientoVivoClient({
   const [motociclistaTelefono, setMotociclistaTelefono] = useState<string | null>(
     initialEnvio.motociclistaTelefono ?? null
   );
+  const [resumenMotociclista, setResumenMotociclista] =
+    useState<ResumenCalificacionMotociclista | null>(initialResumenMotociclista);
+  const resumenMotoIdRef = useRef<string | null>(
+    initialResumenMotociclista?.motociclista_id ?? null
+  );
   const [motoPos, setMotoPos] = useState<LatLng | null>(() => {
     if (
       (initialEnvio.estado === 'aceptado' || initialEnvio.estado === 'retirado') &&
@@ -435,6 +440,44 @@ export function SeguimientoVivoClient({
     };
   }, [esEnCursoConMoto, initialEnvio.id, motociclistaId, refrescarSeguimiento]);
 
+  // F-20 (REV-F20-01): actualizar resumen de calificación cuando motociclistaId cambia en vivo (Realtime / reasignación)
+  useEffect(() => {
+    let cancelado = false;
+    if (!motociclistaId) {
+      resumenMotoIdRef.current = null;
+      queueMicrotask(() => {
+        if (!cancelado) setResumenMotociclista(null);
+      });
+      return () => {
+        cancelado = true;
+      };
+    }
+    if (resumenMotoIdRef.current === motociclistaId) {
+      return;
+    }
+
+    const supabase = createClient();
+    void supabase
+      .rpc('obtener_resumen_calificacion_motociclista', {
+        p_motociclista_id: motociclistaId,
+      })
+      .then(({ data, error }) => {
+        if (cancelado || error) return;
+        const payload = data as {
+          ok?: unknown;
+          data?: ResumenCalificacionMotociclista;
+        } | null;
+        if (payload?.ok === true && payload.data) {
+          resumenMotoIdRef.current = motociclistaId;
+          setResumenMotociclista(payload.data);
+        }
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [motociclistaId]);
+
   const badge = ESTADO_BADGE[estado];
   const origen =
     typeof initialEnvio.origenLat === 'number' && typeof initialEnvio.origenLng === 'number'
@@ -689,10 +732,10 @@ export function SeguimientoVivoClient({
                       ? `${motociclistaNombre} va para el origen`
                       : 'Motociclista asignado'}
                   </h1>
-                  {initialResumenMotociclista &&
-                    initialResumenMotociclista.motociclista_id === motociclistaId && (
+                  {resumenMotociclista &&
+                    resumenMotociclista.motociclista_id === motociclistaId && (
                       <div className="mt-1">
-                        <BadgeCalificacion resumen={initialResumenMotociclista} />
+                        <BadgeCalificacion resumen={resumenMotociclista} />
                       </div>
                     )}
                   <p className="mt-1 text-sm text-ink-secondary">
@@ -737,10 +780,10 @@ export function SeguimientoVivoClient({
                       ? `${motociclistaNombre} va para el destino`
                       : 'En camino al destino'}
                   </h1>
-                  {initialResumenMotociclista &&
-                    initialResumenMotociclista.motociclista_id === motociclistaId && (
+                  {resumenMotociclista &&
+                    resumenMotociclista.motociclista_id === motociclistaId && (
                       <div className="mt-1">
-                        <BadgeCalificacion resumen={initialResumenMotociclista} />
+                        <BadgeCalificacion resumen={resumenMotociclista} />
                       </div>
                     )}
                   <p className="mt-1 text-sm text-ink-secondary">

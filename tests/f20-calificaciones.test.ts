@@ -110,6 +110,22 @@ async function crearEnvio(opts: {
 async function run() {
   const suffix = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
   const password = 'TestPassword123!';
+  const createdUserIds: string[] = [];
+  const createdEnvioIds: string[] = [];
+  let city2Id: string | null = null;
+
+  const trackUser = async (email: string) => {
+    const u = await mkUser(email, password);
+    createdUserIds.push(u.id);
+    return u;
+  };
+  const trackEnvio = async (opts: Parameters<typeof crearEnvio>[0]) => {
+    const id = await crearEnvio(opts);
+    createdEnvioIds.push(id);
+    return id;
+  };
+
+  try {
 
   console.log('0. Helpers puros y validación...');
   assert.equal(formatearResumenCalificacion({ cantidad: 4, promedio: null, es_nuevo: true }), 'Nuevo');
@@ -145,16 +161,16 @@ async function run() {
   );
 
   // Setup usuarios
-  const admin = await mkUser(`f20-admin-${suffix}@motoenvios.test`, password);
+  const admin = await trackUser(`f20-admin-${suffix}@motoenvios.test`);
   await adminSvc.from('perfiles').insert({ id: admin.id, rol: 'admin', nombre: 'Admin F20' });
 
-  const cli1 = await mkUser(`f20-cli1-${suffix}@motoenvios.test`, password);
+  const cli1 = await trackUser(`f20-cli1-${suffix}@motoenvios.test`);
   await adminSvc.from('perfiles').insert({ id: cli1.id, rol: 'particular', nombre: 'Cliente Uno', telefono: '3757400001' });
 
-  const cli2 = await mkUser(`f20-cli2-${suffix}@motoenvios.test`, password);
+  const cli2 = await trackUser(`f20-cli2-${suffix}@motoenvios.test`);
   await adminSvc.from('perfiles').insert({ id: cli2.id, rol: 'particular', nombre: 'Cliente Dos', telefono: '3757400002' });
 
-  const com1 = await mkUser(`f20-com1-${suffix}@motoenvios.test`, password);
+  const com1 = await trackUser(`f20-com1-${suffix}@motoenvios.test`);
   await adminSvc.from('perfiles').insert({ id: com1.id, rol: 'comercio', nombre: 'Dueño Comercio', telefono: '3757400003' });
   await adminSvc.from('comercios').insert({
     perfil_id: com1.id,
@@ -165,7 +181,7 @@ async function run() {
   });
 
   const crearMoto = async (emailPrefix: string, nombre: string) => {
-    const u = await mkUser(`${emailPrefix}-${suffix}@motoenvios.test`, password);
+    const u = await trackUser(`${emailPrefix}-${suffix}@motoenvios.test`);
     const { error: pErr } = await adminSvc
       .from('perfiles')
       .insert({ id: u.id, rol: 'motociclista', nombre, telefono: '3757400099' });
@@ -213,10 +229,10 @@ async function run() {
     .select('id')
     .single();
   assert.ifError(city2Err);
-  const city2Id = city2!.id as string;
+  city2Id = city2!.id as string;
 
   console.log('1. AC-001: puntuar envío entregado y reemplazar...');
-  const e1 = await crearEnvio({
+  const e1 = await trackEnvio({
     ciudadId: iguId,
     clienteId: cli1.id,
     tipoCliente: 'particular',
@@ -246,7 +262,7 @@ async function run() {
   assert.deepEqual(r1b.data.motivos, [], 'estrellas >= 4 limpia motivos');
 
   console.log('2. AC-002: quién no puede puntuar...');
-  const eCancel = await crearEnvio({
+  const eCancel = await trackEnvio({
     ciudadId: iguId,
     clienteId: cli1.id,
     tipoCliente: 'particular',
@@ -260,7 +276,7 @@ async function run() {
   assert.equal(rCancel.ok, false);
   assert.equal(rCancel.error.code, 'ENVIO_NO_ENTREGADO');
 
-  const eViejo = await crearEnvio({
+  const eViejo = await trackEnvio({
     ciudadId: iguId,
     clienteId: cli1.id,
     tipoCliente: 'particular',
@@ -296,7 +312,7 @@ async function run() {
   console.log('3. AC-003: promedio y «Nuevo»...');
   // motoB: 4 puntuaciones -> Nuevo
   for (const estrellas of [5, 5, 4, 4]) {
-    const eid = await crearEnvio({
+    const eid = await trackEnvio({
       ciudadId: iguId,
       clienteId: cli1.id,
       tipoCliente: 'particular',
@@ -319,7 +335,7 @@ async function run() {
   const notasC = [5, 5, 4, 4, 5, 3];
   const califIdsC: string[] = [];
   for (let i = 0; i < notasC.length; i += 1) {
-    const eid = await crearEnvio({
+    const eid = await trackEnvio({
       ciudadId: iguId,
       clienteId: cli2.id,
       tipoCliente: 'particular',
@@ -346,7 +362,7 @@ async function run() {
 
   // motoD en city2 con 3 puntuaciones -> Nuevo
   for (const estrellas of [5, 4, 5]) {
-    const eid = await crearEnvio({
+    const eid = await trackEnvio({
       ciudadId: city2Id,
       clienteId: com1.id,
       tipoCliente: 'comercio',
@@ -416,7 +432,7 @@ async function run() {
   // 6 puntuaciones -> promedio 3.2 (2, 3, 4, 3, 4, 3 -> 19/6 = 3.17), dos con 'llego_tarde'
   const notasLow = [2, 3, 4, 3, 4, 3];
   for (let i = 0; i < notasLow.length; i += 1) {
-    const eid = await crearEnvio({
+    const eid = await trackEnvio({
       ciudadId: iguId,
       clienteId: cli1.id,
       tipoCliente: 'particular',
@@ -499,7 +515,7 @@ async function run() {
   // Caso mejora antes de los 14 días -> no envía segunda advertencia
   const motoMejora = await crearMoto('f20-motomejora', 'Sofía Mejora');
   for (const estrellas of [2, 3, 3, 3, 3]) {
-    const eid = await crearEnvio({
+    const eid = await trackEnvio({
       ciudadId: iguId,
       clienteId: cli1.id,
       tipoCliente: 'particular',
@@ -517,7 +533,7 @@ async function run() {
 
   // Agrega 5 calificaciones de 5 estrellas -> sube promedio >= 3.5 -> se resuelve
   for (let i = 0; i < 5; i += 1) {
-    const eid = await crearEnvio({
+    const eid = await trackEnvio({
       ciudadId: iguId,
       clienteId: cli1.id,
       tipoCliente: 'particular',
@@ -539,10 +555,32 @@ async function run() {
   });
   assert.equal(evalMejora15.data.segundas, 0, 'no envía segunda si mejoró antes de 14d');
 
-  // Cleanup ciudad sintética
-  await adminSvc.from('ciudades').delete().eq('id', city2Id);
-
   console.log('OK: todas las comprobaciones F-20 pasaron.');
+  } finally {
+    if (createdUserIds.length > 0) {
+      await adminSvc.from('calificacion_advertencias').delete().in('motociclista_id', createdUserIds);
+    }
+    if (createdEnvioIds.length > 0) {
+      await adminSvc.from('calificaciones').delete().in('envio_id', createdEnvioIds);
+    }
+    if (createdUserIds.length > 0) {
+      await adminSvc.from('tareas_salientes').delete().in('destinatario_id', createdUserIds);
+    }
+    if (createdEnvioIds.length > 0) {
+      await adminSvc.from('envios').delete().in('id', createdEnvioIds);
+    }
+    if (city2Id) {
+      await adminSvc.from('ciudades').delete().eq('id', city2Id);
+    }
+    if (createdUserIds.length > 0) {
+      await adminSvc.from('motociclistas').delete().in('perfil_id', createdUserIds);
+      await adminSvc.from('comercios').delete().in('perfil_id', createdUserIds);
+      await adminSvc.from('perfiles').delete().in('id', createdUserIds);
+      for (const uid of createdUserIds) {
+        await adminSvc.auth.admin.deleteUser(uid);
+      }
+    }
+  }
 }
 
 run().catch((error) => {

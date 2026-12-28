@@ -59,8 +59,8 @@ export async function calificarEnvioAction(input: {
   if (!parsed.ok) return parsed;
 
   revalidatePath(`/cliente/envios/${validado.data.envioId}`);
-  revalidatePath('/cliente/historial');
-  revalidatePath('/ranking');
+  revalidatePath('/cliente/envios');
+  revalidatePath('/cliente/ranking');
   revalidatePath('/motociclista/ranking');
   revalidatePath('/admin/ranking');
   dispararDespachoInmediato('calificar_envio');
@@ -102,7 +102,7 @@ export async function ocultarComentarioAction(input: {
   }>(data, 'No pudimos actualizar la visibilidad del comentario.');
   if (!parsed.ok) return parsed;
 
-  revalidatePath('/ranking');
+  revalidatePath('/cliente/ranking');
   revalidatePath('/motociclista/ranking');
   revalidatePath('/admin/ranking');
 
