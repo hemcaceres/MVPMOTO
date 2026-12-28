@@ -5,6 +5,7 @@ const MENSAJES_POR_CODIGO: Record<string, string> = {
   NO_AUTORIZADO: 'Tu cuenta no tiene permiso para realizar esta acción.',
   DATOS_INCOMPLETOS: 'Faltan datos para completar la operación.',
   ENVIO_NO_ENCONTRADO: 'No encontramos ese envío.',
+  MOTIVO_REQUERIDO: 'Elegí un motivo antes de soltar el envío.',
   ESTADO_INVALIDO: 'No podés realizar esta acción en el estado actual del envío.',
   REQUIERE_CONFIRMACION_CARGO:
     'Este envío ya fue aceptado. Si cancelás ahora, se aplica un cargo por cancelación.',

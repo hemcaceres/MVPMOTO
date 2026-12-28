@@ -168,17 +168,22 @@ export async function cancelarEnvioClienteAction(input: {
 
 export async function cancelarEnvioMotociclistaAction(input: {
   envioId: string;
-  motivo?: string | null;
+  motivo: string;
 }): Promise<Result<CancelarEnvioMotociclistaResult>> {
   const envioId = input.envioId.trim();
   if (!envioId) {
     return err('ENVIO_NO_ENCONTRADO', 'No encontramos ese envío.');
   }
 
+  const motivo = input.motivo?.trim() ?? '';
+  if (!motivo) {
+    return err('MOTIVO_REQUERIDO', 'Elegí un motivo antes de soltar el envío.');
+  }
+
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('cancelar_envio_motociclista', {
     p_envio_id: envioId,
-    p_motivo: input.motivo?.trim() || undefined,
+    p_motivo: motivo,
   });
 
   if (error) {
