@@ -19,6 +19,12 @@ import type {
   NoEntregadoResultado,
 } from '@/modules/envios/types';
 
+const MOTIVOS_SOLTAR_ENVIO = [
+  'Se rompió la moto',
+  'Accidente o problema de salud',
+  'Otro',
+] as const;
+
 export type CierreEnvioEstado =
   | { tipo: 'entregado'; resultado: EntregaEnvioResultado }
   | { tipo: 'no_entregado'; resultado: NoEntregadoResultado };
@@ -42,6 +48,9 @@ export function EnvioActivoClient({
   const [retiroPending, setRetiroPending] = useState(false);
   const [confirmarCancelarMoto, setConfirmarCancelarMoto] = useState(false);
   const [cancelarMotoPending, setCancelarMotoPending] = useState(false);
+  const [motivoCancelacion, setMotivoCancelacion] = useState<string>('');
+  const [motivoOtroTexto, setMotivoOtroTexto] = useState<string>('');
+  const [motivoError, setMotivoError] = useState<string | null>(null);
 
   const [pinDigitos, setPinDigitos] = useState<string[]>(['', '', '', '']);
   const pinInputRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -82,17 +91,43 @@ export function EnvioActivoClient({
     }
   }
 
+  const motivoFinal =
+    motivoCancelacion === 'Otro'
+      ? motivoOtroTexto.trim()
+        ? `Otro: ${motivoOtroTexto.trim()}`
+        : ''
+      : motivoCancelacion;
+
+  function limpiarDialogoCancelarMoto() {
+    setConfirmarCancelarMoto(false);
+    setMotivoCancelacion('');
+    setMotivoOtroTexto('');
+    setMotivoError(null);
+  }
+
   async function handleConfirmarCancelarMoto() {
     if (cancelarMotoPending) return;
+    if (!motivoCancelacion) {
+      setMotivoError('Elegí un motivo para soltar el envío.');
+      return;
+    }
+    if (motivoCancelacion === 'Otro' && !motivoOtroTexto.trim()) {
+      setMotivoError('Escribí el motivo antes de confirmar.');
+      return;
+    }
     setCancelarMotoPending(true);
+    setMotivoError(null);
     setAccionError(null);
     try {
-      const res = await cancelarEnvioMotociclistaAction({ envioId: envio.id });
+      const res = await cancelarEnvioMotociclistaAction({
+        envioId: envio.id,
+        motivo: motivoFinal,
+      });
       if (!res.ok) {
         setAccionError(res.error.message);
         return;
       }
-      setConfirmarCancelarMoto(false);
+      limpiarDialogoCancelarMoto();
       onCanceladoPorMoto?.(res.data);
     } catch {
       setAccionError('Sin conexión. Intentá otra vez cuando vuelva la señal.');
@@ -264,26 +299,16 @@ export function EnvioActivoClient({
           </span>
         </div>
 
-        <div className="flex items-baseline justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold text-ink-secondary">Tu ganancia</p>
-            <p className="text-[32px] font-bold leading-[1.1] text-ink-primary">
-              {formatArsFromCents(envio.gananciaMotociclistaCentavos)}
-            </p>
-          </div>
-          {envio.recargoCentavos > 0 && (
-            <span className="inline-flex items-center rounded-full bg-[#E8A317] px-3 py-1 text-xs font-bold text-[#121A14]">
-              Plus +{formatArsFromCents(envio.recargoCentavos)}
-            </span>
-          )}
-        </div>
-
         {envio.estado === 'aceptado' ? (
           <>
             <div className="flex flex-col gap-3 rounded-[12px] border border-border-hairline bg-surface-raised p-4 text-sm">
               <div>
                 <p className="text-xs text-ink-secondary">Origen (retiro)</p>
                 <p className="font-semibold text-ink-primary">{envio.origenDireccion}</p>
+              </div>
+              <div>
+                <p className="text-xs text-ink-secondary">Destino (entrega)</p>
+                <p className="font-semibold text-ink-primary">{envio.destinoDireccion}</p>
               </div>
               <div>
                 <p className="text-xs text-ink-secondary">Cliente</p>
@@ -329,7 +354,7 @@ export function EnvioActivoClient({
                 type="button"
                 disabled={retiroPending || cancelarMotoPending}
                 onClick={() => {
-                  setConfirmarCancelarMoto(false);
+                  limpiarDialogoCancelarMoto();
                   setConfirmarRetiro(true);
                 }}
                 className="flex min-h-[64px] w-full items-center justify-center rounded-[12px] bg-action-primary px-4 text-[20px] font-bold text-on-action-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
@@ -373,22 +398,94 @@ export function EnvioActivoClient({
                 Cancelar
               </button>
             ) : (
-              <div className="flex flex-col gap-2.5 rounded-[12px] border border-status-error/30 bg-surface-raised p-3">
-                <p className="text-center text-sm font-semibold text-ink-primary">
-                  ¿Confirmás cancelar este envío? Suma al contador de cancelaciones.
+              <div className="flex flex-col gap-3 rounded-[12px] border border-status-error/30 bg-surface-raised p-3">
+                <p
+                  role="alert"
+                  className="rounded-[8px] bg-status-error/10 px-3 py-2 text-center text-sm font-semibold text-status-error"
+                >
+                  Si soltás este envío, cuenta para una suspensión.
                 </p>
+
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="mb-1 text-xs font-semibold text-ink-primary">
+                    Elegí el motivo (obligatorio)
+                  </legend>
+                  {MOTIVOS_SOLTAR_ENVIO.map((opcion) => {
+                    const checked = motivoCancelacion === opcion;
+                    return (
+                      <label
+                        key={opcion}
+                        className={`flex min-h-[48px] cursor-pointer items-center gap-3 rounded-[10px] border px-3 py-2 text-sm font-medium transition-colors ${
+                          checked
+                            ? 'border-status-error bg-status-error/5 text-ink-primary'
+                            : 'border-border-hairline bg-surface-base text-ink-primary hover:bg-border-hairline/20'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="motivo-soltar-envio"
+                          value={opcion}
+                          checked={checked}
+                          disabled={cancelarMotoPending}
+                          onChange={() => {
+                            setMotivoCancelacion(opcion);
+                            setMotivoError(null);
+                            if (opcion !== 'Otro') {
+                              setMotivoOtroTexto('');
+                            }
+                          }}
+                          className="h-4 w-4 accent-[#A1122B]"
+                        />
+                        <span>{opcion}</span>
+                      </label>
+                    );
+                  })}
+                </fieldset>
+
+                {motivoCancelacion === 'Otro' && (
+                  <div className="flex flex-col gap-1">
+                    <label
+                      htmlFor="motivo-otro-texto"
+                      className="text-xs font-semibold text-ink-secondary"
+                    >
+                      ¿Cuál es el motivo?
+                    </label>
+                    <input
+                      id="motivo-otro-texto"
+                      type="text"
+                      maxLength={200}
+                      disabled={cancelarMotoPending}
+                      value={motivoOtroTexto}
+                      onChange={(e) => {
+                        setMotivoOtroTexto(e.target.value);
+                        if (e.target.value.trim()) {
+                          setMotivoError(null);
+                        }
+                      }}
+                      placeholder="Contanos brevemente qué pasó"
+                      className="min-h-[48px] w-full rounded-[10px] border border-border-hairline bg-surface-base px-3 text-sm text-ink-primary focus:border-ink-primary focus:outline-none disabled:opacity-50"
+                    />
+                  </div>
+                )}
+
+                {(motivoError || (motivoCancelacion === 'Otro' && !motivoOtroTexto.trim())) && (
+                  <p role="alert" className="text-xs font-semibold text-status-error">
+                    {motivoError ?? 'Escribí el motivo antes de confirmar.'}
+                  </p>
+                )}
+
                 <button
                   type="button"
-                  disabled={cancelarMotoPending}
+                  disabled={cancelarMotoPending || !motivoFinal}
                   onClick={() => void handleConfirmarCancelarMoto()}
                   className="flex min-h-[56px] w-full items-center justify-center rounded-[12px] bg-status-error px-4 text-base font-semibold text-on-action-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {cancelarMotoPending ? 'Cancelando…' : 'Confirmar cancelación'}
+                  {cancelarMotoPending ? 'Soltando…' : 'Confirmar cancelación'}
                 </button>
                 <button
                   type="button"
                   disabled={cancelarMotoPending}
-                  onClick={() => setConfirmarCancelarMoto(false)}
+                  onClick={limpiarDialogoCancelarMoto}
                   className="flex min-h-[56px] w-full items-center justify-center rounded-[12px] bg-surface-base px-4 text-base font-semibold text-ink-primary"
                 >
                   Volver
@@ -597,9 +694,12 @@ export function CierreEnvioClient({
           </div>
 
           <div className="mt-2 flex flex-col items-center gap-2 rounded-[12px] border border-border-hairline bg-surface-raised px-6 py-4">
-            <span className="text-xs font-semibold text-ink-secondary">Sumaste a tus ganancias</span>
-            <span className="text-[32px] font-bold leading-none text-[#1E5631]">
-              +{formatArsFromCents(resultado.gananciaMotociclistaCentavos)}
+            <span className="text-base font-semibold text-ink-primary">
+              Sumaste{' '}
+              <span className="text-[28px] font-bold text-[#1E5631]">
+                {formatArsFromCents(resultado.gananciaMotociclistaCentavos)}
+              </span>{' '}
+              a tus ganancias
             </span>
             {resultado.recargoCentavos > 0 && (
               <span className="inline-flex items-center rounded-full bg-[#E8A317] px-3 py-1 text-xs font-bold text-[#121A14]">

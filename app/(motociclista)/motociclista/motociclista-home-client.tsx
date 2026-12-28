@@ -31,12 +31,71 @@ import {
   type CierreEnvioEstado,
 } from './envio-activo-client';
 
-function formatearDistancia(metros: number): string {
-  if (!Number.isFinite(metros) || metros < 0) return '0 m';
-  if (metros < 1000) {
-    return `${Math.round(metros)} m`;
-  }
-  return `${(metros / 1000).toFixed(1).replace('.', ',')} km`;
+function formatearCuentaRegresiva(msRestantes: number): string {
+  const totalSeg = Math.max(0, Math.ceil(msRestantes / 1000));
+  const min = Math.floor(totalSeg / 60);
+  const seg = totalSeg % 60;
+  return `${String(min).padStart(2, '0')}:${String(seg).padStart(2, '0')}`;
+}
+
+function CuentaRegresivaOferta({
+  venceEn,
+  onVencida,
+}: {
+  venceEn: string;
+  onVencida: () => void;
+}) {
+  const [ahoraMs, setAhoraMs] = useState<number | null>(null);
+  const notificadoRef = useRef(false);
+
+  useEffect(() => {
+    notificadoRef.current = false;
+    const venceMs = new Date(venceEn).getTime();
+    let intervalId: number | undefined;
+
+    const tick = () => {
+      const now = Date.now();
+      setAhoraMs(now);
+      if (!Number.isFinite(venceMs) || now >= venceMs) {
+        if (intervalId !== undefined) {
+          window.clearInterval(intervalId);
+          intervalId = undefined;
+        }
+        if (Number.isFinite(venceMs) && !notificadoRef.current) {
+          notificadoRef.current = true;
+          onVencida();
+        }
+      }
+    };
+
+    const initialTimer = window.setTimeout(tick, 0);
+    intervalId = window.setInterval(tick, 1000);
+
+    return () => {
+      window.clearTimeout(initialTimer);
+      if (intervalId !== undefined) {
+        window.clearInterval(intervalId);
+      }
+    };
+  }, [venceEn, onVencida]);
+
+  const venceMs = new Date(venceEn).getTime();
+  const texto =
+    ahoraMs === null
+      ? '--:--'
+      : !Number.isFinite(venceMs)
+        ? '00:00'
+        : formatearCuentaRegresiva(venceMs - ahoraMs);
+
+  return (
+    <span
+      className="font-mono text-[44px] font-bold leading-none tabular-nums text-ink-primary"
+      aria-live="off"
+      aria-label={texto === '--:--' ? 'Calculando tiempo restante' : `Tiempo restante ${texto}`}
+    >
+      {texto}
+    </span>
+  );
 }
 
 function obtenerPosicionActual(): Promise<{ lat: number; lng: number; rumbo: number | null }> {
@@ -689,98 +748,60 @@ export function MotociclistaHomeClient({
         </button>
       </section>
 
-      {/* Hoja de Oferta in-app */}
+      {/* Hoja de Oferta in-app (a ciegas, F-21) */}
       {ofertaActual && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="titulo-oferta-motociclista"
-          className="fixed inset-0 z-50 mx-auto flex w-full max-w-[480px] flex-col bg-surface-base"
+          className="fixed inset-0 z-50 mx-auto flex w-full max-w-[480px] flex-col justify-between bg-surface-base px-4 pt-8 pb-6"
         >
-          <div className="relative h-[200px] w-full shrink-0">
-            <MapaEnvioDynamic
-              origen={{ lat: ofertaActual.origenLat, lng: ofertaActual.origenLng }}
-              destino={{ lat: ofertaActual.destinoLat, lng: ofertaActual.destinoLng }}
-              moto={motoPos}
-              className="h-full w-full"
-              ariaLabel="Mapa de la oferta cercana"
-            />
+          <div className="flex flex-1 flex-col items-center justify-center gap-6 text-center">
+            <span className="inline-flex items-center rounded-full bg-action-primary/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-wide text-action-primary">
+              Nueva oferta
+            </span>
+
+            <h2
+              id="titulo-oferta-motociclista"
+              className="text-[28px] font-bold leading-tight text-ink-primary"
+            >
+              Tenés un envío para tomar
+            </h2>
+
+            <div className="flex flex-col items-center gap-2 rounded-[16px] border border-border-hairline bg-surface-raised px-8 py-5">
+              <span className="text-xs font-semibold uppercase tracking-wide text-ink-secondary">
+                Tiempo para responder
+              </span>
+              <CuentaRegresivaOferta
+                key={ofertaActual.ofertaId}
+                venceEn={ofertaActual.venceEn}
+                onVencida={refrescarOfertas}
+              />
+            </div>
+
+            <p className="max-w-[300px] text-sm text-ink-secondary">
+              Vas a ver las direcciones y el detalle del paquete apenas lo aceptes.
+            </p>
           </div>
 
-          <div className="relative z-10 -mt-5 flex flex-1 flex-col justify-between gap-4 overflow-y-auto rounded-t-[20px] border-t border-border-hairline bg-surface-base px-4 pt-3 pb-6 shadow-[0_-8px_24px_rgba(18,26,20,0.12)]">
-            <div className="flex flex-col gap-4">
-              <div className="mx-auto h-1.5 w-10 rounded-full bg-border-hairline" aria-hidden="true" />
+          <div className="flex flex-col gap-3">
+            <button
+              type="button"
+              disabled={accionOfertaPending}
+              onClick={() => void handleAceptarOferta(ofertaActual)}
+              className="flex min-h-[64px] w-full items-center justify-center rounded-[12px] bg-action-primary px-4 text-[20px] font-bold text-on-action-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {accionOfertaPending ? 'Aceptando…' : 'Aceptar'}
+            </button>
 
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p
-                    id="titulo-oferta-motociclista"
-                    className="text-xs font-semibold uppercase tracking-wide text-ink-secondary"
-                  >
-                    Nueva oferta
-                  </p>
-                  <p className="mt-1 text-[32px] font-bold leading-[1.1] text-ink-primary">
-                    {formatArsFromCents(ofertaActual.gananciaMotociclistaCentavos)}
-                  </p>
-                </div>
-
-                {ofertaActual.recargoCentavos > 0 && (
-                  <span className="inline-flex items-center rounded-full bg-[#E8A317] px-3 py-1 text-xs font-bold text-[#121A14]">
-                    Plus +{formatArsFromCents(ofertaActual.recargoCentavos)}
-                  </span>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-[12px] bg-surface-raised p-3">
-                  <p className="text-xs text-ink-secondary">Al origen</p>
-                  <p className="mt-0.5 text-[20px] font-bold text-ink-primary">
-                    {formatearDistancia(ofertaActual.distanciaAlOrigenM)}
-                  </p>
-                </div>
-                <div className="rounded-[12px] bg-surface-raised p-3">
-                  <p className="text-xs text-ink-secondary">Del envío</p>
-                  <p className="mt-0.5 text-[20px] font-bold text-ink-primary">
-                    {formatearDistancia(ofertaActual.distanciaEnvioM)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-2.5 rounded-[12px] border border-border-hairline bg-surface-raised p-4 text-sm">
-                <div>
-                  <p className="text-xs text-ink-secondary">Retiro (Origen)</p>
-                  <p className="font-semibold text-ink-primary">{ofertaActual.origenDireccion}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-ink-secondary">Entrega (Destino)</p>
-                  <p className="font-semibold text-ink-primary">{ofertaActual.destinoDireccion}</p>
-                </div>
-                <div className="border-t border-border-hairline pt-2">
-                  <p className="text-xs text-ink-secondary">Paquete</p>
-                  <p className="font-medium text-ink-primary">{ofertaActual.descripcionPaquete}</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-3">
-              <button
-                type="button"
-                disabled={accionOfertaPending}
-                onClick={() => void handleAceptarOferta(ofertaActual)}
-                className="flex min-h-[64px] w-full items-center justify-center rounded-[12px] bg-action-primary px-4 text-[20px] font-bold text-on-action-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {accionOfertaPending ? 'Aceptando…' : 'Aceptar'}
-              </button>
-
-              <button
-                type="button"
-                disabled={accionOfertaPending}
-                onClick={() => void handlePasarOferta(ofertaActual)}
-                className="flex min-h-[56px] w-full items-center justify-center rounded-[12px] bg-surface-raised px-4 text-base font-semibold text-ink-primary transition-colors hover:bg-border-hairline/40 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Pasar
-              </button>
-            </div>
+            <button
+              type="button"
+              disabled={accionOfertaPending}
+              onClick={() => void handlePasarOferta(ofertaActual)}
+              className="flex min-h-[56px] w-full items-center justify-center rounded-[12px] bg-surface-raised px-4 text-base font-semibold text-ink-primary transition-colors hover:bg-border-hairline/40 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Pasar
+            </button>
           </div>
         </div>
       )}
