@@ -93,6 +93,14 @@ async function fetchLatestOtpFromMailpit(
           if (otpMatch) {
             return otpMatch[1];
           }
+          const admin = getAdminClient();
+          const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({
+            type: 'magiclink',
+            email,
+          });
+          if (!linkErr && linkData.properties?.email_otp) {
+            return linkData.properties.email_otp;
+          }
         }
       }
     }
@@ -533,7 +541,9 @@ test.describe('F-04 E2E: Seguimiento en vivo, retiro, PIN, llamada tel:, entrega
       await expect(
         pageMoto.getByRole('img', { name: 'Coatí festejando la entrega' })
       ).toBeVisible();
-      await expect(pageMoto.getByText(/^\+\$/)).toBeVisible();
+      await expect(
+        pageMoto.getByText(/Sumaste\s+\$\s*[\d.,]+\s+a tus ganancias/)
+      ).toBeVisible();
 
       await pageMoto.screenshot({
         path: path.join(ARTIFACTS_DIR, 'AC-005-moto-entregado-mobile.png'),

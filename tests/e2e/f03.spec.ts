@@ -102,6 +102,14 @@ async function fetchLatestOtpFromMailpit(
           if (otpMatch) {
             return otpMatch[1];
           }
+          const admin = getAdminClient();
+          const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({
+            type: 'magiclink',
+            email,
+          });
+          if (!linkErr && linkData.properties?.email_otp) {
+            return linkData.properties.email_otp;
+          }
         }
       }
     }
@@ -501,17 +509,14 @@ test.describe('F-03 E2E: Disponibilidad, geolocalización, radio dinámico, ofer
       const dialogMoto1 = pageMoto1.getByRole('dialog');
       await expect(dialogMoto1).toBeVisible({ timeout: 22_000 });
 
-      // AC-005: verificar franja crítica "Plus +$X", distancias, Ganancia, alturas y privacidad
-      const plusBadge = dialogMoto1.getByText(/Plus \+\$/);
-      await expect(plusBadge).toBeVisible();
-      const plusBg = await plusBadge.evaluate((el) => getComputedStyle(el).backgroundColor);
-      const plusColor = await plusBadge.evaluate((el) => getComputedStyle(el).color);
-      expect(plusBg).toBe('rgb(232, 163, 23)'); // #E8A317
-      expect(plusColor).toBe('rgb(18, 26, 20)'); // #121A14
-
-      await expect(dialogMoto1.getByText('Al origen')).toBeVisible();
-      await expect(dialogMoto1.getByText('Del envío')).toBeVisible();
-      await expect(dialogMoto1.getByText('Caja farmacia F03')).toBeVisible();
+      // AC-005 (actualizado F-21): oferta a ciegas, sin Plus/distancias/paquete, alturas y privacidad
+      await expect(dialogMoto1.getByText('Tenés un envío para tomar')).toBeVisible();
+      await expect(dialogMoto1.getByText(/^\d{2}:\d{2}$/)).toBeVisible({ timeout: 5_000 });
+      await expect(dialogMoto1.getByText(/Plus \+\$/)).toHaveCount(0);
+      await expect(dialogMoto1.getByText('Al origen')).toHaveCount(0);
+      await expect(dialogMoto1.getByText('Del envío')).toHaveCount(0);
+      await expect(dialogMoto1.getByText('Caja farmacia F03')).toHaveCount(0);
+      await expect(dialogMoto1.locator('.leaflet-container')).toHaveCount(0);
 
       const btnAceptar = dialogMoto1.getByRole('button', { name: 'Aceptar' });
       const btnPasar = dialogMoto1.getByRole('button', { name: 'Pasar' });

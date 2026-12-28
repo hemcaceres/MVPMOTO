@@ -5,15 +5,17 @@
 -- 3. public.obtener_envio_activo_motociclista() deja de devolver ganancia_motociclista_centavos,
 --    recargo_centavos y en_franja_critica (entregar_envio sigue devolviéndolos al cerrar con PIN).
 -- 4. public.cancelar_envio_motociclista(uuid, text) exige motivo obligatorio (MOTIVO_REQUERIDO).
--- 5. Revoca SELECT directo a public, anon y authenticated de envios.ganancia_motociclista_centavos
---    y de ofertas.distancia_al_origen_m / ofertas.radio_aplicado_m (patrón 0015, 0036 y 0038).
+-- 5. Revoca SELECT directo a public, anon y authenticated de envios.ganancia_motociclista_centavos,
+--    envios.en_franja_critica (REV-F21-01) y de ofertas.distancia_al_origen_m /
+--    ofertas.radio_aplicado_m (patrón 0015, 0036 y 0038).
 --    Nota para futuras migraciones: al tener SELECT por columna en public.ofertas, cualquier
 --    ADD COLUMN sobre public.ofertas requiere GRANT SELECT (<col>) TO authenticated si debe ser
 --    legible por clientes.
 
 -- 1. Permisos por columna en public.envios (ya tiene SELECT por columna desde 0015)
 revoke select (
-  ganancia_motociclista_centavos
+  ganancia_motociclista_centavos,
+  en_franja_critica
 ) on table public.envios from public, anon, authenticated;
 
 -- 2. Permisos por columna en public.ofertas (pasa a SELECT por columna sin distancia ni radio)

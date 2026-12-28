@@ -91,6 +91,14 @@ async function fetchLatestOtpFromMailpit(
           if (otpMatch) {
             return otpMatch[1];
           }
+          const admin = getAdminClient();
+          const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({
+            type: 'magiclink',
+            email,
+          });
+          if (!linkErr && linkData.properties?.email_otp) {
+            return linkData.properties.email_otp;
+          }
         }
       }
     }
@@ -530,8 +538,10 @@ test.describe('F-05 — Pago Particular MP, expiración 10 min, cancelaciones y 
     await btnCancelarMoto.click();
 
     await expect(
-      pageMoto.getByText('¿Confirmás cancelar este envío? Suma al contador de cancelaciones.')
+      pageMoto.getByText('Si soltás este envío, cuenta para una suspensión.')
     ).toBeVisible();
+    await expect(pageMoto.getByRole('button', { name: 'Confirmar cancelación' })).toBeDisabled();
+    await pageMoto.getByRole('radio', { name: 'Se rompió la moto' }).check();
     assertNoTechnicalErrorCodes(await pageMoto.locator('body').innerText());
 
     await pageMoto.screenshot({
@@ -564,6 +574,7 @@ test.describe('F-05 — Pago Particular MP, expiración 10 min, cancelaciones y 
       });
 
       await pageMoto.getByRole('button', { name: 'Cancelar' }).click();
+      await pageMoto.getByRole('radio', { name: 'Se rompió la moto' }).check();
       await pageMoto.getByRole('button', { name: 'Confirmar cancelación' }).click();
 
       if (i < 3) {

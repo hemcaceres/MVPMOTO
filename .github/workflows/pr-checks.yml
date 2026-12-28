@@ -159,6 +159,9 @@ jobs:
       - name: Suite Calificaciones y ranking F-20
         run: npx tsx tests/f20-calificaciones.test.ts
 
+      - name: Suite Ofertas a ciegas F-21
+        run: npx tsx tests/f21-ofertas-ciegas.test.ts
+
       - name: Suite RLS / Storage
         run: |
           supabase db reset

@@ -242,13 +242,15 @@ async function run() {
       .eq('id', envioId);
     assert.equal(envBuscandoMoto?.length ?? 0, 0, 'moto1 no debe leer envios en buscando');
 
-    // Lectura directa de ganancia_motociclista_centavos bloqueada incluso para moto1/anon
+    // Lectura directa de ganancia_motociclista_centavos y en_franja_critica bloqueada incluso para moto1/anon
     for (const [label, client] of [
       ['moto1', moto1],
       ['anon', anon],
     ] as const) {
       const { error: ganErr } = await client.from('envios').select('ganancia_motociclista_centavos');
       assertPermissionDenied(ganErr, `${label}.envios.select(ganancia_motociclista_centavos)`);
+      const { error: franjaErr } = await client.from('envios').select('en_franja_critica');
+      assertPermissionDenied(franjaErr, `${label}.envios.select(en_franja_critica)`);
       const { error: envAllErr } = await client.from('envios').select('*');
       assertPermissionDenied(envAllErr, `${label}.envios.select(*)`);
     }
@@ -269,12 +271,17 @@ async function run() {
     assert.equal('recargo_centavos' in activoAceptado, false);
     assert.equal('en_franja_critica' in activoAceptado, false);
 
-    // En aceptado, SELECT directo de ganancia_motociclista_centavos sigue bloqueado
+    // En aceptado, SELECT directo de ganancia_motociclista_centavos y en_franja_critica sigue bloqueado
     const { error: ganAcpErr } = await moto1
       .from('envios')
       .select('ganancia_motociclista_centavos')
       .eq('id', envioId);
     assertPermissionDenied(ganAcpErr, 'moto1.envios.select(ganancia_motociclista_centavos) [aceptado]');
+    const { error: franjaAcpErr } = await moto1
+      .from('envios')
+      .select('en_franja_critica')
+      .eq('id', envioId);
+    assertPermissionDenied(franjaAcpErr, 'moto1.envios.select(en_franja_critica) [aceptado]');
 
     console.log('3. AC-005: cancelar_envio_motociclista exige motivo obligatorio...');
     for (const motivoInvalido of [undefined, null, '', '   ']) {
