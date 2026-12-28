@@ -1,4 +1,8 @@
 import { notFound } from 'next/navigation';
+import {
+  obtenerCalificacionesCliente,
+  obtenerResumenMotociclista,
+} from '@/modules/calificaciones/queries';
 import { obtenerEnvioClientePorId } from '@/modules/envios/queries';
 import { obtenerDevolucionMpEnvio } from '@/modules/pagos/queries';
 import { SeguimientoVivoClient } from './seguimiento-vivo-client';
@@ -11,14 +15,26 @@ export default async function ClienteEnvioSeguimientoPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [envio, devolucionMp] = await Promise.all([
+  const [envio, devolucionMp, calificaciones] = await Promise.all([
     obtenerEnvioClientePorId(id),
     obtenerDevolucionMpEnvio(id),
+    obtenerCalificacionesCliente([id]),
   ]);
 
   if (!envio) {
     notFound();
   }
 
-  return <SeguimientoVivoClient initialEnvio={envio} devolucionMp={devolucionMp} />;
+  const resumenMotociclista = envio.motociclistaId
+    ? await obtenerResumenMotociclista(envio.motociclistaId)
+    : null;
+
+  return (
+    <SeguimientoVivoClient
+      initialEnvio={envio}
+      devolucionMp={devolucionMp}
+      initialCalificacion={calificaciones[0] ?? null}
+      initialResumenMotociclista={resumenMotociclista}
+    />
+  );
 }

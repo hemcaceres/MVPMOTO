@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, ArrowLeft, MapPin, Navigation } from 'lucide-react';
 import { CoatiIllustration, CoatiLogo } from '@/components/coati-illustration';
+import { BadgeCalificacion } from '@/components/calificaciones/badge-calificacion';
 import { MapaEnvioDynamic } from '@/components/mapa-envio-dynamic';
+import type { ResumenCalificacionMotociclista } from '@/modules/calificaciones/types';
 import { formatArsFromCents } from '@/lib/format';
 import {
   buscarDireccionesPlacesAction,
@@ -71,6 +73,7 @@ type Props = {
   enviosActivos: EnvioClienteResumen[];
   ciudades: CiudadActiva[];
   cuentaCorriente?: ResumenCuentaCorrienteComercio | null;
+  resumenesMotociclistas?: Record<string, ResumenCalificacionMotociclista>;
 };
 
 export function ClientePedidoFlow({
@@ -82,6 +85,7 @@ export function ClientePedidoFlow({
   enviosActivos,
   ciudades,
   cuentaCorriente = null,
+  resumenesMotociclistas = {},
 }: Props) {
   // Centro del mapa sin puntos: la primera ciudad activa (o la ubicación del usuario si ya dio permiso).
   const primeraCiudad = ciudades[0] ?? null;
@@ -712,7 +716,12 @@ export function ClientePedidoFlow({
                 </div>
 
                 <ul className="flex flex-col gap-2">
-                  {enviosActivos.slice(0, 3).map((envio) => (
+                  {enviosActivos.slice(0, 3).map((envio) => {
+                    const resumenMoto = envio.motociclistaId
+                      ? resumenesMotociclistas[envio.motociclistaId]
+                      : null;
+
+                    return (
                     <li key={envio.id}>
                       <Link
                         href={`/cliente/envios/${envio.id}`}
@@ -725,6 +734,11 @@ export function ClientePedidoFlow({
                           <p className="truncate text-xs text-ink-secondary">
                             {envio.descripcionPaquete} · Para {envio.destinatarioNombre}
                           </p>
+                          {resumenMoto && (
+                            <div className="mt-1">
+                              <BadgeCalificacion resumen={resumenMoto} />
+                            </div>
+                          )}
                         </div>
                         <div className="flex shrink-0 flex-col items-end gap-1">
                           <span className="rounded-full bg-surface-base px-2.5 py-0.5 text-xs font-semibold text-ink-primary border border-border-hairline">
@@ -738,7 +752,8 @@ export function ClientePedidoFlow({
                         </div>
                       </Link>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               </div>
             )}
