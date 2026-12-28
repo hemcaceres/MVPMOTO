@@ -183,8 +183,9 @@ test.describe('F-01 E2E: Auth OTP, altas por rol, Storage privado y UI móvil/es
     await expect(nav.getByRole('link', { name: 'Inicio' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Mis envíos' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Gasto' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Ranking' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Cuenta' })).toBeVisible();
-    expect(await nav.getByRole('link').count()).toBe(4);
+    expect(await nav.getByRole('link').count()).toBe(5);
 
     // AC-007: verificar ancho máximo <= 480px en desktop 1280x800
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -247,9 +248,10 @@ test.describe('F-01 E2E: Auth OTP, altas por rol, Storage privado y UI móvil/es
     const nav = page.getByRole('navigation', { name: 'Navegación principal' });
     await expect(nav.getByRole('link', { name: 'Inicio' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Mis envíos' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Ranking' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Cuenta' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Gasto' })).toHaveCount(0);
-    expect(await nav.getByRole('link').count()).toBe(3);
+    expect(await nav.getByRole('link').count()).toBe(4);
 
     await nav.getByRole('link', { name: 'Cuenta' }).click();
     await expect(page).toHaveURL(/\/cliente\/cuenta$/);
@@ -307,8 +309,9 @@ test.describe('F-01 E2E: Auth OTP, altas por rol, Storage privado y UI móvil/es
     const nav = page.getByRole('navigation', { name: 'Navegación principal' });
     await expect(nav.getByRole('link', { name: 'Inicio' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Ganancias' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Ranking' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Cuenta' })).toBeVisible();
-    expect(await nav.getByRole('link').count()).toBe(3);
+    expect(await nav.getByRole('link').count()).toBe(4);
 
     // AC-007: pestañas de Motociclista >= 56px
     const tabBox = await nav.getByRole('link', { name: 'Cuenta' }).boundingBox();

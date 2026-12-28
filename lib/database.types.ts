@@ -569,6 +569,64 @@ isOneToOne: true
       referencedColumns: ["perfil_id"]
     }
                   ]
+                },"calificaciones": {
+                  Row: {
+                    "actualizado_en": string,"ciudad_id": string | null,"cliente_id": string,"comentario": string | null,"comentario_oculto": boolean,"comentario_oculto_en": string | null,"comentario_oculto_por": string | null,"creado_en": string,"envio_id": string,"estrellas": number,"id": string,"motivos": string[],"motociclista_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"ciudad_id"?: string | null,"cliente_id": string,"comentario"?: string | null,"comentario_oculto"?: boolean,"comentario_oculto_en"?: string | null,"comentario_oculto_por"?: string | null,"creado_en"?: string,"envio_id": string,"estrellas": number,"id"?: string,"motivos"?: string[],"motociclista_id": string
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"ciudad_id"?: string | null,"cliente_id"?: string,"comentario"?: string | null,"comentario_oculto"?: boolean,"comentario_oculto_en"?: string | null,"comentario_oculto_por"?: string | null,"creado_en"?: string,"envio_id"?: string,"estrellas"?: number,"id"?: string,"motivos"?: string[],"motociclista_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "calificaciones_ciudad_id_fkey"
+      columns: ["ciudad_id"]
+isOneToOne: false
+      referencedRelation: "ciudades"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "calificaciones_cliente_id_fkey"
+      columns: ["cliente_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "calificaciones_envio_id_fkey"
+      columns: ["envio_id"]
+isOneToOne: true
+      referencedRelation: "envios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "calificaciones_motociclista_id_fkey"
+      columns: ["motociclista_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"calificacion_advertencias": {
+                  Row: {
+                    "cantidad_30d": number,"enviada_en": string,"enviada_por": string | null,"id": string,"mensaje": string,"motivos_principales": string[],"motociclista_id": string,"nivel": string,"promedio_30d": number | null,"resuelta_en": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cantidad_30d"?: number,"enviada_en"?: string,"enviada_por"?: string | null,"id"?: string,"mensaje": string,"motivos_principales"?: string[],"motociclista_id": string,"nivel": string,"promedio_30d"?: number | null,"resuelta_en"?: string | null
+                  }
+                  Update: {
+                    "cantidad_30d"?: number,"enviada_en"?: string,"enviada_por"?: string | null,"id"?: string,"mensaje"?: string,"motivos_principales"?: string[],"motociclista_id"?: string,"nivel"?: string,"promedio_30d"?: number | null,"resuelta_en"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "calificacion_advertencias_motociclista_id_fkey"
+      columns: ["motociclista_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -913,6 +971,36 @@ isOneToOne: true
                            },
 "obtener_resumen_cuenta_corriente_comercio":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"_evaluar_calificaciones_bajas":
+{ Args: { "p_ahora"?: string,"p_motociclista_id"?: string }; Returns: Json
+                           },
+"calificar_envio":
+{ Args: { "p_comentario"?: string,"p_envio_id": string,"p_estrellas": number,"p_motivos"?: string[] }; Returns: Json
+                           },
+"enviar_advertencia_calificacion_admin":
+{ Args: { "p_mensaje"?: string,"p_motociclista_id": string }; Returns: Json
+                           },
+"evaluar_calificaciones_diaria":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"obtener_mi_calificacion_motociclista":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"obtener_mis_calificaciones_cliente":
+{ Args: { "p_envio_ids"?: string[] }; Returns: Json
+                           },
+"obtener_ranking_admin":
+{ Args: { "p_ciudad_id"?: string }; Returns: Json
+                           },
+"obtener_ranking_motociclistas":
+{ Args: { "p_ciudad_id"?: string }; Returns: Json
+                           },
+"obtener_resumen_calificacion_motociclista":
+{ Args: { "p_motociclista_id": string }; Returns: Json
+                           },
+"ocultar_comentario_calificacion":
+{ Args: { "p_calificacion_id": string,"p_oculto"?: boolean }; Returns: Json
                            },
 "obtener_seguimiento_vivo_cliente":
 { Args: { "p_envio_id": string }; Returns: Json

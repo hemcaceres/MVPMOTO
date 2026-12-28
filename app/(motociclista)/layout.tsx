@@ -27,6 +27,7 @@ export default async function MotociclistaLayout({
   const navItems: NavItem[] = [
     { href: '/motociclista', label: 'Inicio', icon: 'home' },
     { href: '/motociclista/ganancias', label: 'Ganancias', icon: 'wallet' },
+    { href: '/motociclista/ranking', label: 'Ranking', icon: 'star' },
     { href: '/motociclista/cuenta', label: 'Cuenta', icon: 'user' },
   ];
 

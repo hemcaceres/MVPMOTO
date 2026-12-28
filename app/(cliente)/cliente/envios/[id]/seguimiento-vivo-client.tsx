@@ -6,7 +6,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, ArrowLeft, Bell, Phone, WifiOff } from 'lucide-react';
 import { CoatiIllustration } from '@/components/coati-illustration';
+import { BadgeCalificacion } from '@/components/calificaciones/badge-calificacion';
+import { CalificarEnvioCard } from '@/components/calificaciones/calificar-envio-card';
 import { MapaEnvioDynamic } from '@/components/mapa-envio-dynamic';
+import {
+  puedeCalificarEnvio,
+  type CalificacionClienteItem,
+  type ResumenCalificacionMotociclista,
+} from '@/modules/calificaciones/types';
 import { formatArsFromCents, formatTimeAr, sanitizeTelHref } from '@/lib/format';
 import {
   activarAvisosPush,
@@ -62,12 +69,20 @@ const ESTADO_BADGE: Record<EstadoEnvio, { label: string; className: string }> = 
 export function SeguimientoVivoClient({
   initialEnvio,
   devolucionMp = null,
+  initialCalificacion = null,
+  initialResumenMotociclista = null,
 }: {
   initialEnvio: EnvioClienteResumen;
   /** F-19: devolución o contracargo hecho por fuera de la app. */
   devolucionMp?: { montoDevueltoCentavos: number; contracargo: boolean } | null;
+  initialCalificacion?: CalificacionClienteItem | null;
+  initialResumenMotociclista?: ResumenCalificacionMotociclista | null;
 }) {
   const router = useRouter();
+  const [calificacion, setCalificacion] = useState<CalificacionClienteItem | null>(
+    initialCalificacion
+  );
+  const [calificarOculto, setCalificarOculto] = useState(false);
   const [estado, setEstado] = useState<EstadoEnvio>(initialEnvio.estado);
   const [pinVisible, setPinVisible] = useState<string | null>(initialEnvio.pinVisible ?? null);
   const [buscandoDesde, setBuscandoDesde] = useState<string | null>(
@@ -102,6 +117,11 @@ export function SeguimientoVivoClient({
   );
   const [motociclistaTelefono, setMotociclistaTelefono] = useState<string | null>(
     initialEnvio.motociclistaTelefono ?? null
+  );
+  const [resumenMotociclista, setResumenMotociclista] =
+    useState<ResumenCalificacionMotociclista | null>(initialResumenMotociclista);
+  const resumenMotoIdRef = useRef<string | null>(
+    initialResumenMotociclista?.motociclista_id ?? null
   );
   const [motoPos, setMotoPos] = useState<LatLng | null>(() => {
     if (
@@ -420,6 +440,44 @@ export function SeguimientoVivoClient({
     };
   }, [esEnCursoConMoto, initialEnvio.id, motociclistaId, refrescarSeguimiento]);
 
+  // F-20 (REV-F20-01): actualizar resumen de calificación cuando motociclistaId cambia en vivo (Realtime / reasignación)
+  useEffect(() => {
+    let cancelado = false;
+    if (!motociclistaId) {
+      resumenMotoIdRef.current = null;
+      queueMicrotask(() => {
+        if (!cancelado) setResumenMotociclista(null);
+      });
+      return () => {
+        cancelado = true;
+      };
+    }
+    if (resumenMotoIdRef.current === motociclistaId) {
+      return;
+    }
+
+    const supabase = createClient();
+    void supabase
+      .rpc('obtener_resumen_calificacion_motociclista', {
+        p_motociclista_id: motociclistaId,
+      })
+      .then(({ data, error }) => {
+        if (cancelado || error) return;
+        const payload = data as {
+          ok?: unknown;
+          data?: ResumenCalificacionMotociclista;
+        } | null;
+        if (payload?.ok === true && payload.data) {
+          resumenMotoIdRef.current = motociclistaId;
+          setResumenMotociclista(payload.data);
+        }
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [motociclistaId]);
+
   const badge = ESTADO_BADGE[estado];
   const origen =
     typeof initialEnvio.origenLat === 'number' && typeof initialEnvio.origenLng === 'number'
@@ -674,6 +732,12 @@ export function SeguimientoVivoClient({
                       ? `${motociclistaNombre} va para el origen`
                       : 'Motociclista asignado'}
                   </h1>
+                  {resumenMotociclista &&
+                    resumenMotociclista.motociclista_id === motociclistaId && (
+                      <div className="mt-1">
+                        <BadgeCalificacion resumen={resumenMotociclista} />
+                      </div>
+                    )}
                   <p className="mt-1 text-sm text-ink-secondary">
                     {motociclistaNombre
                       ? `${motociclistaNombre} aceptó tu envío y está yendo a retirarlo.`
@@ -716,6 +780,12 @@ export function SeguimientoVivoClient({
                       ? `${motociclistaNombre} va para el destino`
                       : 'En camino al destino'}
                   </h1>
+                  {resumenMotociclista &&
+                    resumenMotociclista.motociclista_id === motociclistaId && (
+                      <div className="mt-1">
+                        <BadgeCalificacion resumen={resumenMotociclista} />
+                      </div>
+                    )}
                   <p className="mt-1 text-sm text-ink-secondary">
                     {motociclistaNombre
                       ? `${motociclistaNombre} ya retiró el paquete y está yendo a entregarlo.`
@@ -760,6 +830,21 @@ export function SeguimientoVivoClient({
                   Tu paquete ya fue entregado en destino.
                 </p>
               </div>
+              {puedeCalificarEnvio({ estado, finalizado_en: finalizadoEn }) &&
+                !calificarOculto && (
+                  <div className="w-full">
+                    <CalificarEnvioCard
+                      envioId={initialEnvio.id}
+                      motociclistaNombre={motociclistaNombre}
+                      calificacionInicial={calificacion}
+                      onGuardado={(nueva) => {
+                        setCalificacion(nueva);
+                      }}
+                      onCerrar={() => setCalificarOculto(true)}
+                      textoCerrar="Más tarde"
+                    />
+                  </div>
+                )}
               <div className="mt-1 flex w-full flex-col gap-2">
                 <Link
                   href={`/cliente/envios/${initialEnvio.id}/comprobante`}
