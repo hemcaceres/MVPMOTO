@@ -301,6 +301,19 @@ test.describe('F-21 E2E: Ofertas a ciegas, ganancia al entregar y motivo al solt
     const createdEnvIds: string[] = [];
 
     try {
+      // Aislamiento frente a envíos `buscando` residuales de suites E2E previas en CI
+      // (ej. `Torta F17` en `f17.spec.ts`), que aparecerían antes en la oferta a ciegas.
+      const { error: cleanOfErr } = await admin
+        .from('ofertas')
+        .update({ estado: 'expirada', actualizado_en: new Date().toISOString() })
+        .eq('estado', 'pendiente');
+      expect(cleanOfErr).toBeNull();
+      const { error: cleanEnvErr } = await admin
+        .from('envios')
+        .update({ estado: 'cancelado', finalizado_en: new Date().toISOString() })
+        .eq('estado', 'buscando');
+      expect(cleanEnvErr).toBeNull();
+
       // Activar franja crítica 24/7 para garantizar Plus en AC-001/AC-003/AC-004
       await admin
         .from('ciudades')
