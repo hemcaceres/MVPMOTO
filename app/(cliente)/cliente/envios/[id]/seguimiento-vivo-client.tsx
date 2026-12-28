@@ -6,7 +6,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, ArrowLeft, Bell, Phone, WifiOff } from 'lucide-react';
 import { CoatiIllustration } from '@/components/coati-illustration';
+import { BadgeCalificacion } from '@/components/calificaciones/badge-calificacion';
+import { CalificarEnvioCard } from '@/components/calificaciones/calificar-envio-card';
 import { MapaEnvioDynamic } from '@/components/mapa-envio-dynamic';
+import {
+  puedeCalificarEnvio,
+  type CalificacionClienteItem,
+  type ResumenCalificacionMotociclista,
+} from '@/modules/calificaciones/types';
 import { formatArsFromCents, formatTimeAr, sanitizeTelHref } from '@/lib/format';
 import {
   activarAvisosPush,
@@ -62,12 +69,20 @@ const ESTADO_BADGE: Record<EstadoEnvio, { label: string; className: string }> = 
 export function SeguimientoVivoClient({
   initialEnvio,
   devolucionMp = null,
+  initialCalificacion = null,
+  initialResumenMotociclista = null,
 }: {
   initialEnvio: EnvioClienteResumen;
   /** F-19: devolución o contracargo hecho por fuera de la app. */
   devolucionMp?: { montoDevueltoCentavos: number; contracargo: boolean } | null;
+  initialCalificacion?: CalificacionClienteItem | null;
+  initialResumenMotociclista?: ResumenCalificacionMotociclista | null;
 }) {
   const router = useRouter();
+  const [calificacion, setCalificacion] = useState<CalificacionClienteItem | null>(
+    initialCalificacion
+  );
+  const [calificarOculto, setCalificarOculto] = useState(false);
   const [estado, setEstado] = useState<EstadoEnvio>(initialEnvio.estado);
   const [pinVisible, setPinVisible] = useState<string | null>(initialEnvio.pinVisible ?? null);
   const [buscandoDesde, setBuscandoDesde] = useState<string | null>(
@@ -674,6 +689,12 @@ export function SeguimientoVivoClient({
                       ? `${motociclistaNombre} va para el origen`
                       : 'Motociclista asignado'}
                   </h1>
+                  {initialResumenMotociclista &&
+                    initialResumenMotociclista.motociclista_id === motociclistaId && (
+                      <div className="mt-1">
+                        <BadgeCalificacion resumen={initialResumenMotociclista} />
+                      </div>
+                    )}
                   <p className="mt-1 text-sm text-ink-secondary">
                     {motociclistaNombre
                       ? `${motociclistaNombre} aceptó tu envío y está yendo a retirarlo.`
@@ -716,6 +737,12 @@ export function SeguimientoVivoClient({
                       ? `${motociclistaNombre} va para el destino`
                       : 'En camino al destino'}
                   </h1>
+                  {initialResumenMotociclista &&
+                    initialResumenMotociclista.motociclista_id === motociclistaId && (
+                      <div className="mt-1">
+                        <BadgeCalificacion resumen={initialResumenMotociclista} />
+                      </div>
+                    )}
                   <p className="mt-1 text-sm text-ink-secondary">
                     {motociclistaNombre
                       ? `${motociclistaNombre} ya retiró el paquete y está yendo a entregarlo.`
@@ -760,6 +787,21 @@ export function SeguimientoVivoClient({
                   Tu paquete ya fue entregado en destino.
                 </p>
               </div>
+              {puedeCalificarEnvio({ estado, finalizado_en: finalizadoEn }) &&
+                !calificarOculto && (
+                  <div className="w-full">
+                    <CalificarEnvioCard
+                      envioId={initialEnvio.id}
+                      motociclistaNombre={motociclistaNombre}
+                      calificacionInicial={calificacion}
+                      onGuardado={(nueva) => {
+                        setCalificacion(nueva);
+                      }}
+                      onCerrar={() => setCalificarOculto(true)}
+                      textoCerrar="Más tarde"
+                    />
+                  </div>
+                )}
               <div className="mt-1 flex w-full flex-col gap-2">
                 <Link
                   href={`/cliente/envios/${initialEnvio.id}/comprobante`}

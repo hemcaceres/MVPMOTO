@@ -1,5 +1,7 @@
 import { obtenerEstadoCuenta } from '@/modules/cuentas/queries';
 import { obtenerResumenCuentaCorrienteComercio } from '@/modules/cuenta-corriente/queries';
+import { obtenerResumenMotociclista } from '@/modules/calificaciones/queries';
+import type { ResumenCalificacionMotociclista } from '@/modules/calificaciones/types';
 import {
   listarEnviosActivosCliente,
   obtenerDestinosRecientes,
@@ -25,6 +27,22 @@ export default async function ClienteInicioPage() {
       rol === 'comercio' ? obtenerResumenCuentaCorrienteComercio() : Promise.resolve(null),
     ]);
 
+  const motoIds = Array.from(
+    new Set(
+      enviosActivos
+        .map((e) => e.motociclistaId)
+        .filter((id): id is string => Boolean(id))
+    )
+  );
+  const resumenesLista =
+    motoIds.length > 0
+      ? await Promise.all(motoIds.map((id) => obtenerResumenMotociclista(id)))
+      : [];
+  const resumenesMotociclistas: Record<string, ResumenCalificacionMotociclista> = {};
+  for (const r of resumenesLista) {
+    if (r) resumenesMotociclistas[r.motociclista_id] = r;
+  }
+
   return (
     <ClientePedidoFlow
       rol={rol}
@@ -35,6 +53,7 @@ export default async function ClienteInicioPage() {
       enviosActivos={enviosActivos}
       ciudades={ciudades}
       cuentaCorriente={cuentaCorrienteRes?.ok ? cuentaCorrienteRes.data : null}
+      resumenesMotociclistas={resumenesMotociclistas}
     />
   );
 }

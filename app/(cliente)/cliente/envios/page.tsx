@@ -2,7 +2,13 @@ import Link from 'next/link';
 import { FileText, MapPin, Navigation } from 'lucide-react';
 import { CoatiIllustration } from '@/components/coati-illustration';
 import { ErrorBanner } from '@/components/error-banner';
+import { EnvioCalificacionAcciones } from '@/components/calificaciones/envio-calificacion-acciones';
 import { formatArsFromCents, formatDateTimeAr } from '@/lib/format';
+import { obtenerCalificacionesCliente } from '@/modules/calificaciones/queries';
+import {
+  puedeCalificarEnvio,
+  type CalificacionClienteItem,
+} from '@/modules/calificaciones/types';
 import { obtenerHistorialCliente } from '@/modules/liquidacion/queries';
 import type { EstadoEnvioLiquidacion } from '@/modules/liquidacion/types';
 
@@ -64,6 +70,12 @@ export default async function ClienteEnviosPage() {
   }
 
   const envios = res.data.items;
+  const envioIds = envios.map((e) => e.id);
+  const calificaciones =
+    envioIds.length > 0 ? await obtenerCalificacionesCliente(envioIds) : [];
+  const calificacionesPorEnvio = new Map<string, CalificacionClienteItem>(
+    calificaciones.map((c) => [c.envio_id, c])
+  );
 
   return (
     <section className="flex flex-col gap-6">
@@ -175,6 +187,15 @@ export default async function ClienteEnviosPage() {
                       </Link>
                     )}
                   </div>
+
+                  <EnvioCalificacionAcciones
+                    envioId={envio.id}
+                    puedeCalificar={puedeCalificarEnvio({
+                      estado: envio.estado,
+                      finalizado_en: envio.finalizadoEn,
+                    })}
+                    calificacionInicial={calificacionesPorEnvio.get(envio.id) ?? null}
+                  />
                 </li>
               );
             })}

@@ -30,6 +30,7 @@ export default async function ClienteLayout({
     ...(estado.perfil.rol === 'comercio'
       ? [{ href: '/cliente/gasto', label: 'Gasto', icon: 'receipt' as const }]
       : []),
+    { href: '/cliente/ranking', label: 'Ranking', icon: 'star' },
     { href: '/cliente/cuenta', label: 'Cuenta', icon: 'user' },
   ];
 
