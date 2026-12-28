@@ -333,6 +333,13 @@ begin
     );
   end if;
 
+  if length(v_motivo) > 220 then
+    return jsonb_build_object(
+      'ok', false,
+      'error', jsonb_build_object('code', 'MOTIVO_DEMASIADO_LARGO', 'message', 'El motivo no puede superar los 220 caracteres.')
+    );
+  end if;
+
   select * into v_moto
   from public.motociclistas
   where perfil_id = v_uid

@@ -296,6 +296,15 @@ async function run() {
       assert.equal(cancSinMotivo.error.code, 'MOTIVO_REQUERIDO');
     }
 
+    // REV-F21-R01: rechaza motivo > 220 caracteres (contando prefijo "Otro: ")
+    const { data: cancLargo, error: cancLargoErr } = await moto1.rpc(
+      'cancelar_envio_motociclista',
+      { p_envio_id: envioId, p_motivo: `Otro: ${'a'.repeat(215)}` }
+    );
+    assert.ifError(cancLargoErr);
+    assert.equal(cancLargo.ok, false, 'Debe rechazar motivo con largo > 220');
+    assert.equal(cancLargo.error.code, 'MOTIVO_DEMASIADO_LARGO');
+
     // Confirmar que el envío sigue aceptado por moto1
     const { data: envSigueAcp } = await adminService
       .from('envios')

@@ -179,6 +179,9 @@ export async function cancelarEnvioMotociclistaAction(input: {
   if (!motivo) {
     return err('MOTIVO_REQUERIDO', 'Elegí un motivo antes de soltar el envío.');
   }
+  if (motivo.length > 220) {
+    return err('MOTIVO_DEMASIADO_LARGO', 'El motivo no puede superar los 220 caracteres.');
+  }
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('cancelar_envio_motociclista', {

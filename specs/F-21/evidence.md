@@ -131,3 +131,11 @@ Historia fechada de la feature. El estado vigente está en el [catálogo](../ind
   - `REV-F21-04`: **Cerrado** (aclaración documental sobre `APP_ENV=local` / fail-closed registrada en `specs/F-21/evidence.md` sin alterar historia).
   - `REV-F21-03`: **Aceptada como nota menor de entorno local** (respaldo `generateLink` en `tests/e2e/f03..f06.spec.ts` y `f21.spec.ts` cuando Mailpit local en Windows entrega correo sin dígitos OTP).
 - **Dictamen vigente:** **`APROBADA (alcance local)`** (sin hallazgos bloqueantes; `REV-F21-01`, `REV-F21-02` y `REV-F21-04` cerrados; cierre definitivo a `Verificada` condicionado a `T-004` CI `pr-checks`, `T-005` despliegue/umbral 2/prueba en producción y `AC-006` captura de landing publicada).
+
+## 2026-12-28 — Revisión PR #116 y remediación (`REV-F21-R01`, `REV-F21-R02`)
+
+- **Revisión externa (`@hemcaceres`, PR #116 @ `4c4feb5`):** **`Aprobado con observaciones`** (sin bloqueantes), CI `pr-checks` en verde ([run 52336541286](https://github.com/hemcaceres/MVPMOTO/actions/runs/52336541286)).
+- **Correcciones aplicadas (`P-07`, agente de Fernando):**
+  - `REV-F21-R01` (Menor): validación de largo máximo del motivo (`length(v_motivo) <= 220`, contando prefijo `Otro: `) en `supabase/migrations/0043_f21_ofertas_a_ciegas.sql` (`MOTIVO_DEMASIADO_LARGO`), `modules/pagos/actions.ts`, `modules/pagos/errors.ts` y caso de prueba en `tests/f21-ofertas-ciegas.test.ts`.
+  - `REV-F21-R02` (Menor, despliegue): documentado en `T-005` (`specs/F-21/tasks.md`) el orden obligatorio en producción — última migración aplicada `0041`, aplicar `0042` (`F-20`) y luego `0043` (`F-21`) en la misma ventana que el despliegue de Amplify. Con código nuevo y DB vieja la API sigue filtrando datos; con DB nueva y código viejo la hoja de Oferta queda con campos vacíos.
+  - `REV-F21-R03` (Sugerencia post-despliegue): fuera de este PR; se sugiere medir tasa de soltadas por motociclista y tiempo hasta aceptar usando `envio_eventos` después de desplegar.
